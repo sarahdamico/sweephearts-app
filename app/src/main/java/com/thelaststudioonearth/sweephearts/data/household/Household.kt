@@ -4,7 +4,12 @@ data class Household(
     val id: String,
     val name: String,
     val members: List<HouseholdMember>,
+    /** The shopping trip in progress, or null when nobody is shopping. */
+    val shoppingTrip: ShoppingTrip? = null,
 )
+
+/** Who is shopping right now. Only one member at a time can be. */
+data class ShoppingTrip(val byUid: String, val byName: String)
 
 data class HouseholdMember(val uid: String, val name: String)
 

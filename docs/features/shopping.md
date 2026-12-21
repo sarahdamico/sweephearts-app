@@ -1,7 +1,6 @@
 # Shopping tab
 
-**Status:** Store lists, store chips, adding, duplicates, ordering, editing, and store management are
-built. Shopping trips come with their own issue, so checkboxes don't appear yet.
+**Status:** Built.
 
 ## Overview
 
