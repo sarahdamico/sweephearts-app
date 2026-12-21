@@ -197,7 +197,12 @@ class HouseholdRepository(
         val members = (get("members") as? Map<String, Map<String, Any?>>).orEmpty()
             .map { (uid, entry) -> HouseholdMember(uid, entry["name"] as? String ?: "") }
             .sortedBy { it.name.lowercase() }
-        return Household(id = id, name = getString("name").orEmpty(), members = members)
+        @Suppress("UNCHECKED_CAST")
+        val trip = (get("shoppingTrip") as? Map<String, Any?>)?.let { fields ->
+            val byUid = fields["byUid"] as? String ?: return@let null
+            ShoppingTrip(byUid, fields["byName"] as? String ?: "")
+        }
+        return Household(id = id, name = getString("name").orEmpty(), members = members, shoppingTrip = trip)
     }
 
     private companion object {

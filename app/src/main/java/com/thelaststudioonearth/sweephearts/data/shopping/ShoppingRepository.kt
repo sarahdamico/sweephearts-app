@@ -4,11 +4,15 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Source
+import com.thelaststudioonearth.sweephearts.data.household.HouseholdMember
 import com.thelaststudioonearth.sweephearts.di.AppGraph
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+
+/** Thrown when starting a trip that another member started first. */
+class TripInProgress(val shopperName: String) : IllegalStateException("$shopperName is already shopping")
 
 /** A household's stores and shopping items, as docs/data-model.md stores them. */
 class ShoppingRepository(private val firestore: FirebaseFirestore = AppGraph.container.firestore) {
@@ -74,6 +78,37 @@ class ShoppingRepository(private val firestore: FirebaseFirestore = AppGraph.con
     suspend fun deleteItem(householdId: String, itemId: String) {
         itemsCollection(householdId).document(itemId).delete().await()
     }
+
+    /** Starts a trip with [shopper] as the shopper. Fails with [TripInProgress] if someone else got there first. */
+    suspend fun startTrip(householdId: String, shopper: HouseholdMember) {
+        val household = household(householdId)
+        firestore.runTransaction { transaction ->
+            @Suppress("UNCHECKED_CAST")
+            val current = transaction.get(household).get("shoppingTrip") as? Map<String, Any?>
+            if (current != null) throw TripInProgress(current["byName"] as? String ?: "Someone")
+            transaction.update(household, "shoppingTrip", tripFields(shopper))
+        }.await()
+    }
+
+    /** Makes [shopper] the shopper of a trip someone else started, keeping what's checked. */
+    suspend fun takeOverTrip(householdId: String, shopper: HouseholdMember) {
+        household(householdId).update("shoppingTrip", tripFields(shopper)).await()
+    }
+
+    suspend fun setChecked(householdId: String, itemId: String, checked: Boolean) {
+        itemsCollection(householdId).document(itemId).update("checked", checked).await()
+    }
+
+    /** Deletes every checked item and ends the trip, together. */
+    suspend fun finishTrip(householdId: String, checkedItemIds: List<String>) {
+        firestore.batch().apply {
+            checkedItemIds.forEach { delete(itemsCollection(householdId).document(it)) }
+            update(household(householdId), "shoppingTrip", null)
+        }.commit().await()
+    }
+
+    private fun tripFields(shopper: HouseholdMember) =
+        mapOf("byUid" to shopper.uid, "byName" to shopper.name, "startedAt" to FieldValue.serverTimestamp())
 
     suspend fun addStore(householdId: String, name: String): String {
         val store = storesCollection(householdId).document()

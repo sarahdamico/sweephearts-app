@@ -4,10 +4,14 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.thelaststudioonearth.sweephearts.data.DataErrors
+import com.thelaststudioonearth.sweephearts.data.household.HouseholdMember
+import com.thelaststudioonearth.sweephearts.data.household.HouseholdRepository
+import com.thelaststudioonearth.sweephearts.data.household.ShoppingTrip
 import com.thelaststudioonearth.sweephearts.data.reportFailures
 import com.thelaststudioonearth.sweephearts.data.shopping.ShoppingListItem
 import com.thelaststudioonearth.sweephearts.data.shopping.ShoppingRepository
 import com.thelaststudioonearth.sweephearts.data.shopping.ShoppingStore
+import com.thelaststudioonearth.sweephearts.data.shopping.TripInProgress
 import com.thelaststudioonearth.sweephearts.data.shopping.findDuplicate
 import com.thelaststudioonearth.sweephearts.data.shopping.positionAfterMove
 import com.thelaststudioonearth.sweephearts.data.shopping.positionAtEnd
@@ -23,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -32,6 +37,7 @@ data class ShoppingUiState(val errorMessage: String? = null, val highlightedItem
 @OptIn(ExperimentalCoroutinesApi::class)
 class ShoppingViewModel(
     private val shopping: ShoppingRepository = ShoppingRepository(),
+    private val households: HouseholdRepository = HouseholdRepository(),
     private val dataErrors: DataErrors = AppGraph.container.dataErrors,
 ) : ViewModel() {
 
@@ -47,6 +53,13 @@ class ShoppingViewModel(
         .flatMapLatest { id -> shopping.stores(id) }
         .reportFailures("load stores", emptyList(), dataErrors)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    /** The trip in progress, or null when nobody is shopping. */
+    val trip: StateFlow<ShoppingTrip?> = householdId.filterNotNull()
+        .flatMapLatest { id -> households.household(id) }
+        .map { it?.shoppingTrip }
+        .reportFailures("load the shopping trip", null, dataErrors)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     private val progress = MutableStateFlow(ShoppingUiState())
     val ui: StateFlow<ShoppingUiState> = progress.asStateFlow()
@@ -121,6 +134,34 @@ class ShoppingViewModel(
     }
 
     fun deleteStore(store: ShoppingStore) = run("delete the store") { id -> shopping.deleteStore(id, store.id) }
+
+    fun startTrip(shopper: HouseholdMember) {
+        val id = householdId.value ?: return
+        progress.update { it.copy(errorMessage = null) }
+        viewModelScope.launch {
+            try {
+                shopping.startTrip(id, shopper)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // Firestore may wrap an exception thrown inside a transaction, so look through causes.
+                val beatenBy = generateSequence<Throwable>(error) { it.cause }.filterIsInstance<TripInProgress>().firstOrNull()
+                val message = if (beatenBy != null) "${beatenBy.shopperName} just started shopping."
+                else "Couldn't start shopping. Check your connection and try again."
+                if (beatenBy == null) Log.e(TAG, "Couldn't start the trip", error)
+                progress.update { it.copy(errorMessage = message) }
+            }
+        }
+    }
+
+    fun takeOverTrip(shopper: HouseholdMember) = run("take over the trip") { id -> shopping.takeOverTrip(id, shopper) }
+
+    fun toggleChecked(item: ShoppingListItem) = run("update ${item.name}") { id -> shopping.setChecked(id, item.id, !item.checked) }
+
+    fun finishTrip() {
+        val checked = items.value.orEmpty().filter { it.checked }.map { it.id }
+        run("finish the trip") { id -> shopping.finishTrip(id, checked) }
+    }
 
     private fun highlight(itemId: String) {
         highlightTimeout?.cancel()

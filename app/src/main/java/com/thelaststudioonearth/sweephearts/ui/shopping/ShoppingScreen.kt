@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -31,6 +32,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,10 +53,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.thelaststudioonearth.sweephearts.data.household.HouseholdMember
+import com.thelaststudioonearth.sweephearts.data.household.ShoppingTrip
 import com.thelaststudioonearth.sweephearts.data.shopping.ShoppingListItem
 import com.thelaststudioonearth.sweephearts.data.shopping.ShoppingStore
 import com.thelaststudioonearth.sweephearts.data.shopping.StoreFilter
@@ -71,10 +76,18 @@ const val ADD_ITEM_BUTTON_TAG = "addItemButton"
 const val STORE_NAME_FIELD_TAG = "storeNameField"
 const val ITEM_NAME_FIELD_TAG = "itemNameField"
 const val ITEM_STORE_PICKER_TAG = "itemStorePicker"
+const val START_SHOPPING_TAG = "startShopping"
+const val FINISH_TRIP_TAG = "finishTrip"
+const val CONFIRM_FINISH_TRIP_TAG = "confirmFinishTrip"
+const val TAKE_OVER_TAG = "takeOverTrip"
+const val CONFIRM_TAKE_OVER_TAG = "confirmTakeOver"
+const val SHOPPER_BANNER_TAG = "shopperBanner"
 
 fun shoppingItemTag(name: String) = "shoppingItem:$name"
 
 fun dragHandleTag(name: String) = "dragHandle:$name"
+
+fun itemCheckboxTag(name: String) = "itemCheckbox:$name"
 
 fun editItemTag(name: String) = "editItem:$name"
 
@@ -88,7 +101,15 @@ fun ShoppingScreen(viewer: HouseholdViewer, householdId: String, viewModel: Shop
     val items by viewModel.items.collectAsStateWithLifecycle()
     val stores by viewModel.stores.collectAsStateWithLifecycle()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val trip by viewModel.trip.collectAsStateWithLifecycle()
     val canWrite = LocalCanWrite.current
+    val me = HouseholdMember(viewer.uid, viewer.name)
+    val iAmShopping = trip?.byUid == viewer.uid
+    val someoneElseIsShopping = trip != null && !iAmShopping
+    // While someone else shops, others can still add items, but nothing that would rearrange their list.
+    val canManage = canWrite && !someoneElseIsShopping
+    var confirmingFinish by remember { mutableStateOf(false) }
+    var confirmingTakeOver by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf<StoreFilter>(StoreFilter.All) }
     var newItemName by rememberSaveable { mutableStateOf("") }
     var newItemStoreId by remember { mutableStateOf<String?>(null) }
@@ -122,8 +143,17 @@ fun ShoppingScreen(viewer: HouseholdViewer, householdId: String, viewModel: Shop
                     label = { Text(store.name) },
                 )
             }
-            OutlinedButton(onClick = { viewModel.clearError(); addingStore = true }, enabled = canWrite) { Text("New store") }
+            OutlinedButton(onClick = { viewModel.clearError(); addingStore = true }, enabled = canManage) { Text("New store") }
         }
+        TripBar(
+            trip = trip,
+            iAmShopping = iAmShopping,
+            checkedCount = items.orEmpty().count { it.checked },
+            canWrite = canWrite,
+            onStart = { viewModel.startTrip(me) },
+            onFinish = { confirmingFinish = true },
+            onTakeOver = { confirmingTakeOver = true },
+        )
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = newItemName,
@@ -157,7 +187,7 @@ fun ShoppingScreen(viewer: HouseholdViewer, householdId: String, viewModel: Shop
                 groups.forEach { group ->
                     StoreHeader(
                         group = group,
-                        canWrite = canWrite,
+                        canWrite = canManage,
                         onRename = { renamingStore = group.store },
                         onDelete = { deletingStore = group.store },
                     )
@@ -168,7 +198,10 @@ fun ShoppingScreen(viewer: HouseholdViewer, householdId: String, viewModel: Shop
                         ItemRow(
                             item = item,
                             isHighlighted = item.id == ui.highlightedItemId,
-                            canWrite = canWrite,
+                            canWrite = canManage,
+                            showCheckbox = iAmShopping,
+                            canCheck = canWrite,
+                            onToggle = { viewModel.toggleChecked(item) },
                             onEdit = { viewModel.clearError(); editing = item },
                             onMoved = { steps -> viewModel.reorder(item, group.items, steps) },
                         )
@@ -178,6 +211,34 @@ fun ShoppingScreen(viewer: HouseholdViewer, householdId: String, viewModel: Shop
         }
     }
 
+    if (confirmingFinish) {
+        val count = items.orEmpty().count { it.checked }
+        AlertDialog(
+            onDismissRequest = { confirmingFinish = false },
+            title = { Text("Remove $count checked ${if (count == 1) "item" else "items"}?") },
+            text = { Text("Checked items come off the list and the trip ends.") },
+            confirmButton = {
+                TextButton(onClick = { confirmingFinish = false; viewModel.finishTrip() }, modifier = Modifier.testTag(CONFIRM_FINISH_TRIP_TAG)) {
+                    Text("Remove")
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmingFinish = false }) { Text("Cancel") } },
+        )
+    }
+    if (confirmingTakeOver) {
+        val shopper = trip?.byName.orEmpty()
+        AlertDialog(
+            onDismissRequest = { confirmingTakeOver = false },
+            title = { Text("Take over the trip?") },
+            text = { Text("$shopper is shopping. Take over $shopper's trip?") },
+            confirmButton = {
+                TextButton(onClick = { confirmingTakeOver = false; viewModel.takeOverTrip(me) }, modifier = Modifier.testTag(CONFIRM_TAKE_OVER_TAG)) {
+                    Text("Take over")
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmingTakeOver = false }) { Text("Cancel") } },
+        )
+    }
     editing?.let { item ->
         ItemDialog(
             item = item,
@@ -205,6 +266,38 @@ fun ShoppingScreen(viewer: HouseholdViewer, householdId: String, viewModel: Shop
             confirmButton = { TextButton(onClick = { deletingStore = null; viewModel.deleteStore(store) }) { Text("Delete store") } },
             dismissButton = { TextButton(onClick = { deletingStore = null }) { Text("Cancel") } },
         )
+    }
+}
+
+@Composable
+private fun TripBar(
+    trip: ShoppingTrip?,
+    iAmShopping: Boolean,
+    checkedCount: Int,
+    canWrite: Boolean,
+    onStart: () -> Unit,
+    onFinish: () -> Unit,
+    onTakeOver: () -> Unit,
+) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        when {
+            trip == null -> Button(onClick = onStart, enabled = canWrite, modifier = Modifier.fillMaxWidth().testTag(START_SHOPPING_TAG)) {
+                Text("Start shopping")
+            }
+            iAmShopping -> Button(onClick = onFinish, enabled = canWrite, modifier = Modifier.fillMaxWidth().testTag(FINISH_TRIP_TAG)) {
+                Text("Finish shopping trip ($checkedCount checked)")
+            }
+            else -> Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.fillMaxWidth().testTag(SHOPPER_BANNER_TAG),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp)) {
+                    Text("${trip.byName} is shopping", modifier = Modifier.weight(1f))
+                    TextButton(onClick = onTakeOver, enabled = canWrite, modifier = Modifier.testTag(TAKE_OVER_TAG)) { Text("Take over") }
+                }
+            }
+        }
     }
 }
 
@@ -237,6 +330,9 @@ private fun ItemRow(
     item: ShoppingListItem,
     isHighlighted: Boolean,
     canWrite: Boolean,
+    showCheckbox: Boolean,
+    canCheck: Boolean,
+    onToggle: () -> Unit,
     onEdit: () -> Unit,
     onMoved: (steps: Int) -> Unit,
 ) {
@@ -276,7 +372,16 @@ private fun ItemRow(
         ) {
             Icon(Icons.Default.DragHandle, contentDescription = "Drag to reorder", modifier = Modifier.padding(vertical = 12.dp))
         }
-        Text(item.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        if (showCheckbox) {
+            Checkbox(checked = item.checked, onCheckedChange = { onToggle() }, enabled = canCheck, modifier = Modifier.testTag(itemCheckboxTag(item.name)))
+        }
+        // Checked items stay where they are, crossed out, so the list doesn't jump around mid-trip.
+        Text(
+            item.name,
+            style = MaterialTheme.typography.bodyLarge,
+            textDecoration = if (item.checked) TextDecoration.LineThrough else null,
+            modifier = Modifier.weight(1f),
+        )
         IconButton(onClick = onEdit, enabled = canWrite, modifier = Modifier.testTag(editItemTag(item.name))) {
             Icon(Icons.Default.Edit, contentDescription = "Edit ${item.name}")
         }
