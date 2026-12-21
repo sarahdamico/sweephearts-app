@@ -49,6 +49,7 @@ import com.thelaststudioonearth.sweephearts.data.connection.ConnectionStatus
 import com.thelaststudioonearth.sweephearts.data.household.Household
 import com.thelaststudioonearth.sweephearts.data.household.HouseholdRepository
 import com.thelaststudioonearth.sweephearts.data.household.resolveCurrentHousehold
+import com.thelaststudioonearth.sweephearts.data.maintenance.DailyCleanup
 import com.thelaststudioonearth.sweephearts.di.AppGraph
 import com.thelaststudioonearth.sweephearts.ui.CantConnectScreen
 import com.thelaststudioonearth.sweephearts.ui.DataErrorBanner
@@ -210,6 +211,8 @@ private fun MainTabs(viewer: HouseholdViewer, currentHouseholdId: String, dataEr
     val topLevelBackStack = remember { TopLevelBackStack<Any>(ChoreRoute) }
     // The older screens' repositories follow this to know which household's data to use.
     SideEffect { AppGraph.container.currentHousehold.value = currentHouseholdId }
+    // Expired history and deleted chores are removed by the app itself, at most once a day.
+    LaunchedEffect(currentHouseholdId) { DailyCleanup().runIfDue(currentHouseholdId) }
     val householdViewModel: HouseholdViewModel = viewModel()
     LaunchedEffect(viewer.householdIds) { householdViewModel.showHouseholds(viewer.householdIds) }
     val households by householdViewModel.households.collectAsStateWithLifecycle()
