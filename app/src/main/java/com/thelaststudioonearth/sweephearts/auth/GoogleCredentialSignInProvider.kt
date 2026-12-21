@@ -1,6 +1,7 @@
 package com.thelaststudioonearth.sweephearts.auth
 
 import android.app.Activity
+import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
@@ -34,5 +35,9 @@ class GoogleCredentialSignInProvider(
         val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
         val result = auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
         return checkNotNull(result.user) { "Firebase sign-in succeeded without a user" }
+    }
+
+    override suspend fun clearSavedCredentials(activity: Activity) {
+        CredentialManager.create(activity).clearCredentialState(ClearCredentialStateRequest())
     }
 }

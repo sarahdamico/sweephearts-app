@@ -233,7 +233,16 @@ private fun MainTabs(viewer: HouseholdViewer, currentHouseholdId: String, dataEr
                     ShoppingScreen()
                 }
                 entry<SettingsRoute> {
-                    SettingsScreen(onOpenHousehold = { topLevelBackStack.add(HouseholdRoute) })
+                    val sessionViewModel: SessionViewModel = viewModel()
+                    val account by sessionViewModel.account.collectAsStateWithLifecycle()
+                    val activity = LocalActivity.current
+                    SettingsScreen(
+                        onOpenHousehold = { topLevelBackStack.add(HouseholdRoute) },
+                        onSignOut = { activity?.let(sessionViewModel::signOut) },
+                        onDeleteAccount = { activity?.let(sessionViewModel::deleteAccount) },
+                        isDeletingAccount = account.isDeleting,
+                        accountErrorMessage = account.errorMessage,
+                    )
                 }
                 entry<HouseholdRoute> {
                     HouseholdPage(viewer, currentHouseholdId, dataErrors, onNavigate = topLevelBackStack::add, onBack = topLevelBackStack::removeLast)
