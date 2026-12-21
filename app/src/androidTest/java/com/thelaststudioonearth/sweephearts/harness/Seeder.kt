@@ -6,6 +6,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 
 /**
  * Writes test data straight into the Firestore emulator, bypassing the security rules, so a test
@@ -55,10 +56,11 @@ class Seeder(private val clock: Clock) {
     }
 
     /**
-     * A household whose members are [members] (user ID to display name), plus a user document for
-     * each member that lists it and makes it current. The first member is recorded as the creator.
+     * A household whose members are [members] (user ID to display name). The first member is recorded
+     * as the creator. Unless [withUserDocuments] is false, each member also gets a user document that
+     * lists only this household and makes it current; seed users in several households with [user].
      */
-    fun household(id: String, name: String, members: Map<String, String>) {
+    fun household(id: String, name: String, members: Map<String, String>, withUserDocuments: Boolean = true) {
         require(members.isNotEmpty()) { "A household needs at least one member." }
         val now = clock.instant()
         document(
@@ -71,7 +73,30 @@ class Seeder(private val clock: Clock) {
                 "shoppingTrip" to null,
             ),
         )
-        members.forEach { (uid, memberName) -> user(uid, memberName, householdIds = listOf(id)) }
+        if (withUserDocuments) members.forEach { (uid, memberName) -> user(uid, memberName, householdIds = listOf(id)) }
+    }
+
+    /** An invite to [householdId] that expires at [expiresAt]. */
+    fun invite(code: String, householdId: String, createdBy: String, expiresAt: Instant) {
+        document("invites/$code", mapOf("householdId" to householdId, "createdBy" to createdBy, "expiresAt" to expiresAt))
+    }
+
+    /** A daily chore in [householdId], due today, assigned to [assignedTo] (null for Anyone). */
+    fun chore(householdId: String, choreId: String, name: String, assignedTo: String? = null) {
+        document(
+            "households/$householdId/chores/$choreId",
+            mapOf(
+                "name" to name,
+                "roomId" to null,
+                "assignedTo" to assignedTo,
+                "schedule" to mapOf("type" to "everyXDays", "intervalDays" to 1),
+                "dueDate" to LocalDate.now(clock).toString(),
+                "active" to true,
+                "vacationRule" to "ask",
+                "createdAt" to clock.instant(),
+                "createdBy" to (assignedTo ?: "seed"),
+            ),
+        )
     }
 
     private fun encodeFields(fields: Map<*, *>): JSONObject = JSONObject().apply {

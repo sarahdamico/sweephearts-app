@@ -1,8 +1,8 @@
 # Firestore data model
 
-**Status:** Target design. The current code writes to top-level `chores`, `rooms`, `stores`,
-`shopping_items`, and `_system_pings` collections; those are retired. There is no data to migrate
-and no backwards compatibility to keep.
+**Status:** Target design. Households, invites, and users follow it. The chore, room, store, and
+shopping screens still use older document shapes under `households/{householdId}`, until their
+rewrites. There is no data to migrate and no backwards compatibility to keep.
 
 ## Overview
 

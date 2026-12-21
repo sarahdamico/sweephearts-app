@@ -7,6 +7,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 /** A clock tests can set and move, so date rules are tested at exact moments. */
 class MutableClock(
@@ -39,5 +40,12 @@ class MutableClock(
         val DEFAULT_DATE: LocalDate = LocalDate.of(2027, 3, 15)
 
         fun startingAtDefault() = MutableClock(DEFAULT_DATE.atTime(DEFAULT_TIME).atZone(TEST_ZONE).toInstant(), TEST_ZONE)
+
+        /**
+         * Starts at the real current time. The security rules compare some timestamps (like invite
+         * expiry) with the server's real clock, so tests that write those must keep the app's clock
+         * close to it. Tests about specific dates set the clock explicitly instead.
+         */
+        fun startingNow() = MutableClock(Instant.now().truncatedTo(ChronoUnit.SECONDS), TEST_ZONE)
     }
 }

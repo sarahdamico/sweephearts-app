@@ -9,6 +9,7 @@ import com.thelaststudioonearth.sweephearts.R
 import com.thelaststudioonearth.sweephearts.auth.GoogleCredentialSignInProvider
 import com.thelaststudioonearth.sweephearts.auth.SignInProvider
 import com.thelaststudioonearth.sweephearts.data.DataErrors
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.Clock
 
 /**
@@ -23,6 +24,9 @@ class AppContainer(
     val signInProvider: SignInProvider,
     val dataErrors: DataErrors = DataErrors(),
 ) {
+    /** The household whose tabs are showing, or null outside them. The tabs keep this up to date. */
+    val currentHousehold = MutableStateFlow<String?>(null)
+
     companion object {
         fun production(context: Context): AppContainer {
             val auth = FirebaseAuth.getInstance()

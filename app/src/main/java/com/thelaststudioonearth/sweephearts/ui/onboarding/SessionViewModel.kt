@@ -14,6 +14,7 @@ import com.thelaststudioonearth.sweephearts.data.user.DisplayName
 import com.thelaststudioonearth.sweephearts.data.user.UserProfile
 import com.thelaststudioonearth.sweephearts.data.user.UserRepository
 import com.thelaststudioonearth.sweephearts.di.AppGraph
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -79,6 +80,8 @@ class SessionViewModel(
                 null
             } catch (cancelled: GetCredentialCancellationException) {
                 "Sign-in was cancelled."
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 Log.e(TAG, "Sign-in failed", error)
                 "Couldn't sign in. Check your connection and try again."
@@ -100,6 +103,8 @@ class SessionViewModel(
                     val errorMessage = try {
                         userRepository.saveName(user.uid, validation.name)
                         null
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
                     } catch (error: Exception) {
                         Log.e(TAG, "Saving the name failed", error)
                         "Couldn't save your name. Check your connection and try again."

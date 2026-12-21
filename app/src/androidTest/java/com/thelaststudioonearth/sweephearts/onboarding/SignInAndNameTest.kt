@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -42,16 +43,15 @@ class SignInAndNameTest {
     val diagnostics = FailureDiagnostics(compose)
 
     @Test
-    fun newUserSignsInConfirmsTheirGoogleNameAndEntersTheApp() {
+    fun newUserSignsInConfirmsTheirGoogleNameAndIsAskedToSetUpAHousehold() {
         app.launch()
 
         compose.onNodeWithText("Sign in with Google").performClick()
         compose.waitFor(hasTestTag(NAME_FIELD_TAG))
         compose.onNodeWithTag(NAME_FIELD_TAG).assertTextContains("Sarah")
-        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("Save").performScrollTo().performClick()
 
-        compose.waitFor(isTab("Chores"))
-        compose.onTab("Chores").assertIsDisplayed()
+        compose.waitFor(hasText("Set up your household"))
         val profile = await(app.firestore.document("users/${currentUid()}").get(Source.SERVER))
         assertEquals("Sarah", profile.getString("name"))
         assertEquals(emptyList<String>(), profile.get("householdIds"))
@@ -66,10 +66,9 @@ class SignInAndNameTest {
         compose.onNodeWithText("Sign in with Google").performClick()
         compose.waitFor(hasTestTag(NAME_FIELD_TAG))
         compose.onNodeWithTag(NAME_FIELD_TAG).performTextReplacement("  Sare  ")
-        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("Save").performScrollTo().performClick()
 
-        compose.waitFor(isTab("Chores"))
-        compose.onTab("Chores").assertIsDisplayed()
+        compose.waitFor(hasText("Set up your household"))
         val profile = await(app.firestore.document("users/${currentUid()}").get(Source.SERVER))
         assertEquals("Sare", profile.getString("name"))
     }
@@ -81,7 +80,7 @@ class SignInAndNameTest {
         compose.waitFor(hasTestTag(NAME_FIELD_TAG))
 
         compose.onNodeWithTag(NAME_FIELD_TAG).performTextReplacement("   ")
-        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("Save").performScrollTo().performClick()
 
         compose.onNodeWithText("Enter your name.").assertIsDisplayed()
         compose.onNodeWithText("What should we call you?").assertIsDisplayed()
@@ -95,7 +94,7 @@ class SignInAndNameTest {
         compose.waitFor(hasTestTag(NAME_FIELD_TAG))
 
         compose.onNodeWithTag(NAME_FIELD_TAG).performTextReplacement("a".repeat(41))
-        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("Save").performScrollTo().performClick()
 
         compose.onNodeWithText("Use 40 characters or fewer.").assertIsDisplayed()
         assertProfileNotCreated()
@@ -104,7 +103,7 @@ class SignInAndNameTest {
     @Test
     fun aReturningUserWithANameSkipsSignInAndTheNameStep() {
         val sarah = app.signInAs(TestUser.SARAH)
-        app.seed.user(sarah, "Sarah")
+        app.seed.household("home", "Home", mapOf(sarah to "Sarah"))
 
         app.launch()
 

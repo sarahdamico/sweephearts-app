@@ -37,14 +37,12 @@ import com.thelaststudioonearth.sweephearts.ui.theme.SweepHeartsTheme
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    onOpenHousehold: () -> Unit = {},
     viewModel: SettingsViewModel = viewModel()
 ) {
     val context = LocalContext.current
-    val householdId by viewModel.householdId.collectAsStateWithLifecycle()
     val completedChores by viewModel.completedChores.collectAsStateWithLifecycle()
-    val firebaseTestState by viewModel.firebaseTestState.collectAsStateWithLifecycle()
 
-    var showLinkDialog by remember { mutableStateOf(false) }
     var showMakeRoomDialog by remember { mutableStateOf(false) }
     var showMakeStoreDialog by remember { mutableStateOf(false) }
 
@@ -70,181 +68,25 @@ fun SettingsScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Section 1: Firebase Status & Testing Card
-            item(key = "firebase_card") {
+            item(key = "household_card") {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CloudDone,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = "Firebase Connection",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Household", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(
-                            text = "Test read/write connection to Firestore database to ensure real-time synchronization is working.",
-                            style = MaterialTheme.typography.bodySmall,
+                            "Members, invites, switching households, and the connection test.",
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-
-                        Button(
-                            onClick = { viewModel.runFirebaseTest() },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = firebaseTestState !is FirebaseTestState.Testing
-                        ) {
-                            if (firebaseTestState is FirebaseTestState.Testing) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.onPrimary
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Testing Connection...")
-                            } else {
-                                Icon(Icons.Default.Refresh, contentDescription = null)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Test Firebase Connection")
-                            }
-                        }
-
-                        AnimatedVisibility(visible = firebaseTestState is FirebaseTestState.Completed) {
-                            if (firebaseTestState is FirebaseTestState.Completed) {
-                                val result = (firebaseTestState as FirebaseTestState.Completed).result
-                                Surface(
-                                    color = if (result.isSuccess)
-                                        MaterialTheme.colorScheme.primaryContainer
-                                    else
-                                        MaterialTheme.colorScheme.errorContainer,
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Text(
-                                            text = if (result.isSuccess) "✓ ${result.message}" else "✗ ${result.message}",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (result.isSuccess)
-                                                MaterialTheme.colorScheme.onPrimaryContainer
-                                            else
-                                                MaterialTheme.colorScheme.onErrorContainer
-                                        )
-                                        if (result.isSuccess) {
-                                            Text(
-                                                text = "Latency: ${result.latencyMs} ms • App: ${result.appName} • Project: ${result.projectId}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                        FilledTonalButton(onClick = onOpenHousehold, modifier = Modifier.fillMaxWidth()) {
+                            Text("Open household")
                         }
                     }
                 }
             }
 
-            // Section 2: Link Devices & Household Code Card
-            item(key = "link_devices_card") {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.QrCodeScanner,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.secondary
-                            )
-                            Text(
-                                text = "Link Devices / Share Database",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.secondary
-                            )
-                        }
-
-                        Text(
-                            text = "Link multiple devices to share the exact same list of chores and shopping items in real time.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column {
-                                    Text("Current Household ID", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(householdId, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                }
-                                IconButton(onClick = {
-                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    val clip = ClipData.newPlainText("Household ID", householdId)
-                                    clipboard.setPrimaryClip(clip)
-                                    Toast.makeText(context, "Household ID copied to clipboard!", Toast.LENGTH_SHORT).show()
-                                }) {
-                                    Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy Household ID")
-                                }
-                            }
-                        }
-
-                        FilledTonalButton(
-                            onClick = { showLinkDialog = true },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Rounded.Share, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Link App via QR Code / Pair Code")
-                        }
-                    }
-                }
-            }
-
-            // Section 3: Room & Store Management Card (Right above Completed Chores)
             item(key = "make_rooms_and_stores_card") {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -397,19 +239,6 @@ fun SettingsScreen(
         }
     }
 
-    // Modal Dialog: Link App / Household QR Code
-    if (showLinkDialog) {
-        LinkHouseholdDialog(
-            currentHouseholdId = householdId,
-            onDismiss = { showLinkDialog = false },
-            onSaveNewHouseholdId = { newId ->
-                viewModel.setHouseholdId(newId)
-                showLinkDialog = false
-                Toast.makeText(context, "Synced to Household: $newId", Toast.LENGTH_LONG).show()
-            }
-        )
-    }
-
     // Modal Dialog: Make Room
     if (showMakeRoomDialog) {
         RoomDialog(
@@ -533,137 +362,6 @@ fun CompletedChoreCard(
     }
 }
 
-@Composable
-fun LinkHouseholdDialog(
-    currentHouseholdId: String,
-    onDismiss: () -> Unit,
-    onSaveNewHouseholdId: (String) -> Unit
-) {
-    val context = LocalContext.current
-    var selectedTab by remember { mutableIntStateOf(0) }
-    var inputCode by remember { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(text = "Link Devices & Household")
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                TabRow(selectedTabIndex = selectedTab) {
-                    Tab(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        text = { Text("Show QR Code") }
-                    )
-                    Tab(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        text = { Text("Join / Pair Code") }
-                    )
-                }
-
-                if (selectedTab == 0) {
-                    // Show QR Code Tab
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.padding(top = 8.dp)
-                    ) {
-                        Text(
-                            text = "Scan this QR code with the second phone to share the same household chores and groceries list.",
-                            style = MaterialTheme.typography.bodySmall,
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        // QR Code Canvas
-                        QrCodeView(
-                            content = currentHouseholdId,
-                            modifier = Modifier
-                                .width(200.dp)
-                                .padding(8.dp)
-                        )
-
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(
-                                text = "Pair Code: $currentHouseholdId",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                            )
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                val clip = ClipData.newPlainText("Pair Code", currentHouseholdId)
-                                clipboard.setPrimaryClip(clip)
-                                Toast.makeText(context, "Pair Code copied!", Toast.LENGTH_SHORT).show()
-                            }
-                        ) {
-                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Copy Pair Code")
-                        }
-                    }
-                } else {
-                    // Join / Pair Code Tab
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.padding(top = 8.dp)
-                    ) {
-                        Text(
-                            text = "Enter the Pair Code from the main device to link this phone to the same database.",
-                            style = MaterialTheme.typography.bodySmall,
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        OutlinedTextField(
-                            value = inputCode,
-                            onValueChange = { inputCode = it.uppercase() },
-                            label = { Text("Enter Pair Code (e.g. HH-78A49B)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        Button(
-                            onClick = {
-                                if (inputCode.isNotBlank()) {
-                                    onSaveNewHouseholdId(inputCode.trim())
-                                }
-                            },
-                            enabled = inputCode.isNotBlank(),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Default.Sync, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Connect & Sync Database")
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close")
-            }
-        }
-    )
-}
-
 @Preview(name = "Settings Screen Preview", showBackground = true)
 @Composable
 fun SettingsScreenPreview() {
@@ -675,36 +373,6 @@ fun SettingsScreenPreview() {
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Firebase Card Preview
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Firebase Connection", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Button(onClick = {}, modifier = Modifier.fillMaxWidth()) {
-                            Icon(Icons.Default.Refresh, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Test Firebase Connection")
-                        }
-                    }
-                }
-
-                // Link Devices Card Preview
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Link Devices / Share Database", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        FilledTonalButton(onClick = {}, modifier = Modifier.fillMaxWidth()) {
-                            Icon(Icons.Rounded.Share, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Link App via QR Code / Pair Code")
-                        }
-                    }
-                }
-
                 // Room & Store Management Card Preview
                 Card(
                     modifier = Modifier.fillMaxWidth(),

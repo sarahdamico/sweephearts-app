@@ -1,6 +1,6 @@
 package com.thelaststudioonearth.sweephearts.data.user
 
-/** The rules for the name a person goes by in their households. */
+/** The rules for names: the name a person goes by, and a household's name. */
 object DisplayName {
     const val MAX_LENGTH = 40
 

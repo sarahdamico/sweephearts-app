@@ -23,7 +23,7 @@ import org.junit.rules.ExternalResource
  */
 class SweepHeartsTestRule : ExternalResource() {
 
-    val clock: MutableClock = MutableClock.startingAtDefault()
+    val clock: MutableClock = MutableClock.startingNow()
     val seed = Seeder(clock)
 
     lateinit var auth: FirebaseAuth

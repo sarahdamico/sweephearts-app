@@ -1,7 +1,7 @@
 # Households and pairing
 
-**Status:** Specified, not yet built. The current code has a local-only "household ID" that nothing
-reads; it gets replaced by this design.
+**Status:** Built: sign-in, the name step, households, invites, and the household page. Sign out and
+account deletion come with their own issue.
 
 ## Overview
 
@@ -17,8 +17,8 @@ Everything a household owns is visible only to its members.
 3. **Start or join.** Two buttons:
    - **Start a new household** asks for a household name (required, 1–40 characters), creates it with
      you as the only member, and opens it.
-   - **Join a household** opens the camera to scan a QR code, with an **Enter code instead** option.
-     On success, opens the joined household.
+   - **Join a household** offers **Scan QR code** (Google's code scanner, which needs no camera
+     permission) and a field to type the code. On success, opens the joined household.
 
 A returning user (signed in, has a name, belongs to at least one household) skips straight to their
 current household. A signed-in user with a name but no households lands on step 3.
@@ -60,7 +60,8 @@ belong to.
 - Scanning or entering a code for a household you already belong to just switches to it.
 - Expired or unknown code: show "This code has expired or doesn't exist. Ask for a new one." and
   stay on the join screen.
-- Camera permission denied: show the enter-code field instead, with a note explaining why.
+- If the scanner can't open, or scans something that isn't a SweepHearts code, say so and point to
+  the code field.
 
 ## Roles
 

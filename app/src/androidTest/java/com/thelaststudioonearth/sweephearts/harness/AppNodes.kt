@@ -31,3 +31,9 @@ fun SemanticsNodeInteractionsProvider.onTab(label: String): SemanticsNodeInterac
 fun ComposeTestRule.waitFor(matcher: SemanticsMatcher, timeoutMillis: Long = SERVER_WAIT_MS) {
     waitUntilAtLeastOneExists(matcher, timeoutMillis)
 }
+
+/** Waits until nothing matching [matcher] is on screen, such as a page that should have closed. */
+@OptIn(ExperimentalTestApi::class)
+fun ComposeTestRule.waitForGone(matcher: SemanticsMatcher, timeoutMillis: Long = SERVER_WAIT_MS) {
+    waitUntilDoesNotExist(matcher, timeoutMillis)
+}

@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -102,7 +104,9 @@ private fun OnboardingLayout(dataErrors: DataErrors, content: @Composable Column
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         DataErrorBanner(dataErrors)
         Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            // Scrolls so the buttons stay reachable when the keyboard takes up half the screen.
             Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
                 content = content,
