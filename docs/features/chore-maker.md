@@ -1,8 +1,7 @@
 # Chore Maker
 
-**Status:** Specified, not yet built. The current `ChoreMakerScreen` has room groups and a create
-dialog, but its "delete" archives chores, its assignee is free text, and rooms can also be managed
-from Settings.
+**Status:** Built, except the chore details page and its history: until then, tapping a chore opens
+the edit form, which also has **Delete chore**.
 
 ## Overview
 
