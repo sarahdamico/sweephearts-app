@@ -1,11 +1,14 @@
 package com.thelaststudioonearth.sweephearts.data.chores
 
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Source
+import com.google.firebase.firestore.WriteBatch
 import com.thelaststudioonearth.sweephearts.di.AppGraph
+import com.thelaststudioonearth.sweephearts.schedule.VacationChoice
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -47,21 +50,38 @@ class ChoresRepository(
         awaitClose { registration.remove() }
     }
 
-    suspend fun create(householdId: String, draft: ChoreDraft, createdBy: String): String {
+    /**
+     * Creates a chore. [vacationChoices] holds the household's answer, by vacation id, for each
+     * upcoming vacation the chore has an occurrence inside; they're saved with the chore.
+     */
+    suspend fun create(householdId: String, draft: ChoreDraft, createdBy: String, vacationChoices: Map<String, VacationChoice> = emptyMap()): String {
         val chore = choresCollection(householdId).document()
-        chore.set(
-            ChoreDocument.encodeDraft(draft) + mapOf(
-                "active" to true,
-                "createdAt" to FieldValue.serverTimestamp(),
-                "createdBy" to createdBy,
-            ),
-        ).await()
+        firestore.batch().apply {
+            set(
+                chore,
+                ChoreDocument.encodeDraft(draft) + mapOf(
+                    "active" to true,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "createdBy" to createdBy,
+                ),
+            )
+            saveVacationChoices(householdId, chore.id, vacationChoices)
+        }.commit().await()
         return chore.id
     }
 
     /** Saves an edit. An edited chore is active again, since its schedule or due date was just set. */
-    suspend fun update(householdId: String, choreId: String, draft: ChoreDraft) {
-        choresCollection(householdId).document(choreId).update(ChoreDocument.encodeDraft(draft) + ("active" to true)).await()
+    suspend fun update(householdId: String, choreId: String, draft: ChoreDraft, vacationChoices: Map<String, VacationChoice> = emptyMap()) {
+        firestore.batch().apply {
+            update(choresCollection(householdId).document(choreId), ChoreDocument.encodeDraft(draft) + ("active" to true))
+            saveVacationChoices(householdId, choreId, vacationChoices)
+        }.commit().await()
+    }
+
+    private fun WriteBatch.saveVacationChoices(householdId: String, choreId: String, choices: Map<String, VacationChoice>) {
+        choices.forEach { (vacationId, choice) ->
+            update(household(householdId).collection("vacations").document(vacationId), FieldPath.of("choices", choreId), choice.stored)
+        }
     }
 
     /**

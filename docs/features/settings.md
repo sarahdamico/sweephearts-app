@@ -1,6 +1,6 @@
 # Settings tab
 
-**Status:** Built. The Vacations and The Clean Sweep entries appear once those features exist.
+**Status:** Built. The Clean Sweep entry appears once that feature exists.
 
 ## Overview
 

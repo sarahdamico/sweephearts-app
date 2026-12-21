@@ -7,11 +7,17 @@ import com.thelaststudioonearth.sweephearts.data.DataErrors
 import com.thelaststudioonearth.sweephearts.data.chores.ChoresRepository
 import com.thelaststudioonearth.sweephearts.data.chores.HouseholdChore
 import com.thelaststudioonearth.sweephearts.data.chores.HouseholdRoom
+import com.thelaststudioonearth.sweephearts.data.chores.VacationRule
 import com.thelaststudioonearth.sweephearts.data.household.HouseholdMember
 import com.thelaststudioonearth.sweephearts.data.household.HouseholdRepository
 import com.thelaststudioonearth.sweephearts.data.reportFailures
 import com.thelaststudioonearth.sweephearts.data.user.DisplayName
+import com.thelaststudioonearth.sweephearts.data.vacations.HouseholdVacation
+import com.thelaststudioonearth.sweephearts.data.vacations.VacationsRepository
+import com.thelaststudioonearth.sweephearts.data.vacations.vacationsCovering
+import com.thelaststudioonearth.sweephearts.data.vacations.withDueDateOutside
 import com.thelaststudioonearth.sweephearts.di.AppGraph
+import com.thelaststudioonearth.sweephearts.schedule.VacationChoice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +39,7 @@ data class ChoreMakerUiState(val isSaving: Boolean = false, val errorMessage: St
 class ChoreMakerViewModel(
     private val chores: ChoresRepository = ChoresRepository(),
     private val households: HouseholdRepository = HouseholdRepository(),
+    private val vacationsRepository: VacationsRepository = VacationsRepository(),
     private val clock: Clock = AppGraph.container.clock,
     private val dataErrors: DataErrors = AppGraph.container.dataErrors,
 ) : ViewModel() {
@@ -56,6 +63,12 @@ class ChoreMakerViewModel(
         .reportFailures("load members", emptyList(), dataErrors)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
+    /** The household's vacations; empty until they have loaded. */
+    val vacations: StateFlow<List<HouseholdVacation>> = householdId.filterNotNull()
+        .flatMapLatest { id -> vacationsRepository.vacations(id) }
+        .reportFailures("load vacations", emptyList(), dataErrors)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
     private val progress = MutableStateFlow(ChoreMakerUiState())
     val ui: StateFlow<ChoreMakerUiState> = progress.asStateFlow()
 
@@ -67,15 +80,33 @@ class ChoreMakerViewModel(
 
     fun clearError() = progress.update { it.copy(errorMessage = null) }
 
-    /** Creates a chore, or updates [editingChoreId] when editing, then calls [onSaved]. */
-    fun save(form: ChoreForm, editingChoreId: String?, createdBy: String, onSaved: () -> Unit) {
+    /**
+     * Creates a chore, or updates [editingChoreId] when editing, then calls [onSaved]. An Ask chore
+     * needs an answer in [vacationAnswers] (by vacation id) for every upcoming vacation it has an
+     * occurrence inside.
+     */
+    fun save(form: ChoreForm, vacationAnswers: Map<String, VacationChoice>, editingChoreId: String?, createdBy: String, onSaved: () -> Unit) {
         val draft = form.toDraft()
         if (draft == null) {
             progress.update { it.copy(errorMessage = form.problem()) }
             return
         }
+        val covering = vacationsCovering(draft.schedule, draft.dueDate, vacations.value, today())
+        val answers = if (draft.vacationRule == VacationRule.Ask) {
+            covering.associate { vacation -> vacation.id to (vacationAnswers[vacation.id] ?: editingChoreId?.let(vacation.choices::get)) }
+        } else {
+            emptyMap()
+        }
+        answers.entries.firstOrNull { it.value == null }?.let { unanswered ->
+            val name = covering.first { it.id == unanswered.key }.name
+            progress.update { it.copy(errorMessage = "Choose what happens to this chore during $name.") }
+            return
+        }
+        val decided = answers.mapNotNull { (id, choice) -> choice?.let { id to it } }.toMap()
+        val placed = draft.withDueDateOutside(covering, decided)
         run("save the chore") { householdId ->
-            if (editingChoreId == null) chores.create(householdId, draft, createdBy) else chores.update(householdId, editingChoreId, draft)
+            if (editingChoreId == null) chores.create(householdId, placed, createdBy, decided)
+            else chores.update(householdId, editingChoreId, placed, decided)
             onSaved()
         }
     }

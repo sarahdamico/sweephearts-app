@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,9 +36,14 @@ import com.thelaststudioonearth.sweephearts.data.chores.HouseholdChore
 import com.thelaststudioonearth.sweephearts.data.chores.HouseholdRoom
 import com.thelaststudioonearth.sweephearts.data.chores.VacationRule
 import com.thelaststudioonearth.sweephearts.data.household.HouseholdMember
+import com.thelaststudioonearth.sweephearts.data.vacations.HouseholdVacation
+import com.thelaststudioonearth.sweephearts.data.vacations.vacationsCovering
 import com.thelaststudioonearth.sweephearts.schedule.Schedule
+import com.thelaststudioonearth.sweephearts.schedule.VacationChoice
 import com.thelaststudioonearth.sweephearts.ui.ChoicePicker
 import com.thelaststudioonearth.sweephearts.ui.DatePickerDialogFor
+import com.thelaststudioonearth.sweephearts.ui.vacations.label
+import com.thelaststudioonearth.sweephearts.ui.vacations.vacationDates
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.Month
@@ -57,10 +63,13 @@ const val CHANGE_DUE_DATE_TAG = "changeDueDate"
 const val SAVE_CHORE_TAG = "saveChore"
 const val CONFIRM_DELETE_CHORE_TAG = "confirmDeleteChore"
 
+fun vacationQuestionTag(vacationName: String) = "vacationQuestion:$vacationName"
+
 private const val NEW_ROOM_OPTION = "+ New room"
 private const val NO_ROOM_OPTION = "No room"
 private const val ANYONE_OPTION = "Anyone"
 private const val LAST_DAY_OPTION = "Last day"
+private const val CHOOSE_OPTION = "Choose"
 
 /** The Chore Maker's create and edit form, shown full screen. */
 @Composable
@@ -71,11 +80,17 @@ fun ChoreEditorDialog(
     viewerUid: String,
     today: LocalDate,
     state: ChoreMakerUiState,
+    vacations: List<HouseholdVacation>,
     onAddRoom: (String, (String) -> Unit) -> Unit,
-    onSave: (ChoreForm) -> Unit,
+    onSave: (form: ChoreForm, vacationAnswers: Map<String, VacationChoice>) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var form by remember(existing?.id) { mutableStateOf(existing?.let(ChoreForm::editing) ?: ChoreForm.new(today)) }
+    val vacationAnswers = remember(existing?.id) {
+        mutableStateMapOf<String, VacationChoice>().apply {
+            existing?.let { chore -> vacations.forEach { vacation -> vacation.choices[chore.id]?.let { put(vacation.id, it) } } }
+        }
+    }
     var addingRoom by remember { mutableStateOf(false) }
     var pickingDate by remember { mutableStateOf(false) }
     val updateSchedule: ((ChoreForm) -> ChoreForm) -> Unit = { change -> form = form.withSchedule(today, change) }
@@ -133,6 +148,18 @@ fun ChoreEditorDialog(
                     tag = VACATION_PICKER_TAG,
                 ) { choice -> form = form.copy(vacationRule = VacationRule.entries.first { it.label == choice }) }
 
+                val draft = form.toDraft()
+                val asking = if (draft == null || draft.vacationRule != VacationRule.Ask) emptyList()
+                else vacationsCovering(draft.schedule, draft.dueDate, vacations, today)
+                asking.forEach { vacation ->
+                    ChoicePicker(
+                        label = "During ${vacation.name} (${vacationDates(vacation.start, vacation.end)})",
+                        selected = vacationAnswers[vacation.id]?.label ?: CHOOSE_OPTION,
+                        options = VacationChoice.entries.map { it.label },
+                        tag = vacationQuestionTag(vacation.name),
+                    ) { choice -> vacationAnswers[vacation.id] = VacationChoice.entries.first { it.label == choice } }
+                }
+
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(if (existing == null) "First due" else "Next due", style = MaterialTheme.typography.labelLarge)
@@ -144,7 +171,7 @@ fun ChoreEditorDialog(
                 state.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
-                    Button(onClick = { onSave(form) }, enabled = !state.isSaving, modifier = Modifier.weight(1f).testTag(SAVE_CHORE_TAG)) {
+                    Button(onClick = { onSave(form, vacationAnswers.filterKeys { id -> asking.any { it.id == id } }) }, enabled = !state.isSaving, modifier = Modifier.weight(1f).testTag(SAVE_CHORE_TAG)) {
                         Text("Save")
                     }
                 }

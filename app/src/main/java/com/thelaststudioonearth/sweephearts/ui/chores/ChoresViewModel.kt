@@ -13,6 +13,8 @@ import com.thelaststudioonearth.sweephearts.data.chores.RecordedAction
 import com.thelaststudioonearth.sweephearts.data.household.HouseholdMember
 import com.thelaststudioonearth.sweephearts.data.household.HouseholdRepository
 import com.thelaststudioonearth.sweephearts.data.reportFailures
+import com.thelaststudioonearth.sweephearts.data.vacations.HouseholdVacation
+import com.thelaststudioonearth.sweephearts.data.vacations.VacationsRepository
 import com.thelaststudioonearth.sweephearts.di.AppGraph
 import com.thelaststudioonearth.sweephearts.schedule.ChoreAction
 import com.thelaststudioonearth.sweephearts.ui.choremaker.ChoreMakerText
@@ -38,6 +40,7 @@ class ChoresViewModel(
     private val chores: ChoresRepository = ChoresRepository(),
     private val history: ChoreHistoryRepository = ChoreHistoryRepository(),
     private val households: HouseholdRepository = HouseholdRepository(),
+    private val vacationsRepository: VacationsRepository = VacationsRepository(),
     private val clock: Clock = AppGraph.container.clock,
     private val dataErrors: DataErrors = AppGraph.container.dataErrors,
 ) : ViewModel() {
@@ -61,6 +64,12 @@ class ChoresViewModel(
         .reportFailures("load members", emptyList(), dataErrors)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
+    /** The household's vacations, or null until they have loaded. */
+    val vacations: StateFlow<List<HouseholdVacation>?> = householdId.filterNotNull()
+        .flatMapLatest { id -> vacationsRepository.vacations(id) }
+        .reportFailures("load vacations", emptyList(), dataErrors)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
     private val undoable = MutableStateFlow<RecordedAction?>(null)
 
     /** The last action, while it can still be undone. */
@@ -80,7 +89,7 @@ class ChoresViewModel(
     /** Records [chore] as done on [doneOn], which is today or earlier. */
     fun completeOn(chore: HouseholdChore, doneOn: LocalDate, actor: HouseholdMember) {
         val today = today()
-        val nextDue = nextDueDate(chore.schedule, chore.dueDate, ChoreAction.Completed(doneOn), today)
+        val nextDue = nextDueDate(chore.schedule, chore.dueDate, ChoreAction.Completed(doneOn), today, vacationsFor(chore))
         val summary = if (doneOn == today) "${chore.name} done" else "${chore.name} done on ${ChoreMakerText.shortDate(doneOn)}"
         act("mark ${chore.name} done") { id ->
             history.record(id, chore, HistoryType.Completed, actor, nextDue, summary, doneOn = doneOn)
@@ -90,7 +99,7 @@ class ChoresViewModel(
     /** Skips this occurrence: the chore moves to its next one, or a one-time chore is retired undone. */
     fun skip(chore: HouseholdChore, actor: HouseholdMember) {
         val today = today()
-        val nextDue = nextDueDate(chore.schedule, chore.dueDate, ChoreAction.Skipped, today)
+        val nextDue = nextDueDate(chore.schedule, chore.dueDate, ChoreAction.Skipped, today, vacationsFor(chore))
         act("skip ${chore.name}") { id -> history.record(id, chore, HistoryType.Skipped, actor, nextDue, "${chore.name} skipped") }
     }
 
@@ -107,6 +116,8 @@ class ChoresViewModel(
             history.record(id, chore, HistoryType.DueNow, actor, today(), "${chore.name} is due now")
         }
     }
+
+    private fun vacationsFor(chore: HouseholdChore) = vacations.value.orEmpty().map { it.forChore(chore) }
 
     fun undo() {
         val action = undoable.value ?: return

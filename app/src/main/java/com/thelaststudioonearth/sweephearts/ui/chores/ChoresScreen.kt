@@ -48,6 +48,7 @@ import com.thelaststudioonearth.sweephearts.data.chores.HouseholdChore
 import com.thelaststudioonearth.sweephearts.data.household.HouseholdMember
 import com.thelaststudioonearth.sweephearts.ui.DatePickerDialogFor
 import com.thelaststudioonearth.sweephearts.ui.LocalCanWrite
+import com.thelaststudioonearth.sweephearts.ui.choremaker.ChoreMakerText
 import com.thelaststudioonearth.sweephearts.ui.choremaker.assigneeLabel
 import com.thelaststudioonearth.sweephearts.ui.household.HouseholdViewer
 import java.time.LocalDate
@@ -55,6 +56,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 const val UNDO_BAR_TAG = "undoBar"
+const val VACATION_BANNER_TAG = "vacationBanner"
 
 fun choreCardTag(choreName: String) = "choreCard:$choreName"
 
@@ -71,6 +73,7 @@ fun ChoresScreen(viewer: HouseholdViewer, householdId: String, viewModel: Chores
     val rooms by viewModel.rooms.collectAsStateWithLifecycle()
     val members by viewModel.members.collectAsStateWithLifecycle()
     val lastAction by viewModel.lastAction.collectAsStateWithLifecycle()
+    val vacations by viewModel.vacations.collectAsStateWithLifecycle()
     var range by rememberSaveable { mutableStateOf(DateRange.Today) }
     var whose by rememberSaveable { mutableStateOf(Whose.Mine) }
     val canWrite = LocalCanWrite.current
@@ -90,10 +93,19 @@ fun ChoresScreen(viewer: HouseholdViewer, householdId: String, viewModel: Chores
                 }
             }
             val loaded = chores
-            if (loaded == null) {
+            val loadedVacations = vacations
+            val today = viewModel.today()
+            val currentVacation = loadedVacations?.firstOrNull { today in it }
+            if (loaded == null || loadedVacations == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            } else if (currentVacation != null) {
+                // Nothing is due on vacation days, overdue chores included; they come back the day after.
+                Text(
+                    "On vacation: ${currentVacation.name}, back ${ChoreMakerText.shortDate(currentVacation.end.plusDays(1))}",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(16.dp).testTag(VACATION_BANNER_TAG),
+                )
             } else {
-                val today = viewModel.today()
                 val sections = sectionChores(loaded, today, range, whose, viewer.uid)
                 if (sections.isEmpty()) {
                     Text("Nothing to do. Enjoy your day.", modifier = Modifier.padding(16.dp))
@@ -134,7 +146,10 @@ fun ChoresScreen(viewer: HouseholdViewer, householdId: String, viewModel: Chores
             val today = viewModel.today()
             DatePickerDialogFor(
                 initial = if (action == ChoreSwipeAction.Backdate) today else maxOf(today, chore.dueDate),
-                isAllowed = { date -> if (action == ChoreSwipeAction.Backdate) date <= today else date >= today },
+                isAllowed = { date ->
+                    if (action == ChoreSwipeAction.Backdate) date <= today
+                    else date >= today && vacations.orEmpty().none { date in it }
+                },
                 onPicked = { date ->
                     picking = null
                     if (action == ChoreSwipeAction.Backdate) viewModel.completeOn(chore, date, actor) else viewModel.push(chore, date, actor)
