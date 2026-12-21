@@ -40,6 +40,11 @@ it, plus end-to-end UI tests that drive the real app the way a person would.
   tab, so matching on content description finds nothing.
 - **Offline is tested** by cutting the app's connection to the emulator, and checking the
   "can't connect" states and disabled controls.
+- **Wait for data, don't sleep.** Compose treats the app as idle while Firestore is on the network,
+  so before checking anything that appears after a server answer, call `waitFor(matcher)`. Never use
+  `Thread.sleep` to wait for the UI.
+- **Diagnose failures from artifacts.** Add `FailureDiagnostics(compose)` as the innermost rule
+  (`@get:Rule(order = 2)`): on failure it logs the semantics tree and saves a screenshot.
 
 ## Expectations per change
 

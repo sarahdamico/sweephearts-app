@@ -15,7 +15,15 @@ class TestSignInProvider(private val auth: FirebaseAuth) : SignInProvider {
     @Volatile
     var nextUser: TestUser = TestUser.SARAH
 
+    /** When set, the next sign-in attempt throws this instead of signing in, then it's cleared. */
+    @Volatile
+    var nextFailure: Exception? = null
+
     override suspend fun signIn(activity: Activity): FirebaseUser = withContext(Dispatchers.IO) {
+        nextFailure?.let { failure ->
+            nextFailure = null
+            throw failure
+        }
         nextUser.signIn(auth)
         checkNotNull(auth.currentUser)
     }

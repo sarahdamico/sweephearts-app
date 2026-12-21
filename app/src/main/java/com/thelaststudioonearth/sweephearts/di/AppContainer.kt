@@ -1,10 +1,12 @@
 package com.thelaststudioonearth.sweephearts.di
 
+import android.content.Context
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.MemoryCacheSettings
-import com.thelaststudioonearth.sweephearts.auth.NotYetBuiltSignInProvider
+import com.thelaststudioonearth.sweephearts.R
+import com.thelaststudioonearth.sweephearts.auth.GoogleCredentialSignInProvider
 import com.thelaststudioonearth.sweephearts.auth.SignInProvider
 import com.thelaststudioonearth.sweephearts.data.DataErrors
 import java.time.Clock
@@ -22,7 +24,8 @@ class AppContainer(
     val dataErrors: DataErrors = DataErrors(),
 ) {
     companion object {
-        fun production(): AppContainer {
+        fun production(context: Context): AppContainer {
+            val auth = FirebaseAuth.getInstance()
             val firestore = FirebaseFirestore.getInstance().apply {
                 // The app is online-only, so Firestore must not keep a copy of data on disk.
                 firestoreSettings = FirebaseFirestoreSettings.Builder()
@@ -31,9 +34,10 @@ class AppContainer(
             }
             return AppContainer(
                 clock = Clock.systemDefaultZone(),
-                auth = FirebaseAuth.getInstance(),
+                auth = auth,
                 firestore = firestore,
-                signInProvider = NotYetBuiltSignInProvider,
+                // The Google Services plugin generates this string from google-services.json.
+                signInProvider = GoogleCredentialSignInProvider(auth, context.getString(R.string.default_web_client_id)),
             )
         }
     }

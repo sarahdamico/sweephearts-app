@@ -1,0 +1,157 @@
+package com.thelaststudioonearth.sweephearts.onboarding
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.firebase.firestore.Source
+import com.thelaststudioonearth.sweephearts.harness.FailureDiagnostics
+import com.thelaststudioonearth.sweephearts.harness.SweepHeartsTestRule
+import com.thelaststudioonearth.sweephearts.harness.TestUser
+import com.thelaststudioonearth.sweephearts.harness.await
+import com.thelaststudioonearth.sweephearts.harness.isTab
+import com.thelaststudioonearth.sweephearts.harness.onTab
+import com.thelaststudioonearth.sweephearts.harness.waitFor
+import com.thelaststudioonearth.sweephearts.ui.onboarding.NAME_FIELD_TAG
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.IOException
+
+@RunWith(AndroidJUnit4::class)
+class SignInAndNameTest {
+
+    @get:Rule(order = 0)
+    val app = SweepHeartsTestRule()
+
+    @get:Rule(order = 1)
+    val compose = createEmptyComposeRule()
+
+    @get:Rule(order = 2)
+    val diagnostics = FailureDiagnostics(compose)
+
+    @Test
+    fun newUserSignsInConfirmsTheirGoogleNameAndEntersTheApp() {
+        app.launch()
+
+        compose.onNodeWithText("Sign in with Google").performClick()
+        compose.waitFor(hasTestTag(NAME_FIELD_TAG))
+        compose.onNodeWithTag(NAME_FIELD_TAG).assertTextContains("Sarah")
+        compose.onNodeWithText("Save").performClick()
+
+        compose.waitFor(isTab("Chores"))
+        compose.onTab("Chores").assertIsDisplayed()
+        val profile = await(app.firestore.document("users/${currentUid()}").get(Source.SERVER))
+        assertEquals("Sarah", profile.getString("name"))
+        assertEquals(emptyList<String>(), profile.get("householdIds"))
+        assertNull(profile.getString("currentHouseholdId"))
+        assertNotNull(profile.getTimestamp("createdAt"))
+    }
+
+    @Test
+    fun anEditedNameIsSavedWithoutSurroundingSpaces() {
+        app.launch()
+
+        compose.onNodeWithText("Sign in with Google").performClick()
+        compose.waitFor(hasTestTag(NAME_FIELD_TAG))
+        compose.onNodeWithTag(NAME_FIELD_TAG).performTextReplacement("  Sare  ")
+        compose.onNodeWithText("Save").performClick()
+
+        compose.waitFor(isTab("Chores"))
+        compose.onTab("Chores").assertIsDisplayed()
+        val profile = await(app.firestore.document("users/${currentUid()}").get(Source.SERVER))
+        assertEquals("Sare", profile.getString("name"))
+    }
+
+    @Test
+    fun anEmptyNameIsRejected() {
+        app.launch()
+        compose.onNodeWithText("Sign in with Google").performClick()
+        compose.waitFor(hasTestTag(NAME_FIELD_TAG))
+
+        compose.onNodeWithTag(NAME_FIELD_TAG).performTextReplacement("   ")
+        compose.onNodeWithText("Save").performClick()
+
+        compose.onNodeWithText("Enter your name.").assertIsDisplayed()
+        compose.onNodeWithText("What should we call you?").assertIsDisplayed()
+        assertProfileNotCreated()
+    }
+
+    @Test
+    fun aNameOverFortyCharactersIsRejected() {
+        app.launch()
+        compose.onNodeWithText("Sign in with Google").performClick()
+        compose.waitFor(hasTestTag(NAME_FIELD_TAG))
+
+        compose.onNodeWithTag(NAME_FIELD_TAG).performTextReplacement("a".repeat(41))
+        compose.onNodeWithText("Save").performClick()
+
+        compose.onNodeWithText("Use 40 characters or fewer.").assertIsDisplayed()
+        assertProfileNotCreated()
+    }
+
+    @Test
+    fun aReturningUserWithANameSkipsSignInAndTheNameStep() {
+        val sarah = app.signInAs(TestUser.SARAH)
+        app.seed.user(sarah, "Sarah")
+
+        app.launch()
+
+        compose.waitFor(isTab("Chores"))
+        compose.onTab("Chores").assertIsDisplayed()
+        compose.onNodeWithText("Sign in with Google").assertDoesNotExist()
+        compose.onNodeWithText("What should we call you?").assertDoesNotExist()
+    }
+
+    @Test
+    fun aSignedInUserWithoutAProfileGoesStraightToTheNameStep() {
+        app.signInAs(TestUser.SARAH)
+
+        app.launch()
+
+        compose.waitFor(hasText("What should we call you?"))
+        compose.onNodeWithTag(NAME_FIELD_TAG).assertTextContains("Sarah")
+    }
+
+    @Test
+    fun aFailedSignInShowsAnErrorAndStaysOnSignIn() {
+        app.signInProvider.nextFailure = IOException("No network")
+        app.launch()
+
+        compose.onNodeWithText("Sign in with Google").performClick()
+
+        compose.waitFor(hasText("Couldn't sign in. Check your connection and try again."))
+        compose.onNodeWithText("Couldn't sign in. Check your connection and try again.").assertIsDisplayed()
+        compose.onNodeWithText("Sign in with Google").assertIsDisplayed()
+        assertNull(app.auth.currentUser)
+    }
+
+    @Test
+    fun aCancelledSignInSaysSoAndStaysOnSignIn() {
+        app.signInProvider.nextFailure = GetCredentialCancellationException()
+        app.launch()
+
+        compose.onNodeWithText("Sign in with Google").performClick()
+
+        compose.waitFor(hasText("Sign-in was cancelled."))
+        compose.onNodeWithText("Sign-in was cancelled.").assertIsDisplayed()
+        compose.onNodeWithText("Sign in with Google").assertIsDisplayed()
+    }
+
+    private fun currentUid(): String = checkNotNull(app.auth.currentUser).uid
+
+    private fun assertProfileNotCreated() {
+        assertFalse(app.seed.documentExists("users/${currentUid()}"))
+    }
+}

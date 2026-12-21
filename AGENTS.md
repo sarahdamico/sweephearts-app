@@ -29,7 +29,6 @@ copying the code. Known gaps, each to be closed by a ticket (delete the line whe
 - Repositories write top-level `chores`, `rooms`, `stores`, `shopping_items` collections, and
   `HouseholdRepository` keeps a household ID in DataStore. Both are replaced by the
   [households design](docs/features/households-and-pairing.md).
-- There is no sign-in yet.
 
 ## Testing
 

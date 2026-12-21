@@ -2,6 +2,7 @@ package com.thelaststudioonearth.sweephearts
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -26,6 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.thelaststudioonearth.sweephearts.di.AppGraph
@@ -33,6 +37,11 @@ import com.thelaststudioonearth.sweephearts.ui.DataErrorBanner
 import com.thelaststudioonearth.sweephearts.ui.LocalAppClock
 import com.thelaststudioonearth.sweephearts.ui.chore.ChoreMakerScreen
 import com.thelaststudioonearth.sweephearts.ui.chore.ChoreScreen
+import com.thelaststudioonearth.sweephearts.ui.onboarding.LoadingScreen
+import com.thelaststudioonearth.sweephearts.ui.onboarding.NameScreen
+import com.thelaststudioonearth.sweephearts.ui.onboarding.SessionState
+import com.thelaststudioonearth.sweephearts.ui.onboarding.SessionViewModel
+import com.thelaststudioonearth.sweephearts.ui.onboarding.SignInScreen
 import com.thelaststudioonearth.sweephearts.ui.settings.SettingsScreen
 import com.thelaststudioonearth.sweephearts.ui.shopping.ShoppingScreen
 import com.thelaststudioonearth.sweephearts.ui.theme.SweepHeartsTheme
@@ -82,60 +91,85 @@ class MainActivity : ComponentActivity() {
         setContent {
             CompositionLocalProvider(LocalAppClock provides AppGraph.container.clock) {
                 SweepHeartsTheme {
-                    val topLevelBackStack = remember { TopLevelBackStack<Any>(ChoreRoute) }
-
-                    Scaffold(
-                        modifier = Modifier.fillMaxSize(),
-                        bottomBar = {
-                            NavigationBar {
-                                TOP_LEVEL_ROUTES.forEach { topLevelRoute ->
-                                    val isSelected = topLevelRoute == topLevelBackStack.topLevelKey
-                                    NavigationBarItem(
-                                        selected = isSelected,
-                                        onClick = {
-                                            topLevelBackStack.addTopLevel(topLevelRoute)
-                                        },
-                                        icon = {
-                                            Icon(
-                                                imageVector = topLevelRoute.icon,
-                                                contentDescription = topLevelRoute.label
-                                            )
-                                        },
-                                        label = { Text(topLevelRoute.label) }
-                                    )
-                                }
-                            }
-                        }
-                    ) { innerPadding ->
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(innerPadding)
-                        ) {
-                        DataErrorBanner(AppGraph.container.dataErrors)
-                        NavDisplay(
-                            backStack = topLevelBackStack.backStack,
-                            onBack = { topLevelBackStack.removeLast() },
-                            entryProvider = entryProvider {
-                                entry<ChoreRoute> {
-                                    ChoreScreen()
-                                }
-                                entry<ChoreMakerRoute> {
-                                    ChoreMakerScreen()
-                                }
-                                entry<ShoppingRoute> {
-                                    ShoppingScreen()
-                                }
-                                entry<SettingsRoute> {
-                                    SettingsScreen()
-                                }
-                            },
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        }
-                    }
+                    AppRoot()
                 }
             }
+        }
+    }
+}
+
+/** Shows sign-in, then the name step, then the app, depending on where the person is. */
+@Composable
+private fun AppRoot(sessionViewModel: SessionViewModel = viewModel()) {
+    val session by sessionViewModel.state.collectAsStateWithLifecycle()
+    val dataErrors = AppGraph.container.dataErrors
+    when (val state = session) {
+        SessionState.Loading -> LoadingScreen(dataErrors)
+        SessionState.SignedOut -> {
+            val signIn by sessionViewModel.signIn.collectAsStateWithLifecycle()
+            val activity = LocalActivity.current
+            SignInScreen(signIn, dataErrors, onSignIn = { activity?.let(sessionViewModel::signIn) })
+        }
+        is SessionState.NeedsName -> {
+            val nameEntry by sessionViewModel.nameEntry.collectAsStateWithLifecycle()
+            NameScreen(state.suggestedName, nameEntry, dataErrors, onSave = sessionViewModel::saveName)
+        }
+        is SessionState.Ready -> MainTabs()
+    }
+}
+
+@Composable
+private fun MainTabs() {
+    val topLevelBackStack = remember { TopLevelBackStack<Any>(ChoreRoute) }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        bottomBar = {
+            NavigationBar {
+                TOP_LEVEL_ROUTES.forEach { topLevelRoute ->
+                    val isSelected = topLevelRoute == topLevelBackStack.topLevelKey
+                    NavigationBarItem(
+                        selected = isSelected,
+                        onClick = {
+                            topLevelBackStack.addTopLevel(topLevelRoute)
+                        },
+                        icon = {
+                            Icon(
+                                imageVector = topLevelRoute.icon,
+                                contentDescription = topLevelRoute.label
+                            )
+                        },
+                        label = { Text(topLevelRoute.label) }
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+        DataErrorBanner(AppGraph.container.dataErrors)
+        NavDisplay(
+            backStack = topLevelBackStack.backStack,
+            onBack = { topLevelBackStack.removeLast() },
+            entryProvider = entryProvider {
+                entry<ChoreRoute> {
+                    ChoreScreen()
+                }
+                entry<ChoreMakerRoute> {
+                    ChoreMakerScreen()
+                }
+                entry<ShoppingRoute> {
+                    ShoppingScreen()
+                }
+                entry<SettingsRoute> {
+                    SettingsScreen()
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
         }
     }
 }
