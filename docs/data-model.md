@@ -1,7 +1,8 @@
 # Firestore data model
 
 **Status:** Built. Everything the app stores follows this model. There is no data to migrate and no
-backwards compatibility to keep.
+backwards compatibility to keep. Proposed fields for kids mode live in
+[kids-mode.md](features/kids-mode.md#proposed-data) until that design is settled.
 
 ## Overview
 
