@@ -53,6 +53,7 @@ import kotlinx.coroutines.launch
 import java.time.Duration
 
 const val HOUSEHOLD_NAME_FIELD_TAG = "householdNameField"
+const val HOUSEHOLD_TITLE_TAG = "householdTitle"
 const val INVITE_CODE_FIELD_TAG = "inviteCodeField"
 const val INVITE_CODE_TEXT_TAG = "inviteCodeText"
 const val INVITE_COUNTDOWN_TAG = "inviteCountdown"
@@ -173,7 +174,7 @@ fun HouseholdScreen(
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(household.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                Text(household.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).testTag(HOUSEHOLD_TITLE_TAG))
                 TextButton(onClick = { showRename = true }) { Text("Rename") }
             }
             state.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }

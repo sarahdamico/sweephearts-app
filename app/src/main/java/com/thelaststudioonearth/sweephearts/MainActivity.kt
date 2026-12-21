@@ -6,19 +6,25 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.rounded.EditCalendar
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material.icons.rounded.Task
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -32,16 +38,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.thelaststudioonearth.sweephearts.data.DataErrors
+import com.thelaststudioonearth.sweephearts.data.connection.ConnectionStatus
+import com.thelaststudioonearth.sweephearts.data.household.Household
 import com.thelaststudioonearth.sweephearts.data.household.HouseholdRepository
 import com.thelaststudioonearth.sweephearts.data.household.resolveCurrentHousehold
 import com.thelaststudioonearth.sweephearts.di.AppGraph
+import com.thelaststudioonearth.sweephearts.ui.CantConnectScreen
 import com.thelaststudioonearth.sweephearts.ui.DataErrorBanner
 import com.thelaststudioonearth.sweephearts.ui.LocalAppClock
+import com.thelaststudioonearth.sweephearts.ui.LocalCanWrite
+import com.thelaststudioonearth.sweephearts.ui.OfflineBanner
+import com.thelaststudioonearth.sweephearts.ui.OfflineInputBlocker
 import com.thelaststudioonearth.sweephearts.ui.chore.ChoreMakerScreen
 import com.thelaststudioonearth.sweephearts.ui.chore.ChoreScreen
 import com.thelaststudioonearth.sweephearts.ui.household.HouseholdScreen
@@ -124,9 +138,12 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AppRoot(sessionViewModel: SessionViewModel = viewModel()) {
     val session by sessionViewModel.state.collectAsStateWithLifecycle()
+    val connectionMonitor = AppGraph.container.connection
+    val connection by connectionMonitor.status.collectAsStateWithLifecycle(initialValue = ConnectionStatus.Connecting)
     val dataErrors = AppGraph.container.dataErrors
     when (val state = session) {
-        SessionState.Loading -> LoadingScreen(dataErrors)
+        SessionState.Loading ->
+            if (connection == ConnectionStatus.Offline) CantConnectScreen(onRetry = connectionMonitor::retry) else LoadingScreen(dataErrors)
         SessionState.SignedOut -> {
             val signIn by sessionViewModel.signIn.collectAsStateWithLifecycle()
             val activity = LocalActivity.current
@@ -154,7 +171,7 @@ private fun AppRoot(sessionViewModel: SessionViewModel = viewModel()) {
                             .onFailure { dataErrors.report("save your current household", it) }
                     }
                 }
-                MainTabs(viewer, currentHouseholdId, dataErrors)
+                MainTabs(viewer, currentHouseholdId, dataErrors, isOnline = connection != ConnectionStatus.Offline)
             }
         }
     }
@@ -185,10 +202,13 @@ private fun NoHouseholdFlow(viewer: HouseholdViewer, dataErrors: DataErrors, hou
 }
 
 @Composable
-private fun MainTabs(viewer: HouseholdViewer, currentHouseholdId: String, dataErrors: DataErrors) {
+private fun MainTabs(viewer: HouseholdViewer, currentHouseholdId: String, dataErrors: DataErrors, isOnline: Boolean) {
     val topLevelBackStack = remember { TopLevelBackStack<Any>(ChoreRoute) }
     // The older screens' repositories follow this to know which household's data to use.
     SideEffect { AppGraph.container.currentHousehold.value = currentHouseholdId }
+    val householdViewModel: HouseholdViewModel = viewModel()
+    LaunchedEffect(viewer.householdIds) { householdViewModel.showHouseholds(viewer.householdIds) }
+    val households by householdViewModel.households.collectAsStateWithLifecycle()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -218,7 +238,16 @@ private fun MainTabs(viewer: HouseholdViewer, currentHouseholdId: String, dataEr
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+        if (!isOnline) OfflineBanner()
         DataErrorBanner(AppGraph.container.dataErrors)
+        HouseholdSwitcherBar(
+            households = households,
+            currentHouseholdId = currentHouseholdId,
+            enabled = isOnline,
+            onSwitch = { householdViewModel.switchTo(it, viewer) },
+        )
+        CompositionLocalProvider(LocalCanWrite provides isOnline) {
+        Box(Modifier.weight(1f)) {
         NavDisplay(
             backStack = topLevelBackStack.backStack,
             onBack = { topLevelBackStack.removeLast() },
@@ -268,6 +297,9 @@ private fun MainTabs(viewer: HouseholdViewer, currentHouseholdId: String, dataEr
             },
             modifier = Modifier.fillMaxSize()
         )
+        if (!isOnline) OfflineInputBlocker()
+        }
+        }
         }
     }
 }
@@ -300,6 +332,31 @@ private fun HouseholdPage(
         onTestConnection = { householdViewModel.testConnection(currentHouseholdId, viewer) },
     )
 }
+
+/** The current household's name, which opens a menu to switch to another household. */
+@Composable
+private fun HouseholdSwitcherBar(households: List<Household>, currentHouseholdId: String, enabled: Boolean, onSwitch: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val currentName = households.find { it.id == currentHouseholdId }?.name.orEmpty()
+    val others = households.filter { it.id != currentHouseholdId }
+    Box {
+        TextButton(
+            onClick = { expanded = true },
+            enabled = enabled && others.isNotEmpty(),
+            modifier = Modifier.padding(horizontal = 8.dp).testTag(HOUSEHOLD_SWITCHER_TAG),
+        ) {
+            Text(currentName, style = MaterialTheme.typography.titleMedium)
+            if (others.isNotEmpty()) Icon(Icons.Default.ArrowDropDown, contentDescription = "Switch household")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            others.forEach { household ->
+                DropdownMenuItem(text = { Text(household.name) }, onClick = { expanded = false; onSwitch(household.id) })
+            }
+        }
+    }
+}
+
+const val HOUSEHOLD_SWITCHER_TAG = "householdSwitcher"
 
 class TopLevelBackStack<T : Any>(startKey: T) {
     private var topLevelStacks: LinkedHashMap<T, SnapshotStateList<T>> = linkedMapOf(

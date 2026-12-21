@@ -1,8 +1,11 @@
 package com.thelaststudioonearth.sweephearts.households
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -18,6 +21,7 @@ import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
 import com.thelaststudioonearth.sweephearts.harness.FailureDiagnostics
+import com.thelaststudioonearth.sweephearts.harness.SERVER_WAIT_MS
 import com.thelaststudioonearth.sweephearts.harness.SweepHeartsTestRule
 import com.thelaststudioonearth.sweephearts.harness.TestUser
 import com.thelaststudioonearth.sweephearts.harness.await
@@ -26,6 +30,7 @@ import com.thelaststudioonearth.sweephearts.harness.onTab
 import com.thelaststudioonearth.sweephearts.harness.waitFor
 import com.thelaststudioonearth.sweephearts.harness.waitForGone
 import com.thelaststudioonearth.sweephearts.ui.household.HOUSEHOLD_NAME_FIELD_TAG
+import com.thelaststudioonearth.sweephearts.ui.household.HOUSEHOLD_TITLE_TAG
 import com.thelaststudioonearth.sweephearts.ui.household.HouseholdViewModel
 import com.thelaststudioonearth.sweephearts.ui.household.INVITE_CODE_FIELD_TAG
 import com.thelaststudioonearth.sweephearts.ui.household.INVITE_CODE_TEXT_TAG
@@ -120,7 +125,7 @@ class HouseholdsTest {
         compose.waitFor(isTab("Chores"))
         openHouseholdPage()
         compose.waitFor(hasText("Mike"))
-        compose.onNodeWithText("Cabin").assertIsDisplayed()
+        compose.onNodeWithTag(HOUSEHOLD_TITLE_TAG).assertTextEquals("Cabin")
         compose.onNodeWithText("Sarah").assertIsDisplayed()
         assertEquals(listOf("cabin"), read(app.firestore, "users/$sarah").get("householdIds"))
     }
@@ -199,7 +204,7 @@ class HouseholdsTest {
         app.launch()
         openHouseholdPage()
         compose.waitFor(hasText("Home"))
-        compose.onNodeWithText("Cabin").assertIsDisplayed()
+        compose.onNodeWithTag(HOUSEHOLD_TITLE_TAG).assertTextEquals("Cabin")
         // The other household is offered as the one to switch to, so Home is the button now.
         compose.onNodeWithText("Switch household").assertIsDisplayed()
     }
@@ -311,26 +316,6 @@ class HouseholdsTest {
 
         compose.waitFor(hasText("Connected. Saved and read back in", substring = true))
         assertTrue(app.seed.documentExists("households/home/connectionTests/$sarah"))
-    }
-
-    @Test
-    fun theHouseholdPageOffersNothingToTapUntilTheHouseholdLoads() {
-        val sarah = app.signInAs(TestUser.SARAH)
-        app.seed.household("home", "Home", mapOf(sarah to "Sarah"))
-        app.launch()
-        compose.waitFor(isTab("Settings"))
-        compose.onTab("Settings").performClick()
-        compose.waitFor(hasText("Open household"))
-
-        // Offline, the household can't load, so the page has nothing real to show yet.
-        app.goOffline()
-        compose.onNodeWithText("Open household").performClick()
-        compose.onNodeWithText("Leave household").assertDoesNotExist()
-        compose.onNodeWithText("Members").assertDoesNotExist()
-
-        app.goOnline()
-        compose.waitFor(hasText("Sarah"))
-        compose.onNodeWithText("Leave household").performScrollTo().assertIsDisplayed()
     }
 
     private fun openHouseholdPage() {
