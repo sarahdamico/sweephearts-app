@@ -14,6 +14,7 @@
 | [features/households-and-pairing.md](features/households-and-pairing.md) | Sign-in, name, starting/joining/switching/leaving households, invites, account deletion |
 | [adr/0001-online-only-no-local-data.md](adr/0001-online-only-no-local-data.md) | Why the app keeps no local copy of data |
 | [adr/0002-google-sign-in-and-households.md](adr/0002-google-sign-in-and-households.md) | Why Google sign-in, and how household membership works |
+| [adr/0003-stay-on-the-free-spark-plan.md](adr/0003-stay-on-the-free-spark-plan.md) | Why the project has no billing, and what that rules out |
 
 Ideas for later, not yet specified:
 

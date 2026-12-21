@@ -1,8 +1,4 @@
 {
   "indexes": [],
-  "fieldOverrides": [
-    { "collectionGroup": "invites", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
-    { "collectionGroup": "history", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
-    { "collectionGroup": "chores", "fieldPath": "expiresAt", "ttl": true, "indexes": [] }
-  ]
+  "fieldOverrides": []
 }

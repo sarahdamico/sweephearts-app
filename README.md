@@ -27,9 +27,10 @@ One-time, in the [Firebase console](https://console.firebase.google.com/):
 4. Download `google-services.json` into `app/`. It is gitignored; never commit it.
 5. **Authentication -> Sign-in method:** enable **Google**.
 6. **Firestore Database:** create the database in production mode, in a region near your users.
-7. TTL policies (automatic deletion of expired invites, old history, and deleted chores) are declared in
-   `firestore.indexes.json` and deployed with the rules in step 8.
-8. Deploy the security rules and TTL policies (see [Deploying Firestore rules](#deploying-firestore-rules)).
+7. Deploy the security rules (see [Deploying Firestore rules](#deploying-firestore-rules)).
+
+The project stays on the free Spark plan; nothing in setup needs billing
+([ADR 0003](docs/adr/0003-stay-on-the-free-spark-plan.md)).
 
 ## Build and run
 
@@ -65,14 +66,9 @@ With the Firebase CLI logged in (`npx firebase login`):
 npm run deploy:firestore
 ```
 
-This deploys `firestore.rules` and the TTL policies in `firestore.indexes.json` to the project in
-`.firebaserc`.
+This deploys `firestore.rules` and `firestore.indexes.json` to the project in `.firebaserc`.
 
-If `firebase login` is blocked on your network, deploy by hand instead:
-
-1. **Rules:** Firebase console -> Firestore Database -> **Rules** tab. Replace the contents with
-   `firestore.rules` and click **Publish**.
-2. **TTL policies:** Google Cloud console (console.cloud.google.com, same project) -> Firestore ->
-   **Time-to-live**. Create a policy for each of the collection groups `invites`, `history`, and
-   `chores`, with timestamp field `expiresAt`.
+If `firebase login` is blocked on your network, deploy by hand instead: Firebase console ->
+Firestore Database -> **Rules** tab, replace the contents with `firestore.rules`, and click
+**Publish**.
 

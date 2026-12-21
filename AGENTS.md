@@ -15,6 +15,9 @@ read the relevant feature page before changing behavior.
 - **No roles.** Every household member can do everything. Don't add owner or admin checks.
 - **No migrations or backwards compatibility.** The app has no users yet. Delete old code and
   collections instead of shimming them.
+- **No billing-only Firebase features.** The project is on the free Spark plan: no TTL policies,
+  Cloud Functions, or anything else that needs billing. See
+  [ADR 0003](docs/adr/0003-stay-on-the-free-spark-plan.md).
 - **Never commit `app/google-services.json`** (gitignored). Each developer downloads their own; see
   [README.md](README.md).
 

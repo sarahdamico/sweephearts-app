@@ -47,6 +47,7 @@ Subcollections are listed in the feature that owns them:
   ([households-and-pairing.md](features/households-and-pairing.md)).
 - `rooms/{roomId}`, `chores/{choreId}`, `chores/{choreId}/history/{entryId}`, `stores/{storeId}`,
   `shoppingItems/{itemId}`, `vacations/{vacationId}`, and `cleanSweeps/{year}`: below.
+- `maintenance/cleanup`: when the [daily cleanup](#daily-cleanup) last ran.
 
 ### `households/{householdId}/rooms/{roomId}`
 
@@ -79,7 +80,7 @@ Dates are calendar dates as `YYYY-MM-DD` strings in the phone's local time zone,
 | `active` | boolean | False once a `once` chore is completed or skipped. Only active chores appear on the Chores tab. |
 | `vacationRule` | string | `before`, `after`, `beforeAndAfter`, or `ask` (default). See [vacations.md](features/vacations.md). |
 | `deletedAt` | timestamp or absent | Set when the chore is deleted. Deleted chores are hidden everywhere in the app; the document and its history are kept for the year-end review. |
-| `expiresAt` | timestamp or absent | Deleted chores only: `deletedAt` + 18 months. A TTL policy deletes the chore document then; its history entries expire on their own `expiresAt`. |
+| `expiresAt` | timestamp or absent | Deleted chores only: `deletedAt` + 18 months. The [daily cleanup](#daily-cleanup) deletes the chore after this. |
 | `createdAt` | timestamp | |
 | `createdBy` | string | uid |
 
@@ -98,7 +99,7 @@ created or deleted.
 | `recordedAt` | timestamp | Server timestamp. |
 | `dueDateBefore` | string | The chore's `dueDate` before this entry. |
 | `dueDateAfter` | string or null | The chore's `dueDate` after; null if a `once` chore was retired (completed or skipped). |
-| `expiresAt` | timestamp | `recordedAt` + 18 months. A Firestore TTL policy deletes the entry after this. |
+| `expiresAt` | timestamp | `recordedAt` + 18 months. The [daily cleanup](#daily-cleanup) deletes the entry after this. |
 
 Undo and history deletion restore the chore from the most recent entry's `dueDateBefore` (and set
 `active` back to true), in the same batch that deletes the entry.
@@ -156,8 +157,8 @@ The document ID is the 6-character code without the dash, upper-case.
 | `createdBy` | string | uid |
 | `expiresAt` | timestamp | Creation time + 10 minutes. |
 
-Enable a Firestore TTL policy on `invites.expiresAt` so expired invites are cleaned up automatically.
-The rules reject expired invites regardless.
+Expired invites are never deleted. The rules reject them, and the app can't find them to delete
+them because invites can't be listed. Each is a few bytes.
 
 ## Security rules
 
@@ -181,6 +182,19 @@ Rules live in `firestore.rules` and are tested against the Firestore emulator
   alphabet and `expiresAt` in the future but no more than 11 minutes after `request.time` (10 minutes
   plus a minute of slack for the phone's clock). Any signed-in user may `get` one by ID. `list` is denied, so
   codes can't be enumerated. No updates. Delete by members of the household.
+
+## Daily cleanup
+
+The project has no billing, so there are no TTL policies or Cloud Functions
+([ADR 0003](adr/0003-stay-on-the-free-spark-plan.md)). Instead the app removes expired data itself:
+
+- Runs at most once per household per day, when a member opens the app. The date of the last run is
+  `households/{householdId}/maintenance/cleanup.lastRunOn` (`YYYY-MM-DD`); the run claims the day by
+  setting it first, in a transaction, so two phones opening at once don't both run it.
+- Deletes every chore `history` entry whose `expiresAt` has passed.
+- Deletes every deleted chore whose `expiresAt` has passed, after first deleting any history it
+  still has.
+- A failed run is retried the next time a member opens the app; nothing is shown to the user.
 
 ## Multi-document writes
 
