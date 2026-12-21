@@ -36,13 +36,17 @@ data only to that household's members.
 | `members.{uid}.inviteCode` | string or absent | The invite used to join; absent for the creator. Security rules check it. |
 | `createdAt` | timestamp | |
 | `createdBy` | string | uid. Informational only; grants nothing. |
+| `shoppingTrip` | map or null | The active [shopping trip](features/shopping.md#shopping-trips); null when nobody is shopping. |
+| `shoppingTrip.byUid` | string | The shopper. Starting a trip requires `shoppingTrip` to be null; **Take over** replaces it. |
+| `shoppingTrip.byName` | string | For the "Sarah is shopping" banner. |
+| `shoppingTrip.startedAt` | timestamp | |
 
 Subcollections are listed in the feature that owns them:
 
 - `connectionTests/{uid}`: scratch document for the **Test connection** button
   ([households-and-pairing.md](features/households-and-pairing.md)).
-- `rooms/{roomId}`, `chores/{choreId}`, and `chores/{choreId}/history/{entryId}`: below.
-- Stores and shopping items: to be specified with those features.
+- `rooms/{roomId}`, `chores/{choreId}`, `chores/{choreId}/history/{entryId}`, `stores/{storeId}`,
+  and `shoppingItems/{itemId}`: below.
 
 ### `households/{householdId}/rooms/{roomId}`
 
@@ -95,6 +99,25 @@ created or deleted.
 Undo and history deletion restore the chore from the most recent entry's `dueDateBefore` (and set
 `active` back to true), in the same batch that deletes the entry.
 
+### `households/{householdId}/stores/{storeId}`
+
+Managed on the [Shopping tab](features/shopping.md).
+
+| Field | Type | Notes |
+|---|---|---|
+| `name` | string | 1–40 characters. |
+
+### `households/{householdId}/shoppingItems/{itemId}`
+
+| Field | Type | Notes |
+|---|---|---|
+| `name` | string | 1–100 characters. |
+| `storeId` | string or null | null = Any store. |
+| `position` | number | Sort key within the store's group, ascending. Reordering gives the moved item a value between its new neighbours, so only that one document is written. |
+| `checked` | boolean | Only true during a shopping trip. |
+| `createdAt` | timestamp | |
+| `createdBy` | string | uid |
+
 ### `invites/{code}`
 
 The document ID is the 6-character code without the dash, upper-case.
@@ -117,8 +140,9 @@ they must enforce:
 - **`users/{uid}`:** read and write only when `request.auth.uid == uid`.
 - **`households/{id}` read:** caller is a key in `members`.
 - **`households/{id}` create:** `members` contains exactly the caller, with no `inviteCode`.
-- **`households/{id}` update by a member:** may change `name`, may change their own `members` entry
-  (rename), and may remove their own entry (leave). May not touch anyone else's entry.
+- **`households/{id}` update by a member:** may change `name` and `shoppingTrip`, may change their
+  own `members` entry (rename), and may remove their own entry (leave). May not touch anyone else's
+  entry. A `shoppingTrip` that is set must have `byUid` equal to the caller.
 - **`households/{id}` update by a non-member (joining):** may only add their own `members` entry,
   whose `inviteCode` names an invite for this household with `expiresAt` in the future.
 - **`households/{id}` delete:** caller is the only member.
@@ -142,6 +166,9 @@ Changes that touch more than one document go in one batch or transaction so they
 - Complete, skip, or reschedule a chore: the new `history` entry + the chore's `dueDate` / `active`.
 - Undo, or delete the latest history entry: deleting the entry + restoring the chore.
 - Delete a room: setting `roomId` to null on its chores + deleting the room.
+- Delete a store: moving its items to Any store (`storeId` null, `position` after the last Any store
+  item) + deleting the store.
+- Finish a shopping trip: deleting every checked item + setting `shoppingTrip` to null.
 
 The exception is deleting a chore or a whole household: subcollections first (in batches of up to
 500), then the parent document. Firestore doesn't delete subcollections with their parent, and the
