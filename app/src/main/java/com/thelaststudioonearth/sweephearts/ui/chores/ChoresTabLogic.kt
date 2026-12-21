@@ -61,3 +61,17 @@ fun overdueLabel(dueDate: LocalDate, today: LocalDate): String {
     return if (daysAgo < 7) "due ${ChoreMakerText.weekdayName(dueDate.dayOfWeek)}"
     else "due ${ChoreMakerText.monthName(dueDate.month)} ${dueDate.dayOfMonth}"
 }
+
+/** The actions a chore card reveals when swiped. */
+enum class ChoreSwipeAction(val label: String) {
+    Backdate("Backdate"),
+    Push("Push"),
+    Skip("Skip"),
+    DueNow("Due now"),
+}
+
+/** Backdate, Push, and Skip for every chore, plus Due now for chores not yet due. */
+fun swipeActionsFor(chore: HouseholdChore, today: LocalDate): List<ChoreSwipeAction> {
+    val always = listOf(ChoreSwipeAction.Backdate, ChoreSwipeAction.Push, ChoreSwipeAction.Skip)
+    return if (chore.dueDate > today) always + ChoreSwipeAction.DueNow else always
+}

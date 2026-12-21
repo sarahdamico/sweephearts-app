@@ -31,6 +31,9 @@ object ChoreMakerText {
         return "Due ${weekdayName(dueDate.dayOfWeek)}, ${monthName(dueDate.month)} ${dueDate.dayOfMonth}$year"
     }
 
+    /** "Apr 12". */
+    fun shortDate(date: LocalDate): String = "${monthName(date.month)} ${date.dayOfMonth}"
+
     fun weekdayName(day: DayOfWeek): String = day.getDisplayName(TextStyle.SHORT, locale)
 
     fun monthName(month: Month): String = month.getDisplayName(TextStyle.SHORT, locale)

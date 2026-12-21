@@ -1,7 +1,6 @@
 # Chores tab
 
-**Status:** Filters, sections, checking off, history, and Undo are built. The swipe actions (Backdate,
-Push, Skip, Due now) and vacation days come with their own issues.
+**Status:** Built, except vacation days, which come with the vacations issue.
 
 ## Overview
 
