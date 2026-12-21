@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.thelaststudioonearth.sweephearts.data.DataErrors
 import com.thelaststudioonearth.sweephearts.data.chores.ChoreHistoryRepository
+import com.thelaststudioonearth.sweephearts.data.cleansweep.CleanSweepCalendar
+import com.thelaststudioonearth.sweephearts.data.cleansweep.CleanSweepRepository
 import com.thelaststudioonearth.sweephearts.data.chores.ChoresRepository
 import com.thelaststudioonearth.sweephearts.data.chores.HistoryType
 import com.thelaststudioonearth.sweephearts.data.chores.HouseholdChore
@@ -29,11 +31,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDate
+
+/** A year's Clean Sweep card, and the people who dismissed it for themselves. */
+data class CleanSweepCard(val year: Int, val dismissedBy: Set<String>)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChoresViewModel(
@@ -41,6 +47,7 @@ class ChoresViewModel(
     private val history: ChoreHistoryRepository = ChoreHistoryRepository(),
     private val households: HouseholdRepository = HouseholdRepository(),
     private val vacationsRepository: VacationsRepository = VacationsRepository(),
+    private val cleanSweep: CleanSweepRepository = CleanSweepRepository(),
     private val clock: Clock = AppGraph.container.clock,
     private val dataErrors: DataErrors = AppGraph.container.dataErrors,
 ) : ViewModel() {
@@ -69,6 +76,28 @@ class ChoresViewModel(
         .flatMapLatest { id -> vacationsRepository.vacations(id) }
         .reportFailures("load vacations", emptyList(), dataErrors)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    /** The Clean Sweep card this season, or null outside Christmas Eve through January. */
+    val cleanSweepCard: StateFlow<CleanSweepCard?> = householdId.filterNotNull()
+        .flatMapLatest { id ->
+            val year = CleanSweepCalendar.cardYear(today()) ?: return@flatMapLatest flowOf(null)
+            cleanSweep.state(id, year).map { state -> CleanSweepCard(year, state.cardDismissedBy) }
+        }
+        .reportFailures("load The Clean Sweep", null, dataErrors)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    fun dismissCleanSweepCard(year: Int, uid: String) {
+        val id = householdId.value ?: return
+        viewModelScope.launch {
+            try {
+                cleanSweep.dismissCard(id, year, uid)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                dataErrors.report("dismiss The Clean Sweep card", error)
+            }
+        }
+    }
 
     private val undoable = MutableStateFlow<RecordedAction?>(null)
 

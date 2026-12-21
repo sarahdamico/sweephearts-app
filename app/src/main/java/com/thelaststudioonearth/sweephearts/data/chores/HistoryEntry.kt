@@ -15,6 +15,8 @@ data class HistoryEntry(
     val dueDateBefore: LocalDate,
     /** Null when the entry retired a one-time chore. */
     val dueDateAfter: LocalDate?,
+    /** Who recorded it. */
+    val byUid: String = "",
 ) {
     companion object {
         /** The entry stored as [fields] under [id], or null when it doesn't fit the data model. */
@@ -28,6 +30,7 @@ data class HistoryEntry(
                 recordedAt = recordedAt ?: return null,
                 dueDateBefore = parseDate(fields["dueDateBefore"] as? String) ?: return null,
                 dueDateAfter = parseDate(fields["dueDateAfter"] as? String),
+                byUid = fields["byUid"] as? String ?: "",
             )
         }
 

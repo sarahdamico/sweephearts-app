@@ -1,7 +1,7 @@
 # Firestore data model
 
-**Status:** Built. Everything the app stores follows this model. `cleanSweeps` arrives with The
-Clean Sweep. There is no data to migrate and no backwards compatibility to keep.
+**Status:** Built. Everything the app stores follows this model. There is no data to migrate and no
+backwards compatibility to keep.
 
 ## Overview
 
