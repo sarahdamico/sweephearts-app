@@ -20,10 +20,16 @@ import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -38,12 +44,18 @@ import com.thelaststudioonearth.sweephearts.ui.theme.SweepHeartsTheme
 @Composable
 fun SettingsScreen(
     onOpenHousehold: () -> Unit = {},
+    onSignOut: () -> Unit = {},
+    onDeleteAccount: () -> Unit = {},
+    isDeletingAccount: Boolean = false,
+    accountErrorMessage: String? = null,
     viewModel: SettingsViewModel = viewModel()
 ) {
     val context = LocalContext.current
     val completedChores by viewModel.completedChores.collectAsStateWithLifecycle()
 
     var showMakeRoomDialog by remember { mutableStateOf(false) }
+    var showSignOutDialog by remember { mutableStateOf(false) }
+    var showDeleteAccountDialog by remember { mutableStateOf(false) }
     var showMakeStoreDialog by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -83,6 +95,29 @@ fun SettingsScreen(
                         FilledTonalButton(onClick = onOpenHousehold, modifier = Modifier.fillMaxWidth()) {
                             Text("Open household")
                         }
+                    }
+                }
+            }
+
+            item(key = "account_card") {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Account", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        OutlinedButton(onClick = { showSignOutDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Sign out")
+                        }
+                        Button(
+                            onClick = { showDeleteAccountDialog = true },
+                            enabled = !isDeletingAccount,
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (isDeletingAccount) "Deleting account..." else "Delete account")
+                        }
+                        accountErrorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     }
                 }
             }
@@ -237,6 +272,40 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (showSignOutDialog) {
+        AlertDialog(
+            onDismissRequest = { showSignOutDialog = false },
+            title = { Text("Sign out?") },
+            text = { Text("You can sign back in with the same Google account any time.") },
+            confirmButton = {
+                TextButton(onClick = { showSignOutDialog = false; onSignOut() }, modifier = Modifier.testTag(CONFIRM_SIGN_OUT_TAG)) {
+                    Text("Sign out")
+                }
+            },
+            dismissButton = { TextButton(onClick = { showSignOutDialog = false }) { Text("Cancel") } }
+        )
+    }
+
+    if (showDeleteAccountDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteAccountDialog = false },
+            title = { Text("Delete your account?") },
+            text = {
+                Text(
+                    "You'll leave every household. Households where you're the last member are deleted " +
+                        "with all their chores and lists. This can't be undone."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { showDeleteAccountDialog = false; onDeleteAccount() },
+                    modifier = Modifier.testTag(CONFIRM_DELETE_ACCOUNT_TAG)
+                ) { Text("Delete account") }
+            },
+            dismissButton = { TextButton(onClick = { showDeleteAccountDialog = false }) { Text("Cancel") } }
+        )
     }
 
     // Modal Dialog: Make Room
@@ -406,3 +475,6 @@ fun SettingsScreenPreview() {
 
 // A fixed moment so the preview looks the same on every render.
 private const val PREVIEW_COMPLETED_AT_MS = 1_766_300_000_000L
+
+const val CONFIRM_SIGN_OUT_TAG = "confirmSignOut"
+const val CONFIRM_DELETE_ACCOUNT_TAG = "confirmDeleteAccount"

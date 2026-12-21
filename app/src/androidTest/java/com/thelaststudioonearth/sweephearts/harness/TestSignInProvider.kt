@@ -19,7 +19,22 @@ class TestSignInProvider(private val auth: FirebaseAuth) : SignInProvider {
     @Volatile
     var nextFailure: Exception? = null
 
+    /** How many times the app asked to sign in, including re-authenticating before account deletion. */
+    @Volatile
+    var signInCount = 0
+        private set
+
+    /** How many times the app cleared saved credentials, which it does when signing out. */
+    @Volatile
+    var clearedCredentialsCount = 0
+        private set
+
+    override suspend fun clearSavedCredentials(activity: Activity) {
+        clearedCredentialsCount++
+    }
+
     override suspend fun signIn(activity: Activity): FirebaseUser = withContext(Dispatchers.IO) {
+        signInCount++
         nextFailure?.let { failure ->
             nextFailure = null
             throw failure

@@ -1,7 +1,8 @@
 # Households and pairing
 
-**Status:** Built: sign-in, the name step, households, invites, and the household page. Sign out and
-account deletion come with their own issue.
+**Status:** Built: sign-in, the name step, households, invites, the household page, sign out, and
+account deletion. Sign out and Delete account sit in an Account card in Settings until the Settings
+rebuild moves them.
 
 ## Overview
 
@@ -76,7 +77,8 @@ any data. No member can remove another member; people only remove themselves.
   then the household itself.
 - **Delete my account** (main Settings page, behind a confirmation): leaves every household, applying
   the last-member rule to each, deletes `users/{uid}`, then deletes the Firebase Auth user. Firebase
-  may demand a fresh sign-in first; prompt for it and retry. This exists because the Play Store
+  only deletes accounts that signed in within about five minutes, so an older session signs in again
+  before anything is deleted, and a late refusal signs in again and retries. This exists because the Play Store
   requires it for apps with accounts.
 - **Sign out** returns to step 1 of first launch.
 
