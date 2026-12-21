@@ -41,12 +41,21 @@ Subcollections are listed in the feature that owns them:
 
 - `connectionTests/{uid}`: scratch document for the **Test connection** button
   ([households-and-pairing.md](features/households-and-pairing.md)).
-- `chores/{choreId}` and `chores/{choreId}/history/{entryId}`: below.
-- Rooms, stores, and shopping items: to be specified with those features.
+- `rooms/{roomId}`, `chores/{choreId}`, and `chores/{choreId}/history/{entryId}`: below.
+- Stores and shopping items: to be specified with those features.
+
+### `households/{householdId}/rooms/{roomId}`
+
+Managed in [Chore Maker](features/chore-maker.md).
+
+| Field | Type | Notes |
+|---|---|---|
+| `name` | string | 1–40 characters. |
 
 ### `households/{householdId}/chores/{choreId}`
 
-Behavior: [chores.md](features/chores.md). Created and edited in Chore Maker.
+Behavior: [chores.md](features/chores.md) (doing) and [chore-maker.md](features/chore-maker.md)
+(setting up).
 
 Dates are calendar dates as `YYYY-MM-DD` strings in the phone's local time zone, not timestamps, so
 "due Tuesday" means Tuesday wherever the phone is.
@@ -54,12 +63,14 @@ Dates are calendar dates as `YYYY-MM-DD` strings in the phone's local time zone,
 | Field | Type | Notes |
 |---|---|---|
 | `name` | string | |
-| `roomId` | string or null | Room in this household; null = no room. Rooms are specified with Chore Maker. |
+| `roomId` | string or null | A room in this household; null = no room. |
 | `assignedTo` | string or null | A member's uid; null = Anyone. |
-| `schedule.type` | string | `once`, `everyXDays`, `daysOfWeek`, or `dayOfMonth`. |
+| `schedule.type` | string | `once`, `everyXDays`, `daysOfWeek`, `dayOfMonth`, or `dayOfYear`. |
 | `schedule.intervalDays` | number | `everyXDays` only. ≥ 1. |
 | `schedule.daysOfWeek` | array of number | `daysOfWeek` only. ISO weekdays, 1 = Monday … 7 = Sunday. |
-| `schedule.dayOfMonth` | number | `dayOfMonth` only. 1–31, or 0 for the last day of the month. |
+| `schedule.intervalWeeks` | number | `daysOfWeek` only. ≥ 1; 1 = every week. |
+| `schedule.dayOfMonth` | number | `dayOfMonth`: 1–31, or 0 for the last day of the month. `dayOfYear`: 1–31. |
+| `schedule.month` | number | `dayOfYear` only. 1–12. |
 | `dueDate` | string | Next due date. For `once`, the date it's due. |
 | `active` | boolean | False once a `once` chore is completed or skipped. Only active chores appear on the Chores tab. |
 | `createdAt` | timestamp | |
@@ -79,6 +90,7 @@ created or deleted.
 | `recordedAt` | timestamp | Server timestamp. |
 | `dueDateBefore` | string | The chore's `dueDate` before this entry. |
 | `dueDateAfter` | string or null | The chore's `dueDate` after; null if a `once` chore was retired (completed or skipped). |
+| `expiresAt` | timestamp | `recordedAt` + 18 months. A Firestore TTL policy deletes the entry after this. |
 
 Undo and history deletion restore the chore from the most recent entry's `dueDateBefore` (and set
 `active` back to true), in the same batch that deletes the entry.
@@ -123,8 +135,14 @@ Changes that touch more than one document go in one batch or transaction so they
 
 - Create household: the `households` document + `users/{uid}` (`householdIds`, `currentHouseholdId`).
 - Join: the caller's `members` entry + `users/{uid}`.
-- Leave: removing the caller's `members` entry + `users/{uid}`.
-- Rename yourself: `users/{uid}.name` + `members.{uid}.name` in every household (one batch; a
-  household is unlikely to hit Firestore's 500-write batch limit).
+- Leave: removing the caller's `members` entry + `users/{uid}` + setting `assignedTo` to null on
+  their assigned chores in that household.
+- Rename yourself: `users/{uid}.name` + `members.{uid}.name` in every household (one batch; nobody
+  belongs to anywhere near Firestore's 500-write batch limit of households).
 - Complete, skip, or reschedule a chore: the new `history` entry + the chore's `dueDate` / `active`.
 - Undo, or delete the latest history entry: deleting the entry + restoring the chore.
+- Delete a room: setting `roomId` to null on its chores + deleting the room.
+
+The exception is deleting a chore or a whole household: subcollections first (in batches of up to
+500), then the parent document. Firestore doesn't delete subcollections with their parent, and the
+security rules need the parent to exist while its children are deleted.

@@ -69,18 +69,24 @@ When a chore is completed on date *D* (today, or the backdated date) or skipped 
 |---|---|
 | One-time / specific date | None. Completing or skipping it retires the chore. |
 | Every *X* days | *D* + *X* for a completion. For a skip, the later of today and the current due date, + *X*. |
-| Days of the week | First scheduled weekday after the later of *D* and the current due date. |
-| Day of the month | First scheduled day of month after the later of *D* and the current due date. **Last day of the month** is its own option. A numbered day the month doesn't have (e.g. the 31st) falls on that month's last day. |
+| Days of the week, every *W* weeks | First scheduled weekday after the later of *D* and the current due date, in an "on" week. Weeks run Monday–Sunday; the week containing the current due date is "on", and so is every *W*th week after it. |
+| Day of the month | First scheduled day of month after the later of *D* and the current due date. **Last day** is its own option. A numbered day the month doesn't have (e.g. the 31st) falls on that month's last day. |
+| Day of the year | First occurrence of the month and day after the later of *D* and the current due date. Feb 29 falls on Feb 28 in non-leap years. |
 
-Examples: a Mon/Wed/Fri chore due Wednesday and done Tuesday next comes due Friday. An every-3-days
-chore due Monday and done Wednesday next comes due Saturday. A chore missed several times shows once
-as overdue, and completing it moves it to the next scheduled date after today.
+Examples:
+
+- A Mon/Wed/Fri weekly chore due Wednesday and done Tuesday next comes due Friday.
+- A Mon/Thu chore every 2 weeks, due Thursday of week 1 and done on time, next comes due Monday of
+  week 3.
+- An every-3-days chore due Monday and done Wednesday next comes due Saturday.
+- A chore missed several times shows once as overdue, and completing it moves it to the next
+  scheduled date after today.
 
 ## History
 
 Every completion, skip, and reschedule (Push or Due now) is saved as a history entry on that chore: what happened, who did
 it, when it was recorded, and the due date before and after. Entries are viewed and deleted from the
-chore's details in Chore Maker (to be specified with Chore Maker).
+chore's details in [Chore Maker](chore-maker.md#chore-details), and expire after 18 months.
 
 - Deleting the chore's **most recent** entry restores the due date the chore had before it, so a
   wrongly checked-off chore comes back to the list. A retired one-time chore becomes active again.
