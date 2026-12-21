@@ -1,0 +1,174 @@
+package com.thelaststudioonearth.sweephearts
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.EditCalendar
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.ShoppingCart
+import androidx.compose.material.icons.rounded.Task
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.ui.NavDisplay
+import com.thelaststudioonearth.sweephearts.ui.chore.ChoreMakerScreen
+import com.thelaststudioonearth.sweephearts.ui.chore.ChoreScreen
+import com.thelaststudioonearth.sweephearts.ui.settings.SettingsScreen
+import com.thelaststudioonearth.sweephearts.ui.shopping.ShoppingScreen
+import com.thelaststudioonearth.sweephearts.ui.theme.SweepHeartsTheme
+import kotlinx.serialization.Serializable
+
+@Serializable
+sealed interface TopLevelRoute {
+    val icon: ImageVector
+    val label: String
+}
+
+@Serializable
+data object ChoreRoute : TopLevelRoute {
+    override val icon = Icons.Rounded.Task
+    override val label = "Chores"
+}
+
+@Serializable
+data object ChoreMakerRoute : TopLevelRoute {
+    override val icon = Icons.Rounded.EditCalendar
+    override val label = "Chore Maker"
+}
+
+@Serializable
+data object ShoppingRoute : TopLevelRoute {
+    override val icon = Icons.Rounded.ShoppingCart
+    override val label = "Shopping"
+}
+
+@Serializable
+data object SettingsRoute : TopLevelRoute {
+    override val icon = Icons.Rounded.Settings
+    override val label = "Settings"
+}
+
+private val TOP_LEVEL_ROUTES: List<TopLevelRoute> = listOf(
+    ChoreRoute,
+    ChoreMakerRoute,
+    ShoppingRoute,
+    SettingsRoute
+)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            SweepHeartsTheme {
+                val topLevelBackStack = remember { TopLevelBackStack<Any>(ChoreRoute) }
+
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    bottomBar = {
+                        NavigationBar {
+                            TOP_LEVEL_ROUTES.forEach { topLevelRoute ->
+                                val isSelected = topLevelRoute == topLevelBackStack.topLevelKey
+                                NavigationBarItem(
+                                    selected = isSelected,
+                                    onClick = {
+                                        topLevelBackStack.addTopLevel(topLevelRoute)
+                                    },
+                                    icon = {
+                                        Icon(
+                                            imageVector = topLevelRoute.icon,
+                                            contentDescription = topLevelRoute.label
+                                        )
+                                    },
+                                    label = { Text(topLevelRoute.label) }
+                                )
+                            }
+                        }
+                    }
+                ) { innerPadding ->
+                    NavDisplay(
+                        backStack = topLevelBackStack.backStack,
+                        onBack = { topLevelBackStack.removeLast() },
+                        entryProvider = entryProvider {
+                            entry<ChoreRoute> {
+                                ChoreScreen()
+                            }
+                            entry<ChoreMakerRoute> {
+                                ChoreMakerScreen()
+                            }
+                            entry<ShoppingRoute> {
+                                ShoppingScreen()
+                            }
+                            entry<SettingsRoute> {
+                                SettingsScreen()
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    )
+                }
+            }
+        }
+    }
+}
+
+class TopLevelBackStack<T : Any>(startKey: T) {
+    private var topLevelStacks: LinkedHashMap<T, SnapshotStateList<T>> = linkedMapOf(
+        startKey to mutableStateListOf(startKey)
+    )
+
+    var topLevelKey by mutableStateOf(startKey)
+        private set
+
+    val backStack = mutableStateListOf(startKey)
+
+    private fun updateBackStack() =
+        backStack.apply {
+            clear()
+            addAll(topLevelStacks.flatMap { it.value })
+        }
+
+    fun addTopLevel(key: T) {
+        if (topLevelStacks[key] == null) {
+            topLevelStacks[key] = mutableStateListOf(key)
+        } else {
+            topLevelStacks.apply {
+                remove(key)?.let {
+                    put(key, it)
+                }
+            }
+        }
+        topLevelKey = key
+        updateBackStack()
+    }
+
+    fun add(key: T) {
+        topLevelStacks[topLevelKey]?.add(key)
+        updateBackStack()
+    }
+
+    fun removeLast() {
+        val removedKey = topLevelStacks[topLevelKey]?.removeLastOrNull()
+        topLevelStacks.remove(removedKey)
+        if (topLevelStacks.isNotEmpty()) {
+            topLevelKey = topLevelStacks.keys.last()
+        }
+        updateBackStack()
+    }
+}

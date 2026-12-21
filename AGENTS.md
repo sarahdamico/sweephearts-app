@@ -23,9 +23,6 @@ read the relevant feature page before changing behavior.
 The code predates the spec. When they disagree, the spec wins; if the spec looks wrong, ask instead of
 copying the code. Known gaps, each to be closed by a ticket (delete the line when it is):
 
-- Packages are split between `com.sweetheartz` and `com.thelaststudioonearth.sweetheartz`. Target:
-  one package, namespace and `applicationId` all `com.thelaststudioonearth.sweephearts`, app name
-  "SweepHearts".
 - Repositories write top-level `chores`, `rooms`, `stores`, `shopping_items` collections, and
   `HouseholdRepository` keeps a household ID in DataStore. Both are replaced by the
   [households design](docs/features/households-and-pairing.md).
