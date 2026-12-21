@@ -1,0 +1,120 @@
+rules_version = '2';
+
+// What these rules must enforce is specified in docs/data-model.md under "Security rules".
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function callerId() {
+      return request.auth.uid;
+    }
+
+    function householdDoc(householdId) {
+      return get(/databases/$(database)/documents/households/$(householdId));
+    }
+
+    function isNameOfValidLength(name) {
+      return name is string && name.size() >= 1 && name.size() <= 40;
+    }
+
+    match /users/{userId} {
+      allow read, write: if signedIn() && callerId() == userId;
+    }
+
+    match /households/{householdId} {
+      function isMember(householdData) {
+        return signedIn() && callerId() in householdData.members;
+      }
+
+      function changedFields() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+
+      function memberChanges() {
+        return request.resource.data.members.diff(resource.data.members);
+      }
+
+      // A member may rename the household, edit or remove their own member entry, and start, take
+      // over, or end the shopping trip. A trip they set must name them as the shopper.
+      function isAllowedMemberUpdate() {
+        let trip = request.resource.data.get('shoppingTrip', null);
+        let tripIsUnchangedOrOwnedByCaller = !changedFields().hasAny(['shoppingTrip'])
+          || trip == null
+          || trip.byUid == callerId();
+        return isMember(resource.data)
+          && changedFields().hasOnly(['name', 'members', 'shoppingTrip'])
+          && memberChanges().affectedKeys().hasOnly([callerId()])
+          && isNameOfValidLength(request.resource.data.name)
+          && tripIsUnchangedOrOwnedByCaller;
+      }
+
+      // A non-member may add exactly their own member entry, and only by naming an unexpired invite
+      // for this household.
+      function isJoinWithValidInvite() {
+        let entry = request.resource.data.members[callerId()];
+        let invite = get(/databases/$(database)/documents/invites/$(entry.inviteCode));
+        return signedIn()
+          && !(callerId() in resource.data.members)
+          && changedFields().hasOnly(['members'])
+          && memberChanges().addedKeys().hasOnly([callerId()])
+          && memberChanges().changedKeys().size() == 0
+          && memberChanges().removedKeys().size() == 0
+          && entry.inviteCode is string
+          && invite.data.householdId == householdId
+          && invite.data.expiresAt > request.time;
+      }
+
+      allow read: if isMember(resource.data);
+
+      allow create: if signedIn()
+        && request.resource.data.members.keys().hasOnly([callerId()])
+        && request.resource.data.members.keys().hasAll([callerId()])
+        && !('inviteCode' in request.resource.data.members[callerId()])
+        && isNameOfValidLength(request.resource.data.name)
+        && request.resource.data.createdBy == callerId()
+        && request.resource.data.get('shoppingTrip', null) == null;
+
+      allow update: if isAllowedMemberUpdate() || isJoinWithValidInvite();
+
+      allow delete: if isMember(resource.data)
+        && resource.data.members.keys().hasOnly([callerId()]);
+
+      // Everything stored under a household belongs to its members. The leading collection segment
+      // matters: a bare recursive wildcard would also match the household document itself and
+      // bypass the rules above.
+      match /{subcollection}/{document=**} {
+        allow read, write: if signedIn()
+          && callerId() in householdDoc(householdId).data.members;
+      }
+    }
+
+    match /invites/{code} {
+      // Invites last 10 minutes. The extra minute absorbs drift between the phone's clock, which
+      // sets expiresAt, and the server's.
+      function expiresWithinAllowedWindow() {
+        let expiresAt = request.resource.data.expiresAt;
+        return expiresAt is timestamp
+          && expiresAt > request.time
+          && expiresAt <= request.time + duration.value(11, 'm');
+      }
+
+      allow get: if signedIn();
+      allow list: if false;
+
+      allow create: if signedIn()
+        && code.matches('^[2-9A-HJKMNP-Z]{6}$')
+        && request.resource.data.keys().hasOnly(['householdId', 'createdBy', 'expiresAt'])
+        && request.resource.data.createdBy == callerId()
+        && expiresWithinAllowedWindow()
+        && callerId() in householdDoc(request.resource.data.householdId).data.members;
+
+      allow update: if false;
+
+      allow delete: if signedIn()
+        && callerId() in householdDoc(resource.data.householdId).data.members;
+    }
+  }
+}

@@ -1,0 +1,426 @@
+// Firestore security rules tests. Run with `npm run test:rules`, which starts the Firestore
+// emulator for the demo project and runs this file against it.
+import { after, before, beforeEach, describe, it } from 'node:test';
+import { readFileSync } from 'node:fs';
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import {
+  Timestamp,
+  collection,
+  deleteDoc,
+  deleteField,
+  doc,
+  getDoc,
+  getDocs,
+  setDoc,
+  setLogLevel,
+  updateDoc,
+} from 'firebase/firestore';
+
+const SARAH = 'sarah';
+const MIKE = 'mike';
+const STRANGER = 'stranger';
+const HOUSEHOLD_ID = 'home';
+const OTHER_HOUSEHOLD_ID = 'cabin';
+const VALID_CODE = 'K7P29X';
+const MINUTE_MS = 60 * 1000;
+
+let testEnv;
+
+// Denied writes are the point of many tests, so the SDK's warning for each one is just noise.
+setLogLevel('silent');
+
+before(async () => {
+  testEnv = await initializeTestEnvironment({
+    projectId: 'demo-sweephearts',
+    firestore: { rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8') },
+  });
+});
+
+after(async () => {
+  await testEnv.cleanup();
+});
+
+beforeEach(async () => {
+  await testEnv.clearFirestore();
+});
+
+function dbAs(userId) {
+  return testEnv.authenticatedContext(userId).firestore();
+}
+
+function unauthenticatedDb() {
+  return testEnv.unauthenticatedContext().firestore();
+}
+
+function memberEntry(name, extra = {}) {
+  return { name, joinedAt: Timestamp.now(), ...extra };
+}
+
+function householdData(members, extra = {}) {
+  const [creatorId] = Object.keys(members);
+  return {
+    name: 'Home',
+    members: Object.fromEntries(Object.entries(members).map(([id, name]) => [id, memberEntry(name)])),
+    createdAt: Timestamp.now(),
+    createdBy: creatorId,
+    shoppingTrip: null,
+    ...extra,
+  };
+}
+
+function minutesFromNow(minutes) {
+  return Timestamp.fromMillis(Date.now() + minutes * MINUTE_MS);
+}
+
+// Writes documents as an administrator would, bypassing the rules, so each test starts from a
+// known state.
+async function seed(documents) {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    for (const [path, data] of Object.entries(documents)) {
+      await setDoc(doc(db, path), data);
+    }
+  });
+}
+
+describe('signed-out access', () => {
+  it('denies reading a household', async () => {
+    await seed({ [`households/${HOUSEHOLD_ID}`]: householdData({ [SARAH]: 'Sarah' }) });
+    await assertFails(getDoc(doc(unauthenticatedDb(), `households/${HOUSEHOLD_ID}`)));
+  });
+
+  it('denies reading a user document', async () => {
+    await seed({ [`users/${SARAH}`]: { name: 'Sarah' } });
+    await assertFails(getDoc(doc(unauthenticatedDb(), `users/${SARAH}`)));
+  });
+
+  it('denies getting an invite', async () => {
+    await seed({
+      [`invites/${VALID_CODE}`]: { householdId: HOUSEHOLD_ID, createdBy: SARAH, expiresAt: minutesFromNow(5) },
+    });
+    await assertFails(getDoc(doc(unauthenticatedDb(), `invites/${VALID_CODE}`)));
+  });
+});
+
+describe('users/{uid}', () => {
+  it('lets a user read and write their own document', async () => {
+    const db = dbAs(SARAH);
+    await assertSucceeds(setDoc(doc(db, `users/${SARAH}`), { name: 'Sarah', householdIds: [] }));
+    await assertSucceeds(getDoc(doc(db, `users/${SARAH}`)));
+  });
+
+  it("denies reading or writing someone else's document", async () => {
+    await seed({ [`users/${MIKE}`]: { name: 'Mike' } });
+    const db = dbAs(SARAH);
+    await assertFails(getDoc(doc(db, `users/${MIKE}`)));
+    await assertFails(setDoc(doc(db, `users/${MIKE}`), { name: 'Not Mike' }));
+  });
+});
+
+describe('households: read', () => {
+  beforeEach(async () => {
+    await seed({ [`households/${HOUSEHOLD_ID}`]: householdData({ [SARAH]: 'Sarah' }) });
+  });
+
+  it('lets a member read the household', async () => {
+    await assertSucceeds(getDoc(doc(dbAs(SARAH), `households/${HOUSEHOLD_ID}`)));
+  });
+
+  it('denies a non-member', async () => {
+    await assertFails(getDoc(doc(dbAs(STRANGER), `households/${HOUSEHOLD_ID}`)));
+  });
+});
+
+describe('households: create', () => {
+  it('allows a household whose only member is the caller', async () => {
+    await assertSucceeds(
+      setDoc(doc(dbAs(SARAH), `households/${HOUSEHOLD_ID}`), householdData({ [SARAH]: 'Sarah' })),
+    );
+  });
+
+  it('denies a household that includes someone else', async () => {
+    await assertFails(
+      setDoc(
+        doc(dbAs(SARAH), `households/${HOUSEHOLD_ID}`),
+        householdData({ [SARAH]: 'Sarah', [MIKE]: 'Mike' }),
+      ),
+    );
+  });
+
+  it("denies a household that doesn't include the caller", async () => {
+    await assertFails(
+      setDoc(doc(dbAs(SARAH), `households/${HOUSEHOLD_ID}`), householdData({ [MIKE]: 'Mike' })),
+    );
+  });
+
+  it("denies a creator entry with an invite code", async () => {
+    const data = householdData({ [SARAH]: 'Sarah' });
+    data.members[SARAH].inviteCode = VALID_CODE;
+    await assertFails(setDoc(doc(dbAs(SARAH), `households/${HOUSEHOLD_ID}`), data));
+  });
+
+  it('denies an empty or overlong name', async () => {
+    const db = dbAs(SARAH);
+    await assertFails(setDoc(doc(db, 'households/a'), householdData({ [SARAH]: 'Sarah' }, { name: '' })));
+    await assertFails(
+      setDoc(doc(db, 'households/b'), householdData({ [SARAH]: 'Sarah' }, { name: 'x'.repeat(41) })),
+    );
+  });
+
+  it('denies starting with a shopping trip already set', async () => {
+    const trip = { byUid: SARAH, byName: 'Sarah', startedAt: Timestamp.now() };
+    await assertFails(
+      setDoc(
+        doc(dbAs(SARAH), `households/${HOUSEHOLD_ID}`),
+        householdData({ [SARAH]: 'Sarah' }, { shoppingTrip: trip }),
+      ),
+    );
+  });
+});
+
+describe('households: updates by a member', () => {
+  const householdPath = `households/${HOUSEHOLD_ID}`;
+
+  beforeEach(async () => {
+    await seed({ [householdPath]: householdData({ [SARAH]: 'Sarah', [MIKE]: 'Mike' }) });
+  });
+
+  it('allows renaming the household', async () => {
+    await assertSucceeds(updateDoc(doc(dbAs(SARAH), householdPath), { name: 'The Smiths' }));
+  });
+
+  it('denies renaming it to an invalid name', async () => {
+    await assertFails(updateDoc(doc(dbAs(SARAH), householdPath), { name: '' }));
+  });
+
+  it('allows changing your own member entry', async () => {
+    await assertSucceeds(updateDoc(doc(dbAs(SARAH), householdPath), { [`members.${SARAH}.name`]: 'Sare' }));
+  });
+
+  it('allows leaving by removing your own entry', async () => {
+    await assertSucceeds(updateDoc(doc(dbAs(SARAH), householdPath), { [`members.${SARAH}`]: deleteField() }));
+  });
+
+  it("denies changing another member's entry", async () => {
+    await assertFails(updateDoc(doc(dbAs(SARAH), householdPath), { [`members.${MIKE}.name`]: 'Michael' }));
+  });
+
+  it('denies removing another member', async () => {
+    await assertFails(updateDoc(doc(dbAs(SARAH), householdPath), { [`members.${MIKE}`]: deleteField() }));
+  });
+
+  it('denies adding someone else as a member', async () => {
+    await assertFails(
+      updateDoc(doc(dbAs(SARAH), householdPath), { [`members.${STRANGER}`]: memberEntry('Stranger') }),
+    );
+  });
+
+  it('denies changing other fields', async () => {
+    await assertFails(updateDoc(doc(dbAs(SARAH), householdPath), { createdBy: MIKE }));
+  });
+
+  it('allows starting a shopping trip as yourself', async () => {
+    const trip = { byUid: SARAH, byName: 'Sarah', startedAt: Timestamp.now() };
+    await assertSucceeds(updateDoc(doc(dbAs(SARAH), householdPath), { shoppingTrip: trip }));
+  });
+
+  it('denies a shopping trip naming someone else as the shopper', async () => {
+    const trip = { byUid: MIKE, byName: 'Mike', startedAt: Timestamp.now() };
+    await assertFails(updateDoc(doc(dbAs(SARAH), householdPath), { shoppingTrip: trip }));
+  });
+
+  it("allows taking over someone else's trip and ending a trip", async () => {
+    await seed({
+      [householdPath]: householdData(
+        { [SARAH]: 'Sarah', [MIKE]: 'Mike' },
+        { shoppingTrip: { byUid: MIKE, byName: 'Mike', startedAt: Timestamp.now() } },
+      ),
+    });
+    const db = dbAs(SARAH);
+    const takeOver = { byUid: SARAH, byName: 'Sarah', startedAt: Timestamp.now() };
+    await assertSucceeds(updateDoc(doc(db, householdPath), { shoppingTrip: takeOver }));
+    await assertSucceeds(updateDoc(doc(db, householdPath), { shoppingTrip: null }));
+  });
+
+  it("allows renaming the household while someone else's trip is active", async () => {
+    await seed({
+      [householdPath]: householdData(
+        { [SARAH]: 'Sarah', [MIKE]: 'Mike' },
+        { shoppingTrip: { byUid: MIKE, byName: 'Mike', startedAt: Timestamp.now() } },
+      ),
+    });
+    await assertSucceeds(updateDoc(doc(dbAs(SARAH), householdPath), { name: 'Renamed' }));
+  });
+});
+
+describe('households: joining with an invite', () => {
+  const householdPath = `households/${HOUSEHOLD_ID}`;
+
+  function joinAs(userId, inviteCode) {
+    return updateDoc(doc(dbAs(userId), householdPath), {
+      [`members.${userId}`]: memberEntry('New person', { inviteCode }),
+    });
+  }
+
+  beforeEach(async () => {
+    await seed({
+      [householdPath]: householdData({ [SARAH]: 'Sarah' }),
+      [`households/${OTHER_HOUSEHOLD_ID}`]: householdData({ [MIKE]: 'Mike' }),
+      [`invites/${VALID_CODE}`]: { householdId: HOUSEHOLD_ID, createdBy: SARAH, expiresAt: minutesFromNow(5) },
+      'invites/EXP1RD': { householdId: HOUSEHOLD_ID, createdBy: SARAH, expiresAt: minutesFromNow(-1) },
+      'invites/CABN22': { householdId: OTHER_HOUSEHOLD_ID, createdBy: MIKE, expiresAt: minutesFromNow(5) },
+    });
+  });
+
+  it('allows joining with a valid invite for this household', async () => {
+    await assertSucceeds(joinAs(STRANGER, VALID_CODE));
+  });
+
+  it('denies an expired invite', async () => {
+    await assertFails(joinAs(STRANGER, 'EXP1RD'));
+  });
+
+  it("denies an invite for a different household", async () => {
+    await assertFails(joinAs(STRANGER, 'CABN22'));
+  });
+
+  it("denies a code that doesn't exist", async () => {
+    await assertFails(joinAs(STRANGER, 'ZZZZZZ'));
+  });
+
+  it('denies joining without an invite code', async () => {
+    await assertFails(
+      updateDoc(doc(dbAs(STRANGER), householdPath), { [`members.${STRANGER}`]: memberEntry('New person') }),
+    );
+  });
+
+  it('denies adding someone other than yourself', async () => {
+    await assertFails(
+      updateDoc(doc(dbAs(STRANGER), householdPath), {
+        [`members.${MIKE}`]: memberEntry('Mike', { inviteCode: VALID_CODE }),
+      }),
+    );
+  });
+
+  it('denies changing anything else while joining', async () => {
+    await assertFails(
+      updateDoc(doc(dbAs(STRANGER), householdPath), {
+        [`members.${STRANGER}`]: memberEntry('New person', { inviteCode: VALID_CODE }),
+        name: 'Taken over',
+      }),
+    );
+  });
+});
+
+describe('households: delete', () => {
+  it('allows the only member to delete the household', async () => {
+    await seed({ [`households/${HOUSEHOLD_ID}`]: householdData({ [SARAH]: 'Sarah' }) });
+    await assertSucceeds(deleteDoc(doc(dbAs(SARAH), `households/${HOUSEHOLD_ID}`)));
+  });
+
+  it('denies deleting while other members remain', async () => {
+    await seed({ [`households/${HOUSEHOLD_ID}`]: householdData({ [SARAH]: 'Sarah', [MIKE]: 'Mike' }) });
+    await assertFails(deleteDoc(doc(dbAs(SARAH), `households/${HOUSEHOLD_ID}`)));
+  });
+
+  it('denies a non-member', async () => {
+    await seed({ [`households/${HOUSEHOLD_ID}`]: householdData({ [SARAH]: 'Sarah' }) });
+    await assertFails(deleteDoc(doc(dbAs(STRANGER), `households/${HOUSEHOLD_ID}`)));
+  });
+});
+
+describe('household subcollections', () => {
+  const chorePath = `households/${HOUSEHOLD_ID}/chores/dishes`;
+  const historyPath = `${chorePath}/history/entry1`;
+
+  beforeEach(async () => {
+    await seed({ [`households/${HOUSEHOLD_ID}`]: householdData({ [SARAH]: 'Sarah' }) });
+  });
+
+  it('lets a member read and write chores and their history', async () => {
+    const db = dbAs(SARAH);
+    await assertSucceeds(setDoc(doc(db, chorePath), { name: 'Dishes' }));
+    await assertSucceeds(setDoc(doc(db, historyPath), { type: 'completed' }));
+    await assertSucceeds(getDoc(doc(db, historyPath)));
+    await assertSucceeds(getDocs(collection(db, `households/${HOUSEHOLD_ID}/chores`)));
+    await assertSucceeds(deleteDoc(doc(db, historyPath)));
+  });
+
+  it('denies a non-member at every depth', async () => {
+    await seed({ [chorePath]: { name: 'Dishes' }, [historyPath]: { type: 'completed' } });
+    const db = dbAs(STRANGER);
+    await assertFails(getDoc(doc(db, chorePath)));
+    await assertFails(setDoc(doc(db, chorePath), { name: 'Hijacked' }));
+    await assertFails(getDoc(doc(db, historyPath)));
+    await assertFails(getDocs(collection(db, `households/${HOUSEHOLD_ID}/chores`)));
+  });
+
+  it("doesn't let the subcollection rule grant writes to the household document", async () => {
+    // A member may not add someone else, so this must still fail even though members may write
+    // everything beneath the household.
+    await assertFails(
+      setDoc(doc(dbAs(SARAH), `households/${HOUSEHOLD_ID}`), householdData({ [SARAH]: 'Sarah', [MIKE]: 'Mike' })),
+    );
+  });
+});
+
+describe('invites', () => {
+  beforeEach(async () => {
+    await seed({
+      [`households/${HOUSEHOLD_ID}`]: householdData({ [SARAH]: 'Sarah' }),
+      [`invites/${VALID_CODE}`]: { householdId: HOUSEHOLD_ID, createdBy: SARAH, expiresAt: minutesFromNow(5) },
+    });
+  });
+
+  function inviteData(extra = {}) {
+    return { householdId: HOUSEHOLD_ID, createdBy: SARAH, expiresAt: minutesFromNow(10), ...extra };
+  }
+
+  it('lets a member create an invite for their household', async () => {
+    await assertSucceeds(setDoc(doc(dbAs(SARAH), 'invites/ABC234'), inviteData()));
+  });
+
+  it('denies a non-member creating an invite for the household', async () => {
+    await assertFails(setDoc(doc(dbAs(STRANGER), 'invites/ABC234'), inviteData({ createdBy: STRANGER })));
+  });
+
+  it('denies an invite that lasts too long or has already expired', async () => {
+    const db = dbAs(SARAH);
+    await assertFails(setDoc(doc(db, 'invites/ABC234'), inviteData({ expiresAt: minutesFromNow(15) })));
+    await assertFails(setDoc(doc(db, 'invites/ABC235'), inviteData({ expiresAt: minutesFromNow(-1) })));
+  });
+
+  it('denies codes outside the allowed alphabet or length', async () => {
+    const db = dbAs(SARAH);
+    for (const badCode of ['ABC23O', 'ABC231', 'ABC23I', 'ABC23L', 'abc234', 'ABC2345', 'ABC23']) {
+      await assertFails(setDoc(doc(db, `invites/${badCode}`), inviteData()));
+    }
+  });
+
+  it('denies extra fields or a mismatched creator', async () => {
+    const db = dbAs(SARAH);
+    await assertFails(setDoc(doc(db, 'invites/ABC234'), inviteData({ note: 'hi' })));
+    await assertFails(setDoc(doc(db, 'invites/ABC235'), inviteData({ createdBy: MIKE })));
+  });
+
+  it('lets any signed-in user get an invite by code', async () => {
+    await assertSucceeds(getDoc(doc(dbAs(STRANGER), `invites/${VALID_CODE}`)));
+  });
+
+  it('denies listing invites', async () => {
+    await assertFails(getDocs(collection(dbAs(SARAH), 'invites')));
+  });
+
+  it('denies updating an invite', async () => {
+    await assertFails(updateDoc(doc(dbAs(SARAH), `invites/${VALID_CODE}`), { expiresAt: minutesFromNow(9) }));
+  });
+
+  it('lets members delete an invite, and denies everyone else', async () => {
+    await assertFails(deleteDoc(doc(dbAs(STRANGER), `invites/${VALID_CODE}`)));
+    await assertSucceeds(deleteDoc(doc(dbAs(SARAH), `invites/${VALID_CODE}`)));
+  });
+});

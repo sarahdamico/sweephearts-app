@@ -161,8 +161,8 @@ The rules reject expired invites regardless.
 
 ## Security rules
 
-Rules live in `firestore.rules` (to be added) and are tested against the Firestore emulator. What
-they must enforce:
+Rules live in `firestore.rules` and are tested against the Firestore emulator
+(`firestore-tests/`). What they must enforce:
 
 - **Everything requires sign-in.**
 - **`users/{uid}`:** read and write only when `request.auth.uid == uid`.
@@ -177,8 +177,9 @@ they must enforce:
 - **`households/{id}/{subcollection}/{doc}`:** read and write when the caller is a member of the
   parent household. A household's subcollections must be deleted *before* the household document,
   because these rules look up the parent.
-- **`invites/{code}`:** create only by a member of `householdId`, with `expiresAt` no more than
-  10 minutes after `request.time`. Any signed-in user may `get` one by ID. `list` is denied, so
+- **`invites/{code}`:** create only by a member of `householdId`, with a code from the invite
+  alphabet and `expiresAt` in the future but no more than 11 minutes after `request.time` (10 minutes
+  plus a minute of slack for the phone's clock). Any signed-in user may `get` one by ID. `list` is denied, so
   codes can't be enumerated. No updates. Delete by members of the household.
 
 ## Multi-document writes

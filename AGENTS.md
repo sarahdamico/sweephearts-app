@@ -26,7 +26,7 @@ copying the code. Known gaps, each to be closed by a ticket (delete the line whe
 - Repositories write top-level `chores`, `rooms`, `stores`, `shopping_items` collections, and
   `HouseholdRepository` keeps a household ID in DataStore. Both are replaced by the
   [households design](docs/features/households-and-pairing.md).
-- There is no sign-in and no `firestore.rules` file yet.
+- There is no sign-in yet.
 
 ## Testing
 
@@ -48,6 +48,8 @@ Run from the repo root (`gradlew.bat` on Windows):
 - `./gradlew assembleDebug`: build the debug APK.
 - `./gradlew testDebugUnitTest`: JVM unit tests.
 - `./gradlew installDebug`: install on the connected device or running emulator.
+- `npm run test:rules`: Firestore security rules tests on the emulator. Needs `npm install` once,
+  and Java 25 as `JAVA_HOME`. Any change to `firestore.rules` needs an allowed and a denied case here.
 
 ## Workflow
 

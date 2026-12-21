@@ -20,17 +20,16 @@ How the app works is described in [docs/](docs/README.md).
 One-time, in the [Firebase console](https://console.firebase.google.com/):
 
 1. Create a project, or open an existing one.
-2. **Add an Android app** with package name `com.thelaststudioonearth.sweephearts`. (Until the
-   package rename lands, the code still builds as `com.thelaststudioonearth.sweetheartz`.)
+2. **Add an Android app** with package name `com.thelaststudioonearth.sweephearts`.
 3. Add your debug key's SHA-1 fingerprint to that app (required for Google sign-in). Get it with
    `./gradlew signingReport` (look for the `debug` variant). Every developer and signing key needs
    its own entry.
 4. Download `google-services.json` into `app/`. It is gitignored; never commit it.
-5. **Authentication → Sign-in method:** enable **Google**.
+5. **Authentication -> Sign-in method:** enable **Google**.
 6. **Firestore Database:** create the database in production mode, in a region near your users.
-7. **Firestore → TTL policies:** add three policies on field `expiresAt`, for collection groups
-   `invites`, `history`, and `chores`.
-8. Deploy the security rules once `firestore.rules` exists (instructions will be added with it).
+7. TTL policies (automatic deletion of expired invites, old history, and deleted chores) are declared in
+   `firestore.indexes.json` and deployed with the rules in step 8.
+8. Deploy the security rules and TTL policies (see [Deploying Firestore rules](#deploying-firestore-rules)).
 
 ## Build and run
 
@@ -41,3 +40,39 @@ One-time, in the [Firebase console](https://console.firebase.google.com/):
 ```
 
 On Windows, use `gradlew.bat`.
+
+## Firestore security rules
+
+The rules are in `firestore.rules`, and their tests in `firestore-tests/` run against the Firestore
+emulator using the demo project `demo-sweephearts`, so they never touch real data.
+
+```sh
+npm install          # once
+npm run test:rules   # starts the emulator, runs the tests, stops it
+```
+
+- The Firebase emulators need Java 25 as `JAVA_HOME` (or first on `PATH`).
+- The Firestore emulator listens on port 8180, not Firebase's default 8080, because Windows' own
+  HTTP service often holds 8080. Ports are set in `firebase.json`.
+- `.npmrc` makes Node trust the operating system's certificates, so the emulator download works on
+  networks that inspect TLS traffic.
+
+## Deploying Firestore rules
+
+With the Firebase CLI logged in (`npx firebase login`):
+
+```sh
+npm run deploy:firestore
+```
+
+This deploys `firestore.rules` and the TTL policies in `firestore.indexes.json` to the project in
+`.firebaserc`.
+
+If `firebase login` is blocked on your network, deploy by hand instead:
+
+1. **Rules:** Firebase console -> Firestore Database -> **Rules** tab. Replace the contents with
+   `firestore.rules` and click **Publish**.
+2. **TTL policies:** Google Cloud console (console.cloud.google.com, same project) -> Firestore ->
+   **Time-to-live**. Create a policy for each of the collection groups `invites`, `history`, and
+   `chores`, with timestamp field `expiresAt`.
+

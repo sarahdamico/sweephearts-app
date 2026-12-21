@@ -19,3 +19,7 @@ app/google-services.json
 
 # Kotlin compiler cache
 .kotlin/
+
+# Node tooling for the Firestore rules tests
+node_modules/
+*-debug.log
