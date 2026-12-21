@@ -3,14 +3,17 @@ package com.thelaststudioonearth.sweephearts.ui.settings
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.thelaststudioonearth.sweephearts.data.DataErrors
 import com.thelaststudioonearth.sweephearts.data.model.Chore
 import com.thelaststudioonearth.sweephearts.data.model.Room
 import com.thelaststudioonearth.sweephearts.data.model.Store
+import com.thelaststudioonearth.sweephearts.data.reportFailures
 import com.thelaststudioonearth.sweephearts.data.repository.ChoreRepository
 import com.thelaststudioonearth.sweephearts.data.repository.FirebaseTestResult
 import com.thelaststudioonearth.sweephearts.data.repository.HouseholdRepository
 import com.thelaststudioonearth.sweephearts.data.repository.RoomRepository
 import com.thelaststudioonearth.sweephearts.data.repository.StoreRepository
+import com.thelaststudioonearth.sweephearts.di.AppGraph
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +36,8 @@ class SettingsViewModel(
     private val choreRepository = ChoreRepository()
     private val roomRepository = RoomRepository()
     private val storeRepository = StoreRepository()
+    private val dataErrors = AppGraph.container.dataErrors
+    private val saveFailures = dataErrors.handlerFor("save your change")
 
     val householdId: StateFlow<String> = householdRepository.householdId
         .stateIn(
@@ -43,6 +48,7 @@ class SettingsViewModel(
 
     val completedChores: StateFlow<List<Chore>> = choreRepository.getChores()
         .map { chores -> chores.filter { it.isArchived || it.isCompleted }.sortedByDescending { it.completedAt } }
+        .reportFailures("load completed chores", emptyList(), dataErrors)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -53,7 +59,7 @@ class SettingsViewModel(
     val firebaseTestState: StateFlow<FirebaseTestState> = _firebaseTestState.asStateFlow()
 
     fun runFirebaseTest() {
-        viewModelScope.launch {
+        viewModelScope.launch(saveFailures) {
             _firebaseTestState.value = FirebaseTestState.Testing
             val result = householdRepository.testFirebaseConnection()
             _firebaseTestState.value = FirebaseTestState.Completed(result)
@@ -62,27 +68,27 @@ class SettingsViewModel(
 
     fun setHouseholdId(newId: String) {
         if (newId.isBlank()) return
-        viewModelScope.launch {
+        viewModelScope.launch(saveFailures) {
             householdRepository.setHouseholdId(newId)
         }
     }
 
     fun addRoom(name: String) {
         if (name.isBlank()) return
-        viewModelScope.launch {
+        viewModelScope.launch(saveFailures) {
             roomRepository.addRoom(Room(name = name.trim()))
         }
     }
 
     fun addStore(name: String) {
         if (name.isBlank()) return
-        viewModelScope.launch {
+        viewModelScope.launch(saveFailures) {
             storeRepository.addStore(Store(name = name.trim()))
         }
     }
 
     fun toggleChoreCompletion(chore: Chore) {
-        viewModelScope.launch {
+        viewModelScope.launch(saveFailures) {
             if (chore.isArchived) {
                 // Uncheck/restore back to main active chores list
                 choreRepository.restoreChore(chore)
@@ -93,14 +99,14 @@ class SettingsViewModel(
     }
 
     fun deleteChore(chore: Chore) {
-        viewModelScope.launch {
+        viewModelScope.launch(saveFailures) {
             // Permanently delete from database
             choreRepository.deleteChorePermanently(chore.id)
         }
     }
 
     fun clearAllCompletedChores() {
-        viewModelScope.launch {
+        viewModelScope.launch(saveFailures) {
             completedChores.value.forEach { chore ->
                 choreRepository.deleteChorePermanently(chore.id)
             }

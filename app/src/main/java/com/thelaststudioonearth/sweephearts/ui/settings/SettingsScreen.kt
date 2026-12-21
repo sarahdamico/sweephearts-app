@@ -728,10 +728,13 @@ fun SettingsScreenPreview() {
                 // Completed Chores Preview
                 Text("Completed Chores (2)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 CompletedChoreCard(
-                    chore = Chore(id = "1", title = "Clean bathroom", roomName = "Bathroom", isCompleted = true, assignedTo = "Alex", completedAt = System.currentTimeMillis()),
+                    chore = Chore(id = "1", title = "Clean bathroom", roomName = "Bathroom", isCompleted = true, assignedTo = "Alex", completedAt = PREVIEW_COMPLETED_AT_MS),
                     onDelete = {}
                 )
             }
         }
     }
 }
+
+// A fixed moment so the preview looks the same on every render.
+private const val PREVIEW_COMPLETED_AT_MS = 1_766_300_000_000L

@@ -5,7 +5,8 @@
   "description": "Firebase tooling for SweepHearts: Firestore security rules tests and deploys.",
   "scripts": {
     "test:rules": "firebase emulators:exec --only firestore --project demo-sweephearts \"node --test firestore-tests/**/*.test.mjs\"",
-    "deploy:firestore": "firebase deploy --only firestore"
+    "deploy:firestore": "firebase deploy --only firestore",
+    "test:ui": "firebase emulators:exec --only auth,firestore --project demo-sweephearts \"node scripts/gradlew.mjs connectedDebugAndroidTest\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",

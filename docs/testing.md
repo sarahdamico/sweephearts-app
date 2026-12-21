@@ -1,7 +1,7 @@
 # Testing
 
-**Status:** Strategy agreed; the harness is built by the test-infrastructure issue. Today the repo has
-only the template's example tests.
+**Status:** The harness is in `app/src/androidTest/.../harness/`; start a UI test from
+`SweepHeartsTestRule`, whose doc comment shows the pattern.
 
 ## Overview
 
@@ -36,7 +36,8 @@ it, plus end-to-end UI tests that drive the real app the way a person would.
 - **Assert both screen and data.** A flow test checks what the user sees and, where it matters, the
   resulting Firestore documents (e.g. the history entry a swipe action wrote).
 - **Stable selectors.** UI tests find elements by test tags or visible text from the spec, never by
-  position.
+  position. Bottom tabs are found with `onTab(label)`: a tab's icon description is folded into the
+  tab, so matching on content description finds nothing.
 - **Offline is tested** by cutting the app's connection to the emulator, and checking the
   "can't connect" states and disabled controls.
 

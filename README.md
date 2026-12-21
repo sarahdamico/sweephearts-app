@@ -58,6 +58,22 @@ npm run test:rules   # starts the emulator, runs the tests, stops it
 - `.npmrc` makes Node trust the operating system's certificates, so the emulator download works on
   networks that inspect TLS traffic.
 
+## UI tests
+
+End-to-end tests drive the real app on an Android emulator, against the Firebase Auth and Firestore
+emulators for the demo project, so they never touch real data.
+
+```sh
+npm run test:ui   # starts the Firebase emulators, runs connectedDebugAndroidTest, stops them
+```
+
+- Start an Android emulator first (any recent image with Google APIs). If more than one device is
+  connected, set `ANDROID_SERIAL` to the one to use, or the tests run on all of them.
+- Same prerequisites as the rules tests: `npm install` once, and Java 25 as `JAVA_HOME`.
+- The app reaches the emulators at `10.0.2.2` (the host machine, as seen from the Android emulator).
+  Only debug builds allow that plain-HTTP connection; see `app/src/debug/`.
+- Results: `app/build/reports/androidTests/connected/debug/index.html`.
+
 ## Deploying Firestore rules
 
 With the Firebase CLI logged in (`npx firebase login`):

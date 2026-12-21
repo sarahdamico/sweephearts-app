@@ -27,6 +27,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.thelaststudioonearth.sweephearts.data.model.Chore
 import com.thelaststudioonearth.sweephearts.data.model.FrequencyType
 import com.thelaststudioonearth.sweephearts.data.model.Room
+import com.thelaststudioonearth.sweephearts.ui.LocalAppClock
 import com.thelaststudioonearth.sweephearts.ui.theme.SweepHeartsTheme
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -529,6 +530,7 @@ fun ChoreDialog(
         dueDate: String
     ) -> Unit
 ) {
+    val today = LocalDate.now(LocalAppClock.current)
     var choreTitle by remember { mutableStateOf(initialChore?.title ?: "") }
     var selectedRoomId by remember { mutableStateOf(initialChore?.roomId ?: "") }
     var selectedRoomName by remember { mutableStateOf(initialChore?.roomName ?: "") }
@@ -568,11 +570,7 @@ fun ChoreDialog(
         mutableStateOf(
             if (initialChore?.frequencyType == FrequencyType.SPECIFIC_DATE.displayName)
                 initialChore.frequencyDetails
-            else initialChore?.dueDate ?: try {
-                LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
-            } catch (_: Exception) {
-                ""
-            }
+            else initialChore?.dueDate ?: today.format(DateTimeFormatter.ISO_LOCAL_DATE)
         )
     }
 
@@ -775,7 +773,8 @@ fun ChoreDialog(
                         val calculatedDueDate = calculateNextDueDate(
                             selectedFreqType,
                             freqDetails,
-                            specificDateValue
+                            specificDateValue,
+                            today
                         )
 
                         onConfirm(
@@ -806,7 +805,7 @@ private fun calculateNextDueDate(
     freqType: FrequencyType,
     freqDetails: String,
     specificDateValue: String,
-    today: LocalDate = LocalDate.now()
+    today: LocalDate
 ): String {
     return when (freqType) {
         FrequencyType.SPECIFIC_DATE -> {

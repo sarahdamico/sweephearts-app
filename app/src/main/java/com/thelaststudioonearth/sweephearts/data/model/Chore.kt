@@ -2,8 +2,6 @@ package com.thelaststudioonearth.sweephearts.data.model
 
 import com.google.firebase.firestore.PropertyName
 import kotlinx.serialization.Serializable
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 enum class FrequencyType(val displayName: String) {
     ONE_TIME("One-time task"),
@@ -29,11 +27,7 @@ data class Chore(
     val roomName: String = "",
     val frequencyType: String = FrequencyType.ONE_TIME.displayName,
     val frequencyDetails: String = "",
-    val dueDate: String = try {
-        LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
-    } catch (e: Exception) {
-        ""
-    },
+    val dueDate: String = "",
     @get:PropertyName("isCompleted")
     @field:PropertyName("isCompleted")
     val isCompleted: Boolean = false,

@@ -2,11 +2,15 @@ package com.thelaststudioonearth.sweephearts.ui.chore
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.thelaststudioonearth.sweephearts.data.DataErrors
 import com.thelaststudioonearth.sweephearts.data.model.Chore
 import com.thelaststudioonearth.sweephearts.data.model.FrequencyType
 import com.thelaststudioonearth.sweephearts.data.model.Room
+import com.thelaststudioonearth.sweephearts.data.reportFailures
 import com.thelaststudioonearth.sweephearts.data.repository.ChoreRepository
 import com.thelaststudioonearth.sweephearts.data.repository.RoomRepository
+import com.thelaststudioonearth.sweephearts.di.AppGraph
+import java.time.Clock
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -18,12 +22,17 @@ import java.time.format.DateTimeFormatter
 
 class ChoreViewModel(
     private val choreRepository: ChoreRepository = ChoreRepository(),
-    private val roomRepository: RoomRepository = RoomRepository()
+    private val roomRepository: RoomRepository = RoomRepository(),
+    private val clock: Clock = AppGraph.container.clock,
+    private val dataErrors: DataErrors = AppGraph.container.dataErrors,
 ) : ViewModel() {
+
+    private val saveFailures = dataErrors.handlerFor("save your change")
 
     // Active uncompleted chores shown in Chores view
     val chores: StateFlow<List<Chore>> = choreRepository.getChores()
         .map { list -> list.filter { !it.isArchived && !it.isCompleted } }
+        .reportFailures("load chores", emptyList(), dataErrors)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -33,6 +42,7 @@ class ChoreViewModel(
     // All active chores shown in Chore Maker view
     val makerChores: StateFlow<List<Chore>> = choreRepository.getChores()
         .map { list -> list.filter { !it.isArchived } }
+        .reportFailures("load chores", emptyList(), dataErrors)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -40,6 +50,7 @@ class ChoreViewModel(
         )
 
     val rooms: StateFlow<List<Room>> = roomRepository.getRooms()
+        .reportFailures("load rooms", emptyList(), dataErrors)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -48,7 +59,7 @@ class ChoreViewModel(
 
     fun addRoom(name: String, onCreated: ((String) -> Unit)? = null) {
         if (name.isBlank()) return
-        viewModelScope.launch {
+        viewModelScope.launch(saveFailures) {
             val roomId = roomRepository.addRoom(Room(name = name.trim()))
             onCreated?.invoke(roomId)
         }
@@ -56,14 +67,14 @@ class ChoreViewModel(
 
     fun updateRoom(room: Room) {
         if (room.id.isBlank() || room.name.isBlank()) return
-        viewModelScope.launch {
+        viewModelScope.launch(saveFailures) {
             roomRepository.updateRoom(room)
         }
     }
 
     fun deleteRoom(roomId: String) {
         if (roomId.isBlank()) return
-        viewModelScope.launch {
+        viewModelScope.launch(saveFailures) {
             roomRepository.deleteRoom(roomId)
         }
     }
@@ -78,13 +89,9 @@ class ChoreViewModel(
         dueDate: String = ""
     ) {
         if (title.isBlank()) return
-        viewModelScope.launch {
+        viewModelScope.launch(saveFailures) {
             val formattedDueDate = if (dueDate.isBlank()) {
-                try {
-                    LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
-                } catch (_: Exception) {
-                    ""
-                }
+                LocalDate.now(clock).format(DateTimeFormatter.ISO_LOCAL_DATE)
             } else {
                 dueDate.trim()
             }
@@ -107,16 +114,16 @@ class ChoreViewModel(
 
     fun updateChore(chore: Chore) {
         if (chore.id.isBlank()) return
-        viewModelScope.launch {
+        viewModelScope.launch(saveFailures) {
             choreRepository.updateChore(chore)
         }
     }
 
     fun toggleChoreCompletion(chore: Chore) {
-        viewModelScope.launch {
+        viewModelScope.launch(saveFailures) {
             if (chore.isArchived || chore.isCompleted) return@launch
 
-            val now = System.currentTimeMillis()
+            val now = clock.millis()
             val freqType = FrequencyType.fromDisplayName(chore.frequencyType)
 
             if (freqType != FrequencyType.ONE_TIME && freqType != FrequencyType.SPECIFIC_DATE) {
@@ -151,7 +158,7 @@ class ChoreViewModel(
     }
 
     fun deleteChore(chore: Chore) {
-        viewModelScope.launch {
+        viewModelScope.launch(saveFailures) {
             choreRepository.archiveChore(chore)
         }
     }
@@ -160,7 +167,7 @@ class ChoreViewModel(
         freqType: FrequencyType,
         freqDetails: String,
         currentDueDateStr: String,
-        today: LocalDate = LocalDate.now()
+        today: LocalDate = LocalDate.now(clock)
     ): String {
         return when (freqType) {
             FrequencyType.DAYS_OF_WEEK -> {

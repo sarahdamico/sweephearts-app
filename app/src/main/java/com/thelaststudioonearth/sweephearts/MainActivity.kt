@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -16,6 +17,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import com.thelaststudioonearth.sweephearts.di.AppGraph
+import com.thelaststudioonearth.sweephearts.ui.DataErrorBanner
+import com.thelaststudioonearth.sweephearts.ui.LocalAppClock
 import com.thelaststudioonearth.sweephearts.ui.chore.ChoreMakerScreen
 import com.thelaststudioonearth.sweephearts.ui.chore.ChoreScreen
 import com.thelaststudioonearth.sweephearts.ui.settings.SettingsScreen
@@ -75,53 +80,60 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            SweepHeartsTheme {
-                val topLevelBackStack = remember { TopLevelBackStack<Any>(ChoreRoute) }
+            CompositionLocalProvider(LocalAppClock provides AppGraph.container.clock) {
+                SweepHeartsTheme {
+                    val topLevelBackStack = remember { TopLevelBackStack<Any>(ChoreRoute) }
 
-                Scaffold(
-                    modifier = Modifier.fillMaxSize(),
-                    bottomBar = {
-                        NavigationBar {
-                            TOP_LEVEL_ROUTES.forEach { topLevelRoute ->
-                                val isSelected = topLevelRoute == topLevelBackStack.topLevelKey
-                                NavigationBarItem(
-                                    selected = isSelected,
-                                    onClick = {
-                                        topLevelBackStack.addTopLevel(topLevelRoute)
-                                    },
-                                    icon = {
-                                        Icon(
-                                            imageVector = topLevelRoute.icon,
-                                            contentDescription = topLevelRoute.label
-                                        )
-                                    },
-                                    label = { Text(topLevelRoute.label) }
-                                )
+                    Scaffold(
+                        modifier = Modifier.fillMaxSize(),
+                        bottomBar = {
+                            NavigationBar {
+                                TOP_LEVEL_ROUTES.forEach { topLevelRoute ->
+                                    val isSelected = topLevelRoute == topLevelBackStack.topLevelKey
+                                    NavigationBarItem(
+                                        selected = isSelected,
+                                        onClick = {
+                                            topLevelBackStack.addTopLevel(topLevelRoute)
+                                        },
+                                        icon = {
+                                            Icon(
+                                                imageVector = topLevelRoute.icon,
+                                                contentDescription = topLevelRoute.label
+                                            )
+                                        },
+                                        label = { Text(topLevelRoute.label) }
+                                    )
+                                }
                             }
                         }
+                    ) { innerPadding ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(innerPadding)
+                        ) {
+                        DataErrorBanner(AppGraph.container.dataErrors)
+                        NavDisplay(
+                            backStack = topLevelBackStack.backStack,
+                            onBack = { topLevelBackStack.removeLast() },
+                            entryProvider = entryProvider {
+                                entry<ChoreRoute> {
+                                    ChoreScreen()
+                                }
+                                entry<ChoreMakerRoute> {
+                                    ChoreMakerScreen()
+                                }
+                                entry<ShoppingRoute> {
+                                    ShoppingScreen()
+                                }
+                                entry<SettingsRoute> {
+                                    SettingsScreen()
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        }
                     }
-                ) { innerPadding ->
-                    NavDisplay(
-                        backStack = topLevelBackStack.backStack,
-                        onBack = { topLevelBackStack.removeLast() },
-                        entryProvider = entryProvider {
-                            entry<ChoreRoute> {
-                                ChoreScreen()
-                            }
-                            entry<ChoreMakerRoute> {
-                                ChoreMakerScreen()
-                            }
-                            entry<ShoppingRoute> {
-                                ShoppingScreen()
-                            }
-                            entry<SettingsRoute> {
-                                SettingsScreen()
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding)
-                    )
                 }
             }
         }

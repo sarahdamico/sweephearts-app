@@ -1,20 +1,17 @@
 package com.thelaststudioonearth.sweephearts.data.repository
 
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.FirebaseFirestoreSettings
-import com.google.firebase.firestore.MemoryCacheSettings
 import com.thelaststudioonearth.sweephearts.data.model.Chore
+import com.thelaststudioonearth.sweephearts.di.AppGraph
+import java.time.Clock
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 
 class ChoreRepository(
-    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance().apply {
-        firestoreSettings = FirebaseFirestoreSettings.Builder()
-            .setLocalCacheSettings(MemoryCacheSettings.newBuilder().build())
-            .build()
-    }
+    private val firestore: FirebaseFirestore = AppGraph.container.firestore,
+    private val clock: Clock = AppGraph.container.clock,
 ) {
     private val choresCollection = firestore.collection("chores")
 
@@ -30,7 +27,7 @@ class ChoreRepository(
             }
 
             if (snapshot != null) {
-                val now = System.currentTimeMillis()
+                val now = clock.millis()
                 val chores = snapshot.documents.mapNotNull { doc ->
                     val chore = doc.toObject(Chore::class.java)
                     chore?.copy(id = doc.id)
@@ -73,7 +70,7 @@ class ChoreRepository(
             val archivedChore = chore.copy(
                 isCompleted = true,
                 isArchived = true,
-                completedAt = if (chore.completedAt > 0L) chore.completedAt else System.currentTimeMillis()
+                completedAt = if (chore.completedAt > 0L) chore.completedAt else clock.millis()
             )
             choresCollection.document(chore.id).set(archivedChore).await()
         }

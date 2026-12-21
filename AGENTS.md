@@ -53,6 +53,8 @@ Run from the repo root (`gradlew.bat` on Windows):
 - `./gradlew installDebug`: install on the connected device or running emulator.
 - `npm run test:rules`: Firestore security rules tests on the emulator. Needs `npm install` once,
   and Java 25 as `JAVA_HOME`. Any change to `firestore.rules` needs an allowed and a denied case here.
+- `npm run test:ui`: end-to-end UI tests on a running Android emulator, against the Firebase
+  emulators. Same prerequisites; set `ANDROID_SERIAL` when more than one device is connected.
 
 ## Workflow
 

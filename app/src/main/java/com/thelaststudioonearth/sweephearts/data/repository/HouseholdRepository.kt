@@ -6,6 +6,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.FirebaseFirestore
+import com.thelaststudioonearth.sweephearts.di.AppGraph
+import java.time.Clock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -22,9 +24,12 @@ data class FirebaseTestResult(
     val projectId: String = ""
 )
 
-class HouseholdRepository(private val context: Context) {
+class HouseholdRepository(
+    private val context: Context,
+    private val clock: Clock = AppGraph.container.clock,
+) {
     private val householdKey = stringPreferencesKey("household_id")
-    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
+    private val firestore: FirebaseFirestore = AppGraph.container.firestore
 
     val householdId: Flow<String> = context.dataStore.data.map { prefs ->
         prefs[householdKey] ?: generateDefaultHouseholdId()
@@ -44,7 +49,7 @@ class HouseholdRepository(private val context: Context) {
     }
 
     suspend fun testFirebaseConnection(): FirebaseTestResult {
-        val startTime = System.currentTimeMillis()
+        val startTime = clock.millis()
         return try {
             val app = FirebaseApp.getInstance()
             val appName = app.name
@@ -53,13 +58,13 @@ class HouseholdRepository(private val context: Context) {
             // Write and read test doc to verify Firestore read/write capabilities
             val testDocRef = firestore.collection("_system_pings").document("ping_test")
             val payload = mapOf(
-                "timestamp" to System.currentTimeMillis(),
+                "timestamp" to clock.millis(),
                 "status" to "ok"
             )
             testDocRef.set(payload).await()
             val snapshot = testDocRef.get().await()
 
-            val latency = System.currentTimeMillis() - startTime
+            val latency = clock.millis() - startTime
             if (snapshot.exists()) {
                 FirebaseTestResult(
                     isSuccess = true,
@@ -81,7 +86,7 @@ class HouseholdRepository(private val context: Context) {
             FirebaseTestResult(
                 isSuccess = false,
                 message = "Connection failed: ${e.localizedMessage ?: "Unknown error"}",
-                latencyMs = System.currentTimeMillis() - startTime
+                latencyMs = clock.millis() - startTime
             )
         }
     }

@@ -1,20 +1,15 @@
 package com.thelaststudioonearth.sweephearts.data.repository
 
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.FirebaseFirestoreSettings
-import com.google.firebase.firestore.MemoryCacheSettings
 import com.thelaststudioonearth.sweephearts.data.model.Room
+import com.thelaststudioonearth.sweephearts.di.AppGraph
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 
 class RoomRepository(
-    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance().apply {
-        firestoreSettings = FirebaseFirestoreSettings.Builder()
-            .setLocalCacheSettings(MemoryCacheSettings.newBuilder().build())
-            .build()
-    }
+    private val firestore: FirebaseFirestore = AppGraph.container.firestore
 ) {
     private val roomsCollection = firestore.collection("rooms")
 

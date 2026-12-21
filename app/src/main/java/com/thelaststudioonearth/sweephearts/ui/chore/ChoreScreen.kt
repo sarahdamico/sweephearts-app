@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.thelaststudioonearth.sweephearts.data.model.Chore
 import com.thelaststudioonearth.sweephearts.data.model.FrequencyType
+import com.thelaststudioonearth.sweephearts.ui.LocalAppClock
 import com.thelaststudioonearth.sweephearts.ui.theme.SweepHeartsTheme
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -43,7 +44,7 @@ private fun parseDayOfWeek(dayStr: String): java.time.DayOfWeek? {
     }
 }
 
-private fun isChoreInFilter(chore: Chore, filter: ChoreFilter, today: LocalDate = LocalDate.now()): Boolean {
+private fun isChoreInFilter(chore: Chore, filter: ChoreFilter, today: LocalDate): Boolean {
     if (filter == ChoreFilter.ALL) return true
 
     val startDate = today
@@ -151,8 +152,9 @@ fun ChoreScreen(
             }
 
             // Filtered chores list or empty state
-            val filteredChores = remember(chores, selectedFilter) {
-                chores.filter { isChoreInFilter(it, selectedFilter) }
+            val today = LocalDate.now(LocalAppClock.current)
+            val filteredChores = remember(chores, selectedFilter, today) {
+                chores.filter { isChoreInFilter(it, selectedFilter, today) }
             }
 
             Box(
