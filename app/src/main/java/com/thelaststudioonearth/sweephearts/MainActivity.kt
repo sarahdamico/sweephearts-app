@@ -57,7 +57,7 @@ import com.thelaststudioonearth.sweephearts.ui.LocalCanWrite
 import com.thelaststudioonearth.sweephearts.ui.OfflineBanner
 import com.thelaststudioonearth.sweephearts.ui.OfflineInputBlocker
 import com.thelaststudioonearth.sweephearts.ui.choremaker.ChoreMakerScreen
-import com.thelaststudioonearth.sweephearts.ui.chore.ChoreScreen
+import com.thelaststudioonearth.sweephearts.ui.chores.ChoresScreen
 import com.thelaststudioonearth.sweephearts.ui.household.HouseholdScreen
 import com.thelaststudioonearth.sweephearts.ui.household.HouseholdViewModel
 import com.thelaststudioonearth.sweephearts.ui.household.HouseholdViewer
@@ -253,7 +253,7 @@ private fun MainTabs(viewer: HouseholdViewer, currentHouseholdId: String, dataEr
             onBack = { topLevelBackStack.removeLast() },
             entryProvider = entryProvider {
                 entry<ChoreRoute> {
-                    ChoreScreen()
+                    ChoresScreen(viewer, currentHouseholdId)
                 }
                 entry<ChoreMakerRoute> {
                     ChoreMakerScreen(viewer, currentHouseholdId)

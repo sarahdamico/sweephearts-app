@@ -1,7 +1,7 @@
 # Chores tab
 
-**Status:** Specified, not yet built. The current `ChoreScreen` has the filter chips but differs in
-the rules below (missed weekly/monthly chores vanish, no undo, free-text assignee).
+**Status:** Filters, sections, checking off, history, and Undo are built. The swipe actions (Backdate,
+Push, Skip, Due now) and vacation days come with their own issues.
 
 ## Overview
 
