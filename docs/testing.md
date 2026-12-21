@@ -1,0 +1,47 @@
+# Testing
+
+**Status:** Strategy agreed; the harness is built by the test-infrastructure issue. Today the repo has
+only the template's example tests.
+
+## Overview
+
+The scheduling, vacation, history, and year-review logic is intricate, and every screen depends on
+shared, live data. Each behavior is pinned down by automated tests at the lowest layer that can prove
+it, plus end-to-end UI tests that drive the real app the way a person would.
+
+## Layers
+
+| Layer | What it proves | Tooling | Location |
+|---|---|---|---|
+| **Unit** | Pure logic: next-due dates, vacation collapsing, history restore, Clean Sweep rules, invite codes, validation, ViewModel state given fake repositories. | JUnit on the JVM | `app/src/test/` |
+| **Security rules** | Who may read and write what in Firestore. | `@firebase/rules-unit-testing` against the Firestore emulator | `firestore-tests/` (or as set up by the rules issue) |
+| **End-to-end UI** | Whole user flows in the real app: tapping, swiping, typing, what appears on screen, and what lands in Firestore. | Compose UI testing (`androidx.compose.ui.test`) on an Android emulator, with the app pointed at the Firebase Auth and Firestore emulators | `app/src/androidTest/`, one folder per feature (`onboarding/`, `households/`, `chores/`, `choremaker/`, `shopping/`, `vacations/`, `cleansweep/`, `shell/`) |
+
+## End-to-end harness rules
+
+- **Real app, fake backend.** Tests launch `MainActivity` and use the app's real repositories, pointed
+  at the Firebase emulators. Nothing in the app's code is mocked in these tests.
+- **Demo project only.** Tests use the Firebase project ID `demo-sweephearts`. The emulators accept
+  `demo-` projects without credentials, and such a project can't reach real Firebase services, so a
+  misconfigured test can't touch real data.
+- **Every test starts clean.** The Firestore and Auth emulators are cleared before each test, and the
+  test seeds exactly the data it needs through a shared seeding helper.
+- **Controlled clock.** The app reads "today" and "now" from an injected clock. Tests set it, so date
+  rules (overdue, week cycles, vacations, Dec 24) are tested deterministically.
+- **Test sign-in.** Tests sign in as named fake Google users through the Auth emulator, which accepts
+  unsigned Google ID tokens. Credential Manager's UI is bypassed by a sign-in provider swapped in for
+  tests only; release builds contain no test sign-in path.
+- **Other household members** are simulated by writing to the emulator as that user, so multi-person
+  flows (joining, the shopping lock, assignment labels) are tested on one device.
+- **Assert both screen and data.** A flow test checks what the user sees and, where it matters, the
+  resulting Firestore documents (e.g. the history entry a swipe action wrote).
+- **Stable selectors.** UI tests find elements by test tags or visible text from the spec, never by
+  position.
+- **Offline is tested** by cutting the app's connection to the emulator, and checking the
+  "can't connect" states and disabled controls.
+
+## Expectations per change
+
+- Logic changes come with unit tests that cover the spec's examples and edge cases.
+- A feature issue isn't done until the UI tests listed in its **Tests** section pass.
+- A bug fix starts with a failing test that reproduces it.

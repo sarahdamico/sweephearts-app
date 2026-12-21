@@ -31,6 +31,19 @@ copying the code. Known gaps, each to be closed by a ticket (delete the line whe
   [households design](docs/features/households-and-pairing.md).
 - There is no sign-in and no `firestore.rules` file yet.
 
+## Testing
+
+Test strategy and harness rules: [docs/testing.md](docs/testing.md).
+
+- Every behavior change ships with tests: unit tests for logic, and end-to-end UI tests
+  (`app/src/androidTest/<feature>/`) for user flows. An issue's **Tests** section lists the required
+  scenarios; it isn't done until they pass.
+- UI tests run the real app against the Firebase emulators. Never point a test at a real Firebase
+  project, and never mock the app's own repositories in a UI test.
+- Code reads dates and times only from the injected clock, never `LocalDate.now()` or
+  `System.currentTimeMillis()` directly, so tests can control "today".
+- A bug fix starts with a failing test that reproduces it.
+
 ## Build and test
 
 Run from the repo root (`gradlew.bat` on Windows):
@@ -42,6 +55,7 @@ Run from the repo root (`gradlew.bat` on Windows):
 ## Workflow
 
 - Work is tracked as GitHub issues in `thelastmikeonearth/SweetHeartz` (to be renamed SweepHearts).
+  The pinned issue #20 is the build order.
   One issue per branch, named `issue-<number>-<short-slug>`; the PR body says `Closes #<number>`.
 - A feature's behavior is written into `docs/features/<feature>.md` before its tickets are cut. A PR
   that changes behavior updates that page in the same PR.

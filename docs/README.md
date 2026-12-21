@@ -3,6 +3,7 @@
 | Page | What it covers |
 |---|---|
 | [features/app-shell.md](features/app-shell.md) | Bottom tabs, household switcher in the top bar, and what the app does when it can't connect |
+| [testing.md](testing.md) | Test layers (unit, security rules, end-to-end UI), harness rules, and what each change must include |
 | [data-model.md](data-model.md) | Firestore collections, fields, and what the security rules enforce |
 | [features/chore-maker.md](features/chore-maker.md) | Chore Maker: room groups, create/edit form, schedules, chore details and history, deleting chores and rooms |
 | [features/chores.md](features/chores.md) | The Chores tab: filters, layout, swipe actions (backdate / push / skip / due now), next due date, history rules |
