@@ -44,9 +44,12 @@ it, plus end-to-end UI tests that drive the real app the way a person would.
   large one. Code that passes locally can still hide a button below the fold on CI.
 - **Tap buttons the way a person can see them.** After typing, the keyboard stays open and can cover
   a button, so a plain `performClick()` lands on the keyboard. Use `performScrollTo().performClick()`
-  for buttons below a text field, and keep screens with text fields scrollable. In a form that makes
-  room for the keyboard, call `closeKeyboard()` before that tap: the form moves while the keyboard
-  slides in, and a tap during the move can miss.
+  for buttons below a text field, and keep screens with text fields scrollable. Right after typing in
+  a form that makes room for the keyboard, use `press()` instead of `performClick()`: the form moves
+  while the keyboard slides in, and a touch during the move can miss.
+- **Scroll lists to their rows.** A lazy list only creates the rows on screen, so on CI's small
+  screen a row further down doesn't exist yet. Find list rows with `waitForInList(matcher)`, and
+  check their order with `assertInListOrder(...)` rather than comparing positions on screen.
 - **Wait for data, don't sleep.** Compose treats the app as idle while Firestore is on the network,
   so before checking anything that appears after a server answer, call `waitFor(matcher)`. Never use
   `Thread.sleep` to wait for the UI.

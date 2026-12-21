@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -55,6 +56,14 @@ fun ComposeTestRule.typeIntoDateRangePicker(start: LocalDate, end: LocalDate) {
     startField.performTextReplacement("")
     startField.performTextReplacement(digitsOf(start))
     endField.performTextReplacement(digitsOf(end))
+}
+
+/**
+ * Selects the filter chip labelled [label]. Some chip rows scroll sideways when the screen is narrow,
+ * so the chip is scrolled into view first when its row can scroll.
+ */
+fun ComposeTestRule.pickFilter(label: String) {
+    onNode(hasText(label) and isSelectable()).scrollIntoViewIfScrollable().performClick()
 }
 
 /**
