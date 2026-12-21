@@ -1,656 +1,342 @@
 package com.thelaststudioonearth.sweephearts.ui.shopping
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.rounded.Storefront
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.thelaststudioonearth.sweephearts.data.model.ShoppingItem
-import com.thelaststudioonearth.sweephearts.data.model.Store
-import com.thelaststudioonearth.sweephearts.ui.settings.StoreDialog
-import com.thelaststudioonearth.sweephearts.ui.theme.SweepHeartsTheme
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.thelaststudioonearth.sweephearts.data.shopping.ShoppingListItem
+import com.thelaststudioonearth.sweephearts.data.shopping.ShoppingStore
+import com.thelaststudioonearth.sweephearts.data.shopping.StoreFilter
+import com.thelaststudioonearth.sweephearts.data.shopping.StoreGroup
+import com.thelaststudioonearth.sweephearts.data.shopping.groupItems
+import com.thelaststudioonearth.sweephearts.ui.ChoicePicker
+import com.thelaststudioonearth.sweephearts.ui.LocalCanWrite
+import com.thelaststudioonearth.sweephearts.ui.household.HouseholdViewer
+import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
+const val ADD_ITEM_FIELD_TAG = "addItemField"
+const val ADD_ITEM_STORE_PICKER_TAG = "addItemStorePicker"
+const val ADD_ITEM_BUTTON_TAG = "addItemButton"
+const val STORE_NAME_FIELD_TAG = "storeNameField"
+const val ITEM_NAME_FIELD_TAG = "itemNameField"
+const val ITEM_STORE_PICKER_TAG = "itemStorePicker"
+
+fun shoppingItemTag(name: String) = "shoppingItem:$name"
+
+fun dragHandleTag(name: String) = "dragHandle:$name"
+
+fun editItemTag(name: String) = "editItem:$name"
+
+fun storeGroupTag(title: String) = "storeGroup:$title"
+
+fun storeMenuTag(title: String) = "storeMenu:$title"
+
 @Composable
-fun ShoppingScreen(
-    viewModel: ShoppingViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
-) {
-    val items by viewModel.shoppingItems.collectAsStateWithLifecycle()
+fun ShoppingScreen(viewer: HouseholdViewer, householdId: String, viewModel: ShoppingViewModel = viewModel()) {
+    LaunchedEffect(householdId) { viewModel.show(householdId) }
+    val items by viewModel.items.collectAsStateWithLifecycle()
     val stores by viewModel.stores.collectAsStateWithLifecycle()
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val canWrite = LocalCanWrite.current
+    var filter by remember { mutableStateOf<StoreFilter>(StoreFilter.All) }
+    var newItemName by rememberSaveable { mutableStateOf("") }
+    var newItemStoreId by remember { mutableStateOf<String?>(null) }
+    var editing by remember { mutableStateOf<ShoppingListItem?>(null) }
+    var addingStore by remember { mutableStateOf(false) }
+    var renamingStore by remember { mutableStateOf<ShoppingStore?>(null) }
+    var deletingStore by remember { mutableStateOf<ShoppingStore?>(null) }
+    val sortedStores = stores.sortedWith(compareBy<ShoppingStore> { it.name.lowercase() }.thenBy { it.name })
 
-    var newItemName by remember { mutableStateOf("") }
-    var selectedStoreId by remember { mutableStateOf("") }
-    var selectedStoreName by remember { mutableStateOf("") }
-    var storeDropdownExpanded by remember { mutableStateOf(false) }
-
-    var itemToEdit by remember { mutableStateOf<ShoppingItem?>(null) }
-    var storeToEdit by remember { mutableStateOf<Store?>(null) }
-    var showCreateStoreDialog by remember { mutableStateOf(false) }
-
-    // Map to keep track of collapsed store states (key: storeId or "unassigned", value: isCollapsed)
-    val collapsedStores = remember { mutableStateMapOf<String, Boolean>() }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "Shopping List",
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                )
-            )
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            // Top prominent input box section with Store selector
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                tonalElevation = 2.dp
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = newItemName,
-                            onValueChange = { newItemName = it },
-                            placeholder = { Text("Add shopping item...") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                            keyboardActions = KeyboardActions(
-                                onDone = {
-                                    if (newItemName.isNotBlank()) {
-                                        viewModel.addShoppingItem(
-                                            name = newItemName,
-                                            storeId = selectedStoreId,
-                                            storeName = selectedStoreName
-                                        )
-                                        newItemName = ""
-                                    }
-                                }
-                            ),
-                            modifier = Modifier.weight(1f)
-                        )
-
-                        Button(
-                            onClick = {
-                                if (newItemName.isNotBlank()) {
-                                    viewModel.addShoppingItem(
-                                        name = newItemName,
-                                        storeId = selectedStoreId,
-                                        storeName = selectedStoreName
-                                    )
-                                    newItemName = ""
-                                }
-                            },
-                            enabled = newItemName.isNotBlank()
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = "Add Item"
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Add")
-                        }
-                    }
-
-                    // Store selector row
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Box {
-                            FilterChip(
-                                selected = selectedStoreId.isNotBlank(),
-                                onClick = { storeDropdownExpanded = true },
-                                label = {
-                                    Text(
-                                        if (selectedStoreName.isNotBlank()) "Store: $selectedStoreName" else "Store: General / Any"
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Storefront,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                trailingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.ArrowDropDown,
-                                        contentDescription = null
-                                    )
-                                }
-                            )
-
-                            DropdownMenu(
-                                expanded = storeDropdownExpanded,
-                                onDismissRequest = { storeDropdownExpanded = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("General / Any Store") },
-                                    onClick = {
-                                        selectedStoreId = ""
-                                        selectedStoreName = ""
-                                        storeDropdownExpanded = false
-                                    }
-                                )
-                                stores.forEach { store ->
-                                    DropdownMenuItem(
-                                        text = { Text(store.name) },
-                                        onClick = {
-                                            selectedStoreId = store.id
-                                            selectedStoreName = store.name
-                                            storeDropdownExpanded = false
-                                        }
-                                    )
-                                }
-                                HorizontalDivider()
-                                DropdownMenuItem(
-                                    text = { Text("+ Add New Store...") },
-                                    onClick = {
-                                        storeDropdownExpanded = false
-                                        showCreateStoreDialog = true
-                                    },
-                                    leadingIcon = {
-                                        Icon(Icons.Default.Add, contentDescription = null)
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // List or empty state
-            if (items.isEmpty() && stores.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .weight(1f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Storefront,
-                            contentDescription = null,
-                            modifier = Modifier.size(48.dp),
-                            tint = MaterialTheme.colorScheme.outline
-                        )
-                        Text(
-                            text = "Your shopping list is empty.",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "Add stores in Settings or create items above!",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline
-                        )
-                    }
-                }
-            } else {
-                val itemsByStoreId = remember(items) {
-                    items.groupBy { it.storeId }
-                }
-                val validStoreIds = remember(stores) { stores.map { it.id }.toSet() }
-                val unassignedItems = remember(items, validStoreIds) {
-                    items.filter { it.storeId.isBlank() || !validStoreIds.contains(it.storeId) }
-                }
-
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    // 1. Defined Stores
-                    items(stores, key = { it.id }) { store ->
-                        val storeItems = itemsByStoreId[store.id] ?: emptyList()
-                        val isCollapsed = collapsedStores[store.id] ?: false
-
-                        StoreShoppingSection(
-                            store = store,
-                            items = storeItems,
-                            isCollapsed = isCollapsed,
-                            onToggleCollapse = {
-                                collapsedStores[store.id] = !isCollapsed
-                            },
-                            onEditStore = { storeToEdit = store },
-                            onDeleteStore = { viewModel.deleteStore(store.id) },
-                            onToggleItemCompletion = { item -> viewModel.toggleItemCompletion(item) },
-                            onEditItem = { item -> itemToEdit = item },
-                            onDeleteItem = { item -> viewModel.deleteItem(item) }
-                        )
-                    }
-
-                    // 2. Unassigned items section if any items don't match existing stores
-                    if (unassignedItems.isNotEmpty()) {
-                        item(key = "unassigned_section") {
-                            val isCollapsed = collapsedStores["unassigned"] ?: false
-                            StoreShoppingSection(
-                                store = Store(id = "unassigned", name = "General / Unassigned"),
-                                items = unassignedItems,
-                                isCollapsed = isCollapsed,
-                                isUnassignedSection = true,
-                                onToggleCollapse = {
-                                    collapsedStores["unassigned"] = !isCollapsed
-                                },
-                                onEditStore = {},
-                                onDeleteStore = {},
-                                onToggleItemCompletion = { item -> viewModel.toggleItemCompletion(item) },
-                                onEditItem = { item -> itemToEdit = item },
-                                onDeleteItem = { item -> viewModel.deleteItem(item) }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Edit Item Dialog (rename item and change store)
-        itemToEdit?.let { item ->
-            EditShoppingItemDialog(
-                item = item,
-                stores = stores,
-                onDismiss = { itemToEdit = null },
-                onConfirm = { newName, newStoreId, newStoreName ->
-                    viewModel.updateItem(
-                        item.copy(
-                            name = newName,
-                            storeId = newStoreId,
-                            storeName = newStoreName
-                        )
-                    )
-                    itemToEdit = null
-                }
-            )
-        }
-
-        // Create Store Dialog
-        if (showCreateStoreDialog) {
-            StoreDialog(
-                title = "Make Store",
-                initialName = "",
-                onDismiss = { showCreateStoreDialog = false },
-                onConfirm = { name ->
-                    viewModel.addStore(name)
-                    showCreateStoreDialog = false
-                }
-            )
-        }
-
-        // Edit Store Dialog
-        storeToEdit?.let { store ->
-            StoreDialog(
-                title = "Edit Store Name",
-                initialName = store.name,
-                onDismiss = { storeToEdit = null },
-                onConfirm = { newName ->
-                    viewModel.updateStore(store.copy(name = newName))
-                    storeToEdit = null
-                }
-            )
-        }
+    // A deleted store can't stay selected.
+    LaunchedEffect(stores) {
+        val selected = filter
+        if (selected is StoreFilter.Store && stores.none { it.id == selected.storeId }) filter = StoreFilter.All
+        if (newItemStoreId != null && stores.none { it.id == newItemStoreId }) newItemStoreId = null
     }
-}
-
-@Composable
-fun StoreShoppingSection(
-    store: Store,
-    items: List<ShoppingItem>,
-    isCollapsed: Boolean,
-    isUnassignedSection: Boolean = false,
-    onToggleCollapse: () -> Unit,
-    onEditStore: () -> Unit,
-    onDeleteStore: () -> Unit,
-    onToggleItemCompletion: (ShoppingItem) -> Unit,
-    onEditItem: (ShoppingItem) -> Unit,
-    onDeleteItem: (ShoppingItem) -> Unit
-) {
-    var showStoreMenu by remember { mutableStateOf(false) }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            // Store Header Row
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onToggleCollapse() }
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = if (isCollapsed) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (isCollapsed) "Expand" else "Collapse",
-                    tint = MaterialTheme.colorScheme.primary
-                )
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Icon(
-                    imageVector = if (isUnassignedSection) Icons.Default.FolderOpen else Icons.Rounded.Storefront,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(20.dp)
-                )
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Text(
-                    text = store.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
-
-                // Item count pill
-                Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(
-                        text = "${items.size} item${if (items.size != 1) "s" else ""}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-
-                if (!isUnassignedSection) {
-                    Box {
-                        IconButton(onClick = { showStoreMenu = true }) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = "Store options",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        DropdownMenu(
-                            expanded = showStoreMenu,
-                            onDismissRequest = { showStoreMenu = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Edit Store Name") },
-                                onClick = {
-                                    showStoreMenu = false
-                                    onEditStore()
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Edit, contentDescription = null)
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Delete Store") },
-                                onClick = {
-                                    showStoreMenu = false
-                                    onDeleteStore()
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Items List
-            AnimatedVisibility(visible = !isCollapsed) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (items.isEmpty()) {
-                        Text(
-                            text = "No items for this store yet.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(12.dp)
-                        )
-                    } else {
-                        items.forEach { item ->
-                            ShoppingItemRow(
-                                item = item,
-                                onToggleCompletion = { onToggleItemCompletion(item) },
-                                onRenameClick = { onEditItem(item) },
-                                onDelete = { onDeleteItem(item) }
-                            )
-                        }
-                    }
-                }
-            }
-        }
+    val addItem = {
+        if (viewModel.add(newItemName, newItemStoreId, viewer.uid)) newItemName = ""
     }
-}
 
-@Composable
-fun ShoppingItemRow(
-    item: ShoppingItem,
-    onToggleCompletion: () -> Unit,
-    onRenameClick: () -> Unit,
-    onDelete: () -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (item.isCompleted)
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-            else
-                MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
+    Column(Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Checkbox(
-                checked = item.isCompleted,
-                onCheckedChange = { onToggleCompletion() }
-            )
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    textDecoration = if (item.isCompleted) TextDecoration.LineThrough else null,
-                    color = if (item.isCompleted)
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    else
-                        MaterialTheme.colorScheme.onSurface
+            FilterChip(selected = filter == StoreFilter.All, onClick = { filter = StoreFilter.All; newItemStoreId = null }, label = { Text("All") })
+            sortedStores.forEach { store ->
+                FilterChip(
+                    selected = filter == StoreFilter.Store(store.id),
+                    onClick = { filter = StoreFilter.Store(store.id); newItemStoreId = store.id },
+                    label = { Text(store.name) },
                 )
+            }
+            OutlinedButton(onClick = { viewModel.clearError(); addingStore = true }, enabled = canWrite) { Text("New store") }
+        }
+        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = newItemName,
+                onValueChange = { newItemName = it },
+                label = { Text("Add an item") },
+                singleLine = true,
+                enabled = canWrite,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { addItem() }),
+                modifier = Modifier.weight(1f).testTag(ADD_ITEM_FIELD_TAG),
+            )
+            Button(onClick = addItem, enabled = canWrite, modifier = Modifier.testTag(ADD_ITEM_BUTTON_TAG)) { Text("Add") }
+        }
+        ChoicePicker(
+            label = "Store",
+            selected = sortedStores.find { it.id == newItemStoreId }?.name ?: StoreGroup.ANY_STORE,
+            options = listOf(StoreGroup.ANY_STORE) + sortedStores.map { it.name },
+            tag = ADD_ITEM_STORE_PICKER_TAG,
+            enabled = canWrite,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth(),
+        ) { choice -> newItemStoreId = sortedStores.find { it.name == choice }?.id }
+        ui.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp)) }
 
-                if (item.storeName.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = item.storeName,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+        val loaded = items
+        if (loaded == null) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        } else {
+            val groups = groupItems(loaded, stores, filter)
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                if (groups.isEmpty()) Text("The list is empty.", modifier = Modifier.padding(16.dp))
+                groups.forEach { group ->
+                    StoreHeader(
+                        group = group,
+                        canWrite = canWrite,
+                        onRename = { renamingStore = group.store },
+                        onDelete = { deletingStore = group.store },
                     )
+                    if (group.items.isEmpty()) {
+                        Text("Nothing for this store.", modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+                    }
+                    group.items.forEach { item ->
+                        ItemRow(
+                            item = item,
+                            isHighlighted = item.id == ui.highlightedItemId,
+                            canWrite = canWrite,
+                            onEdit = { viewModel.clearError(); editing = item },
+                            onMoved = { steps -> viewModel.reorder(item, group.items, steps) },
+                        )
+                    }
                 }
             }
+        }
+    }
 
-            IconButton(onClick = onRenameClick) {
-                Icon(
-                    imageVector = Icons.Default.Edit,
-                    contentDescription = "Edit Item",
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
+    editing?.let { item ->
+        ItemDialog(
+            item = item,
+            stores = sortedStores,
+            onSave = { name, storeId ->
+                if (name.trim() != item.name) viewModel.rename(item, name)
+                viewModel.moveToStore(item, storeId)
+                editing = null
+            },
+            onDelete = { viewModel.delete(item); editing = null },
+            onDismiss = { editing = null },
+        )
+    }
+    if (addingStore) {
+        StoreNameDialog("New store", "", ui.errorMessage, onSave = { viewModel.addStore(it) { addingStore = false } }, onDismiss = { addingStore = false })
+    }
+    renamingStore?.let { store ->
+        StoreNameDialog("Rename store", store.name, ui.errorMessage, onSave = { viewModel.renameStore(store, it) { renamingStore = null } }, onDismiss = { renamingStore = null })
+    }
+    deletingStore?.let { store ->
+        AlertDialog(
+            onDismissRequest = { deletingStore = null },
+            title = { Text("Delete ${store.name}?") },
+            text = { Text("Its items move to Any store.") },
+            confirmButton = { TextButton(onClick = { deletingStore = null; viewModel.deleteStore(store) }) { Text("Delete store") } },
+            dismissButton = { TextButton(onClick = { deletingStore = null }) { Text("Cancel") } },
+        )
+    }
+}
 
-            IconButton(onClick = onDelete) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "Delete Item",
-                    tint = MaterialTheme.colorScheme.error
-                )
+@Composable
+private fun StoreHeader(group: StoreGroup, canWrite: Boolean, onRename: () -> Unit, onDelete: () -> Unit) {
+    var menuOpen by remember { mutableStateOf(false) }
+    HorizontalDivider()
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp).testTag(storeGroupTag(group.title)), verticalAlignment = Alignment.CenterVertically) {
+        Text(group.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
+        if (group.store != null) {
+            Box {
+                IconButton(onClick = { menuOpen = true }, enabled = canWrite, modifier = Modifier.testTag(storeMenuTag(group.title))) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "Store options")
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(text = { Text("Rename") }, onClick = { menuOpen = false; onRename() })
+                    DropdownMenuItem(text = { Text("Delete") }, onClick = { menuOpen = false; onDelete() })
+                }
             }
         }
     }
 }
 
+/**
+ * One item. Dragging its handle moves it within its group: the row follows the finger, and on release
+ * it moves one place per row height travelled.
+ */
 @Composable
-fun EditShoppingItemDialog(
-    item: ShoppingItem,
-    stores: List<Store>,
-    onDismiss: () -> Unit,
-    onConfirm: (name: String, storeId: String, storeName: String) -> Unit
+private fun ItemRow(
+    item: ShoppingListItem,
+    isHighlighted: Boolean,
+    canWrite: Boolean,
+    onEdit: () -> Unit,
+    onMoved: (steps: Int) -> Unit,
 ) {
-    var name by remember { mutableStateOf(item.name) }
-    var storeId by remember { mutableStateOf(item.storeId) }
-    var storeName by remember { mutableStateOf(item.storeName) }
-    var dropdownExpanded by remember { mutableStateOf(false) }
+    var rowHeight by remember { mutableIntStateOf(0) }
+    var dragOffset by remember(item.id, item.position) { mutableFloatStateOf(0f) }
+    val background = if (isHighlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .onSizeChanged { rowHeight = it.height }
+            .zIndex(if (dragOffset != 0f) 1f else 0f)
+            .graphicsLayer { translationY = dragOffset }
+            .background(background)
+            .semantics { selected = isHighlighted }
+            .testTag(shoppingItemTag(item.name)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .width(48.dp)
+                .testTag(dragHandleTag(item.name))
+                .pointerInput(canWrite, item.id) {
+                    if (!canWrite) return@pointerInput
+                    detectDragGestures(
+                        onDragEnd = {
+                            val steps = if (rowHeight > 0) (dragOffset / rowHeight).roundToInt() else 0
+                            dragOffset = 0f
+                            if (steps != 0) onMoved(steps)
+                        },
+                        onDragCancel = { dragOffset = 0f },
+                    ) { change, amount ->
+                        change.consume()
+                        dragOffset += amount.y
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Default.DragHandle, contentDescription = "Drag to reorder", modifier = Modifier.padding(vertical = 12.dp))
+        }
+        Text(item.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        IconButton(onClick = onEdit, enabled = canWrite, modifier = Modifier.testTag(editItemTag(item.name))) {
+            Icon(Icons.Default.Edit, contentDescription = "Edit ${item.name}")
+        }
+    }
+}
 
+@Composable
+private fun ItemDialog(
+    item: ShoppingListItem,
+    stores: List<ShoppingStore>,
+    onSave: (name: String, storeId: String?) -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf(item.name) }
+    var storeId by remember { mutableStateOf(item.storeId) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit Shopping Item") },
+        title = { Text("Edit item") },
         text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Item Name") },
+                    label = { Text("Name") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done)
+                    modifier = Modifier.fillMaxWidth().testTag(ITEM_NAME_FIELD_TAG),
                 )
-
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
-                        value = if (storeName.isNotBlank()) storeName else "General / Unassigned",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Store / Category") },
-                        trailingIcon = {
-                            IconButton(onClick = { dropdownExpanded = true }) {
-                                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    DropdownMenu(
-                        expanded = dropdownExpanded,
-                        onDismissRequest = { dropdownExpanded = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("General / Unassigned") },
-                            onClick = {
-                                storeId = ""
-                                storeName = ""
-                                dropdownExpanded = false
-                            }
-                        )
-                        stores.forEach { s ->
-                            DropdownMenuItem(
-                                text = { Text(s.name) },
-                                onClick = {
-                                    storeId = s.id
-                                    storeName = s.name
-                                    dropdownExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
+                ChoicePicker(
+                    label = "Store",
+                    selected = stores.find { it.id == storeId }?.name ?: StoreGroup.ANY_STORE,
+                    options = listOf(StoreGroup.ANY_STORE) + stores.map { it.name },
+                    tag = ITEM_STORE_PICKER_TAG,
+                ) { choice -> storeId = stores.find { it.name == choice }?.id }
+                TextButton(onClick = onDelete) { Text("Delete item", color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (name.isNotBlank()) {
-                        onConfirm(name.trim(), storeId, storeName)
-                    }
-                },
-                enabled = name.isNotBlank()
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
+        confirmButton = { TextButton(onClick = { onSave(name, storeId) }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
 
-@Preview(name = "Shopping Screen Preview", showBackground = true)
 @Composable
-fun ShoppingScreenPreview() {
-    SweepHeartsTheme {
-        Surface(modifier = Modifier.fillMaxSize()) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                ShoppingItemRow(
-                    item = ShoppingItem(id = "1", name = "Fresh Milk", storeName = "Costco", isCompleted = false),
-                    onToggleCompletion = {},
-                    onRenameClick = {},
-                    onDelete = {}
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                ShoppingItemRow(
-                    item = ShoppingItem(id = "2", name = "Organic Avocados", storeName = "Trader Joe's", isCompleted = true),
-                    onToggleCompletion = {},
-                    onRenameClick = {},
-                    onDelete = {}
-                )
-            }
-        }
-    }
+private fun StoreNameDialog(title: String, initialName: String, errorMessage: String?, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf(initialName) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Store name") },
+                singleLine = true,
+                isError = errorMessage != null,
+                supportingText = errorMessage?.let { message -> { Text(message) } },
+                modifier = Modifier.fillMaxWidth().testTag(STORE_NAME_FIELD_TAG),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onSave(name) }) { Text("Save store") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }

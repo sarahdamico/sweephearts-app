@@ -5,10 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.thelaststudioonearth.sweephearts.data.DataErrors
 import com.thelaststudioonearth.sweephearts.data.model.Chore
-import com.thelaststudioonearth.sweephearts.data.model.Store
 import com.thelaststudioonearth.sweephearts.data.reportFailures
 import com.thelaststudioonearth.sweephearts.data.repository.ChoreRepository
-import com.thelaststudioonearth.sweephearts.data.repository.StoreRepository
 import com.thelaststudioonearth.sweephearts.di.AppGraph
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,7 +21,6 @@ class SettingsViewModel(
 ) : AndroidViewModel(application) {
 
     private val choreRepository = ChoreRepository()
-    private val storeRepository = StoreRepository()
     private val dataErrors = AppGraph.container.dataErrors
     private val saveFailures = dataErrors.handlerFor("save your change")
 
@@ -35,13 +32,6 @@ class SettingsViewModel(
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
-
-    fun addStore(name: String) {
-        if (name.isBlank()) return
-        viewModelScope.launch(saveFailures) {
-            storeRepository.addStore(Store(name = name.trim()))
-        }
-    }
 
     fun toggleChoreCompletion(chore: Chore) {
         viewModelScope.launch(saveFailures) {
