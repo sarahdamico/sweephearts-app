@@ -1,0 +1,47 @@
+# SweepHearts
+
+Android app (Kotlin, Jetpack Compose) where a household shares chores and a shopping list, backed by
+Firebase Auth and Cloud Firestore. How the app should behave is specified in [docs/](docs/README.md);
+read the relevant feature page before changing behavior.
+
+## Hard rules
+
+- **Online-only.** No local copy of app data: no Firestore disk persistence, Room, DataStore, or
+  SharedPreferences for app data. The sign-in session is the only state kept on the phone. When
+  offline, show it and block writes. See [ADR 0001](docs/adr/0001-online-only-no-local-data.md).
+- **Household data lives under `households/{householdId}`.** Never add a top-level collection for
+  household data. Any change to a collection or field updates [docs/data-model.md](docs/data-model.md)
+  and `firestore.rules` in the same change.
+- **No roles.** Every household member can do everything. Don't add owner or admin checks.
+- **No migrations or backwards compatibility.** The app has no users yet. Delete old code and
+  collections instead of shimming them.
+- **Never commit `app/google-services.json`** (gitignored). Each developer downloads their own; see
+  [README.md](README.md).
+
+## Spec vs. current code
+
+The code predates the spec. When they disagree, the spec wins; if the spec looks wrong, ask instead of
+copying the code. Known gaps, each to be closed by a ticket (delete the line when it is):
+
+- Packages are split between `com.sweetheartz` and `com.thelaststudioonearth.sweetheartz`. Target:
+  one package, namespace and `applicationId` all `com.thelaststudioonearth.sweephearts`, app name
+  "SweepHearts".
+- Repositories write top-level `chores`, `rooms`, `stores`, `shopping_items` collections, and
+  `HouseholdRepository` keeps a household ID in DataStore. Both are replaced by the
+  [households design](docs/features/households-and-pairing.md).
+- There is no sign-in and no `firestore.rules` file yet.
+
+## Build and test
+
+Run from the repo root (`gradlew.bat` on Windows):
+
+- `./gradlew assembleDebug`: build the debug APK.
+- `./gradlew testDebugUnitTest`: JVM unit tests.
+- `./gradlew installDebug`: install on the connected device or running emulator.
+
+## Workflow
+
+- Work is tracked as GitHub issues in `thelastmikeonearth/SweetHeartz` (to be renamed SweepHearts).
+  One issue per branch, named `issue-<number>-<short-slug>`; the PR body says `Closes #<number>`.
+- A feature's behavior is written into `docs/features/<feature>.md` before its tickets are cut. A PR
+  that changes behavior updates that page in the same PR.

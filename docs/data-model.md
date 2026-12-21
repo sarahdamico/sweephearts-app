@@ -1,0 +1,130 @@
+# Firestore data model
+
+**Status:** Target design. The current code writes to top-level `chores`, `rooms`, `stores`,
+`shopping_items`, and `_system_pings` collections; those are retired. There is no data to migrate
+and no backwards compatibility to keep.
+
+## Overview
+
+All app data lives in one Firestore database. Each person has a `users` document; everything else
+belongs to a household and lives under `households/{householdId}`. Security rules give household
+data only to that household's members.
+
+## Collections
+
+### `users/{uid}`
+
+`uid` is the Firebase Auth user ID. Only that user can read or write it.
+
+| Field | Type | Notes |
+|---|---|---|
+| `name` | string | Display name, 1–40 characters. |
+| `householdIds` | array of string | Every household this user belongs to. |
+| `currentHouseholdId` | string or null | The household the app opens to. |
+| `createdAt` | timestamp | Server timestamp. |
+
+### `households/{householdId}`
+
+`householdId` is a Firestore auto-ID.
+
+| Field | Type | Notes |
+|---|---|---|
+| `name` | string | 1–40 characters. Any member can change it. |
+| `members` | map: uid → member | Membership. A key's presence is what makes someone a member. |
+| `members.{uid}.name` | string | Copy of `users/{uid}.name`, so members can see each other's names without reading other users' documents. Updated in every household when the user renames. |
+| `members.{uid}.joinedAt` | timestamp | |
+| `members.{uid}.inviteCode` | string or absent | The invite used to join; absent for the creator. Security rules check it. |
+| `createdAt` | timestamp | |
+| `createdBy` | string | uid. Informational only; grants nothing. |
+
+Subcollections are listed in the feature that owns them:
+
+- `connectionTests/{uid}`: scratch document for the **Test connection** button
+  ([households-and-pairing.md](features/households-and-pairing.md)).
+- `chores/{choreId}` and `chores/{choreId}/history/{entryId}`: below.
+- Rooms, stores, and shopping items: to be specified with those features.
+
+### `households/{householdId}/chores/{choreId}`
+
+Behavior: [chores.md](features/chores.md). Created and edited in Chore Maker.
+
+Dates are calendar dates as `YYYY-MM-DD` strings in the phone's local time zone, not timestamps, so
+"due Tuesday" means Tuesday wherever the phone is.
+
+| Field | Type | Notes |
+|---|---|---|
+| `name` | string | |
+| `roomId` | string or null | Room in this household; null = no room. Rooms are specified with Chore Maker. |
+| `assignedTo` | string or null | A member's uid; null = Anyone. |
+| `schedule.type` | string | `once`, `everyXDays`, `daysOfWeek`, or `dayOfMonth`. |
+| `schedule.intervalDays` | number | `everyXDays` only. ≥ 1. |
+| `schedule.daysOfWeek` | array of number | `daysOfWeek` only. ISO weekdays, 1 = Monday … 7 = Sunday. |
+| `schedule.dayOfMonth` | number | `dayOfMonth` only. 1–31, or 0 for the last day of the month. |
+| `dueDate` | string | Next due date. For `once`, the date it's due. |
+| `active` | boolean | False once a `once` chore is completed or skipped. Only active chores appear on the Chores tab. |
+| `createdAt` | timestamp | |
+| `createdBy` | string | uid |
+
+### `households/{householdId}/chores/{choreId}/history/{entryId}`
+
+One entry per completion, skip, or reschedule (Push or Due now). Entries are never edited, only
+created or deleted.
+
+| Field | Type | Notes |
+|---|---|---|
+| `type` | string | `completed`, `skipped`, or `rescheduled`. |
+| `doneOn` | string or absent | `completed` only: the date it was done (today or backdated). |
+| `byUid` | string | Who recorded it. |
+| `byName` | string | Their name at the time, so history still reads correctly after they leave. |
+| `recordedAt` | timestamp | Server timestamp. |
+| `dueDateBefore` | string | The chore's `dueDate` before this entry. |
+| `dueDateAfter` | string or null | The chore's `dueDate` after; null if a `once` chore was retired (completed or skipped). |
+
+Undo and history deletion restore the chore from the most recent entry's `dueDateBefore` (and set
+`active` back to true), in the same batch that deletes the entry.
+
+### `invites/{code}`
+
+The document ID is the 6-character code without the dash, upper-case.
+
+| Field | Type | Notes |
+|---|---|---|
+| `householdId` | string | |
+| `createdBy` | string | uid |
+| `expiresAt` | timestamp | Creation time + 10 minutes. |
+
+Enable a Firestore TTL policy on `invites.expiresAt` so expired invites are cleaned up automatically.
+The rules reject expired invites regardless.
+
+## Security rules
+
+Rules live in `firestore.rules` (to be added) and are tested against the Firestore emulator. What
+they must enforce:
+
+- **Everything requires sign-in.**
+- **`users/{uid}`:** read and write only when `request.auth.uid == uid`.
+- **`households/{id}` read:** caller is a key in `members`.
+- **`households/{id}` create:** `members` contains exactly the caller, with no `inviteCode`.
+- **`households/{id}` update by a member:** may change `name`, may change their own `members` entry
+  (rename), and may remove their own entry (leave). May not touch anyone else's entry.
+- **`households/{id}` update by a non-member (joining):** may only add their own `members` entry,
+  whose `inviteCode` names an invite for this household with `expiresAt` in the future.
+- **`households/{id}` delete:** caller is the only member.
+- **`households/{id}/{subcollection}/{doc}`:** read and write when the caller is a member of the
+  parent household. A household's subcollections must be deleted *before* the household document,
+  because these rules look up the parent.
+- **`invites/{code}`:** create only by a member of `householdId`, with `expiresAt` no more than
+  10 minutes after `request.time`. Any signed-in user may `get` one by ID. `list` is denied, so
+  codes can't be enumerated. No updates. Delete by members of the household.
+
+## Multi-document writes
+
+Changes that touch more than one document go in one batch or transaction so they can't half-apply:
+
+- Create household: the `households` document + `users/{uid}` (`householdIds`, `currentHouseholdId`).
+- Join: the caller's `members` entry + `users/{uid}`.
+- Leave: removing the caller's `members` entry + `users/{uid}`.
+- Rename yourself: `users/{uid}.name` + `members.{uid}.name` in every household (one batch; a
+  household is unlikely to hit Firestore's 500-write batch limit).
+- Complete, skip, or reschedule a chore: the new `history` entry + the chore's `dueDate` / `active`.
+- Undo, or delete the latest history entry: deleting the entry + restoring the chore.
