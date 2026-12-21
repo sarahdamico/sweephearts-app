@@ -17,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -29,7 +28,6 @@ import androidx.compose.ui.unit.dp
 val LocalCanWrite = staticCompositionLocalOf { true }
 
 const val OFFLINE_BANNER_TAG = "offlineBanner"
-const val OFFLINE_INPUT_BLOCKER_TAG = "offlineInputBlocker"
 
 /** Shown instead of the app when it launches without a connection. */
 @Composable
@@ -59,22 +57,4 @@ fun OfflineBanner(modifier: Modifier = Modifier) {
     ) {
         Text("Not connected. Changes are paused.", modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
     }
-}
-
-/**
- * Covers screens that don't yet disable their own write controls, swallowing touches so nothing can
- * be changed while offline. Screens that read [LocalCanWrite] don't need it.
- */
-@Composable
-fun OfflineInputBlocker(modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .fillMaxSize()
-            .testTag(OFFLINE_INPUT_BLOCKER_TAG)
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) awaitPointerEvent().changes.forEach { it.consume() }
-                }
-            },
-    )
 }

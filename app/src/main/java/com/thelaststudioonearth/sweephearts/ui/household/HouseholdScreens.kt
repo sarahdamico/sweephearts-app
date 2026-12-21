@@ -48,6 +48,7 @@ import com.thelaststudioonearth.sweephearts.data.household.Invite
 import com.thelaststudioonearth.sweephearts.data.household.InviteCode
 import com.thelaststudioonearth.sweephearts.ui.DataErrorBanner
 import com.thelaststudioonearth.sweephearts.ui.LocalAppClock
+import com.thelaststudioonearth.sweephearts.ui.LocalCanWrite
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -162,6 +163,7 @@ fun HouseholdScreen(
 ) {
     var showRename by remember { mutableStateOf(false) }
     var showLeave by remember { mutableStateOf(false) }
+    val canWrite = LocalCanWrite.current
     // A successful rename changes the name, which closes the dialog; a rejected name leaves it open.
     LaunchedEffect(household?.name) { showRename = false }
     // Until the household loads there is nothing to act on, and drawing the page early would make it
@@ -175,13 +177,13 @@ fun HouseholdScreen(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(household.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).testTag(HOUSEHOLD_TITLE_TAG))
-                TextButton(onClick = { showRename = true }) { Text("Rename") }
+                TextButton(onClick = { showRename = true }, enabled = canWrite) { Text("Rename") }
             }
             state.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
             Text("Members", style = MaterialTheme.typography.titleMedium)
             household.members.forEach { member -> Text(member.name, style = MaterialTheme.typography.bodyLarge) }
-            Button(onClick = onAddMember, enabled = !state.isWorking, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = onAddMember, enabled = !state.isWorking && canWrite, modifier = Modifier.fillMaxWidth()) {
                 Text("Add to household")
             }
 
@@ -189,16 +191,16 @@ fun HouseholdScreen(
             if (otherHouseholds.isNotEmpty()) {
                 Text("Switch household", style = MaterialTheme.typography.titleMedium)
                 otherHouseholds.forEach { other ->
-                    OutlinedButton(onClick = { onSwitch(other.id) }, enabled = !state.isWorking, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { onSwitch(other.id) }, enabled = !state.isWorking && canWrite, modifier = Modifier.fillMaxWidth()) {
                         Text(other.name)
                     }
                 }
             }
-            OutlinedButton(onClick = onJoin, modifier = Modifier.fillMaxWidth()) { Text("Join household") }
-            OutlinedButton(onClick = onStartNew, modifier = Modifier.fillMaxWidth()) { Text("Start a new household") }
+            OutlinedButton(onClick = onJoin, enabled = canWrite, modifier = Modifier.fillMaxWidth()) { Text("Join household") }
+            OutlinedButton(onClick = onStartNew, enabled = canWrite, modifier = Modifier.fillMaxWidth()) { Text("Start a new household") }
 
             HorizontalDivider()
-            OutlinedButton(onClick = onTestConnection, enabled = !state.isWorking, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = onTestConnection, enabled = !state.isWorking && canWrite, modifier = Modifier.fillMaxWidth()) {
                 Text("Test connection")
             }
             state.connectionResult?.let { Text(it) }
@@ -206,7 +208,7 @@ fun HouseholdScreen(
             HorizontalDivider()
             Button(
                 onClick = { showLeave = true },
-                enabled = !state.isWorking,
+                enabled = !state.isWorking && canWrite,
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Leave household") }

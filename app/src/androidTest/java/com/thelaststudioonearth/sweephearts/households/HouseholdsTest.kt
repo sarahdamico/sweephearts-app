@@ -318,6 +318,29 @@ class HouseholdsTest {
         assertTrue(app.seed.documentExists("households/home/connectionTests/$sarah"))
     }
 
+    @Test
+    fun theHouseholdPageOffersNothingToTapWhileOffline() {
+        val sarah = app.signInAs(TestUser.SARAH)
+        app.seed.household("home", "Home", mapOf(sarah to "Sarah"))
+        app.launch()
+        compose.waitFor(isTab("Settings"))
+        compose.onTab("Settings").performClick()
+        compose.waitFor(hasText("Open household"))
+
+        // The shell has already loaded the household, so the page shows it, but nothing on it can
+        // reach the server.
+        app.goOffline()
+        compose.onNodeWithText("Open household").performClick()
+        compose.waitFor(hasText("Members"))
+        compose.onNodeWithText("Leave household").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Rename").assertIsNotEnabled()
+
+        app.goOnline()
+        compose.waitUntil(SERVER_WAIT_MS) {
+            compose.onAllNodes(hasText("Leave household") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     private fun openHouseholdPage() {
         compose.waitFor(isTab("Settings"))
         compose.onTab("Settings").performClick()

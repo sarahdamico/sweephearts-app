@@ -1,370 +1,212 @@
 package com.thelaststudioonearth.sweephearts.ui.settings
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import android.util.Log
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.rounded.CloudDone
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.QrCodeScanner
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.*
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.content.pm.PackageInfoCompat
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.thelaststudioonearth.sweephearts.data.model.Chore
-import com.thelaststudioonearth.sweephearts.ui.theme.SweepHeartsTheme
+import com.thelaststudioonearth.sweephearts.data.user.DisplayName
+import com.thelaststudioonearth.sweephearts.data.user.UserRepository
+import com.thelaststudioonearth.sweephearts.ui.LocalCanWrite
+import com.thelaststudioonearth.sweephearts.ui.household.HouseholdViewer
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun SettingsScreen(
-    onOpenHousehold: () -> Unit = {},
-    onSignOut: () -> Unit = {},
-    onDeleteAccount: () -> Unit = {},
-    isDeletingAccount: Boolean = false,
-    accountErrorMessage: String? = null,
-    viewModel: SettingsViewModel = viewModel()
-) {
-    val context = LocalContext.current
-    val completedChores by viewModel.completedChores.collectAsStateWithLifecycle()
+const val CONFIRM_SIGN_OUT_TAG = "confirmSignOut"
+const val CONFIRM_DELETE_ACCOUNT_TAG = "confirmDeleteAccount"
+const val SETTINGS_NAME_FIELD_TAG = "settingsNameField"
+const val CHANGE_NAME_TAG = "changeName"
+const val APP_VERSION_TAG = "appVersion"
 
-    var showSignOutDialog by remember { mutableStateOf(false) }
-    var showDeleteAccountDialog by remember { mutableStateOf(false) }
+data class RenameUiState(val isSaving: Boolean = false, val errorMessage: String? = null)
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "Settings & Database",
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                )
-            )
+class SettingsViewModel(private val users: UserRepository = UserRepository()) : ViewModel() {
+    private val renameProgress = MutableStateFlow(RenameUiState())
+    val rename: StateFlow<RenameUiState> = renameProgress.asStateFlow()
+
+    fun clearRenameError() {
+        renameProgress.value = RenameUiState()
+    }
+
+    /** Changes [viewer]'s name everywhere, then calls [onRenamed]. */
+    fun rename(viewer: HouseholdViewer, input: String, onRenamed: () -> Unit) {
+        val name = when (val validation = DisplayName.validate(input)) {
+            is DisplayName.Validation.Valid -> validation.name
+            DisplayName.Validation.Empty -> return run { renameProgress.value = RenameUiState(errorMessage = "Enter your name.") }
+            DisplayName.Validation.TooLong ->
+                return run { renameProgress.value = RenameUiState(errorMessage = "Use ${DisplayName.MAX_LENGTH} characters or fewer.") }
         }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            item(key = "household_card") {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Household", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text(
-                            "Members, invites, switching households, and the connection test.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        FilledTonalButton(onClick = onOpenHousehold, modifier = Modifier.fillMaxWidth()) {
-                            Text("Open household")
-                        }
-                    }
-                }
-            }
-
-            item(key = "account_card") {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Account", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        OutlinedButton(onClick = { showSignOutDialog = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Sign out")
-                        }
-                        Button(
-                            onClick = { showDeleteAccountDialog = true },
-                            enabled = !isDeletingAccount,
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(if (isDeletingAccount) "Deleting account..." else "Delete account")
-                        }
-                        accountErrorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    }
-                }
-            }
-
-            item(key = "completed_header") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.CheckCircle,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = "Completed Chores (${completedChores.size})",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-
-                        if (completedChores.isNotEmpty()) {
-                            TextButton(onClick = { viewModel.clearAllCompletedChores() }) {
-                                Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Clear All")
-                            }
-                        }
-                    }
-
-                    Text(
-                        text = "Completed chores are automatically kept for 1 year before auto-deleting.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            // Section 5: Completed Chores List
-            if (completedChores.isEmpty()) {
-                item(key = "empty_completed") {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.TaskAlt,
-                                contentDescription = null,
-                                modifier = Modifier.size(40.dp),
-                                tint = MaterialTheme.colorScheme.outline
-                            )
-                            Text(
-                                text = "No completed chores yet.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "Delete chores from the main list to archive them here!",
-                                style = MaterialTheme.typography.bodySmall,
-                                textAlign = TextAlign.Center,
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                        }
-                    }
-                }
-            } else {
-                items(completedChores, key = { it.id }) { chore ->
-                    CompletedChoreCard(
-                        chore = chore,
-                        onDelete = { viewModel.deleteChore(chore) }
-                    )
-                }
+        renameProgress.value = RenameUiState(isSaving = true)
+        viewModelScope.launch {
+            renameProgress.value = try {
+                users.rename(viewer.uid, name, viewer.householdIds)
+                onRenamed()
+                RenameUiState()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.e("SweepHearts", "Couldn't change the name", error)
+                RenameUiState(errorMessage = "Couldn't save your name. Check your connection and try again.")
             }
         }
     }
+}
 
-    if (showSignOutDialog) {
+/** Personal and account settings, and the way to the household's own pages. */
+@Composable
+fun SettingsScreen(
+    viewer: HouseholdViewer,
+    householdName: String,
+    onOpenHousehold: () -> Unit,
+    onSignOut: () -> Unit,
+    onDeleteAccount: () -> Unit,
+    isDeletingAccount: Boolean,
+    accountErrorMessage: String?,
+    onOpenVacations: (() -> Unit)? = null,
+    onOpenCleanSweep: (() -> Unit)? = null,
+    viewModel: SettingsViewModel = viewModel(),
+) {
+    val canWrite = LocalCanWrite.current
+    val rename by viewModel.rename.collectAsStateWithLifecycle()
+    var editingName by remember { mutableStateOf(false) }
+    var confirmingSignOut by remember { mutableStateOf(false) }
+    var confirmingDelete by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Settings", style = MaterialTheme.typography.headlineSmall)
+
+        SettingRow(title = "Your name", value = viewer.name) {
+            TextButton(onClick = { viewModel.clearRenameError(); editingName = true }, enabled = canWrite, modifier = Modifier.testTag(CHANGE_NAME_TAG)) {
+                Text("Change")
+            }
+        }
+        HorizontalDivider()
+        SettingRow(title = "Household", value = householdName) {
+            TextButton(onClick = onOpenHousehold) { Text("Open household") }
+        }
+        if (onOpenVacations != null) {
+            HorizontalDivider()
+            SettingRow(title = "Vacations", value = null) { TextButton(onClick = onOpenVacations) { Text("Open") } }
+        }
+        if (onOpenCleanSweep != null) {
+            HorizontalDivider()
+            SettingRow(title = "The Clean Sweep", value = null) { TextButton(onClick = onOpenCleanSweep) { Text("Open") } }
+        }
+        HorizontalDivider()
+        Text("Account", style = MaterialTheme.typography.titleMedium)
+        OutlinedButton(onClick = { confirmingSignOut = true }, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
+        Button(
+            onClick = { confirmingDelete = true },
+            enabled = canWrite && !isDeletingAccount,
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(if (isDeletingAccount) "Deleting account..." else "Delete account") }
+        accountErrorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        HorizontalDivider()
+        Text(appVersion(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag(APP_VERSION_TAG))
+    }
+
+    if (editingName) {
+        var name by rememberSaveable { mutableStateOf(viewer.name) }
         AlertDialog(
-            onDismissRequest = { showSignOutDialog = false },
+            onDismissRequest = { editingName = false },
+            title = { Text("Change your name") },
+            text = {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Your name") },
+                    singleLine = true,
+                    isError = rename.errorMessage != null,
+                    supportingText = rename.errorMessage?.let { message -> { Text(message) } },
+                    modifier = Modifier.fillMaxWidth().testTag(SETTINGS_NAME_FIELD_TAG),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.rename(viewer, name) { editingName = false } }, enabled = !rename.isSaving) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { editingName = false }) { Text("Cancel") } },
+        )
+    }
+    if (confirmingSignOut) {
+        AlertDialog(
+            onDismissRequest = { confirmingSignOut = false },
             title = { Text("Sign out?") },
             text = { Text("You can sign back in with the same Google account any time.") },
             confirmButton = {
-                TextButton(onClick = { showSignOutDialog = false; onSignOut() }, modifier = Modifier.testTag(CONFIRM_SIGN_OUT_TAG)) {
-                    Text("Sign out")
-                }
+                TextButton(onClick = { confirmingSignOut = false; onSignOut() }, modifier = Modifier.testTag(CONFIRM_SIGN_OUT_TAG)) { Text("Sign out") }
             },
-            dismissButton = { TextButton(onClick = { showSignOutDialog = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { confirmingSignOut = false }) { Text("Cancel") } },
         )
     }
-
-    if (showDeleteAccountDialog) {
+    if (confirmingDelete) {
         AlertDialog(
-            onDismissRequest = { showDeleteAccountDialog = false },
+            onDismissRequest = { confirmingDelete = false },
             title = { Text("Delete your account?") },
             text = {
                 Text(
                     "You'll leave every household. Households where you're the last member are deleted " +
-                        "with all their chores and lists. This can't be undone."
+                        "with all their chores and lists. This can't be undone.",
                 )
             },
             confirmButton = {
-                TextButton(
-                    onClick = { showDeleteAccountDialog = false; onDeleteAccount() },
-                    modifier = Modifier.testTag(CONFIRM_DELETE_ACCOUNT_TAG)
-                ) { Text("Delete account") }
-            },
-            dismissButton = { TextButton(onClick = { showDeleteAccountDialog = false }) { Text("Cancel") } }
-        )
-    }
-
-
-}
-
-private fun formatCompletedDate(epochMillis: Long): String {
-    if (epochMillis <= 0L) return ""
-    return try {
-        val sdf = java.text.SimpleDateFormat("MMM dd, yyyy • h:mm a", java.util.Locale.getDefault())
-        sdf.format(java.util.Date(epochMillis))
-    } catch (_: Exception) {
-        ""
-    }
-}
-
-@Composable
-fun CompletedChoreCard(
-    chore: Chore,
-    onDelete: () -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = chore.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (chore.roomName.isNotBlank()) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            shape = RoundedCornerShape(4.dp)
-                        ) {
-                            Text(
-                                text = chore.roomName,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
-
-                    if (chore.assignedTo.isNotBlank()) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.Person,
-                                contentDescription = null,
-                                modifier = Modifier.size(12.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.width(2.dp))
-                            Text(
-                                text = chore.assignedTo,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    if (chore.completedAt > 0L) {
-                        Text(
-                            text = formatCompletedDate(chore.completedAt),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.outline
-                        )
-                    }
+                TextButton(onClick = { confirmingDelete = false; onDeleteAccount() }, modifier = Modifier.testTag(CONFIRM_DELETE_ACCOUNT_TAG)) {
+                    Text("Delete account")
                 }
-            }
-
-            IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "Delete Completed Chore Permanently",
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.error
-                )
-            }
-        }
+            },
+            dismissButton = { TextButton(onClick = { confirmingDelete = false }) { Text("Cancel") } },
+        )
     }
 }
 
-@Preview(name = "Settings Screen Preview", showBackground = true)
 @Composable
-fun SettingsScreenPreview() {
-    SweepHeartsTheme {
-        Surface(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // Completed Chores Preview
-                Text("Completed Chores (2)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                CompletedChoreCard(
-                    chore = Chore(id = "1", title = "Clean bathroom", roomName = "Bathroom", isCompleted = true, assignedTo = "Alex", completedAt = PREVIEW_COMPLETED_AT_MS),
-                    onDelete = {}
-                )
-            }
+private fun SettingRow(title: String, value: String?, action: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            if (value != null) Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        action()
     }
 }
 
-// A fixed moment so the preview looks the same on every render.
-private const val PREVIEW_COMPLETED_AT_MS = 1_766_300_000_000L
-
-const val CONFIRM_SIGN_OUT_TAG = "confirmSignOut"
-const val CONFIRM_DELETE_ACCOUNT_TAG = "confirmDeleteAccount"
+@Composable
+private fun appVersion(): String {
+    val context = LocalContext.current
+    return remember(context) {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        "SweepHearts ${info.versionName} (${PackageInfoCompat.getLongVersionCode(info)})"
+    }
+}
