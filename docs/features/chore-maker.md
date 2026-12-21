@@ -60,8 +60,10 @@ end of the year.
 
 ## Deleting
 
-- **Delete chore** (from details): confirmation, then the chore and all its history are permanently
-  deleted. There is no archive.
+- **Delete chore** (from details): confirmation, then the chore disappears from every screen for
+  good; there is no archive or restore. Its history is kept (not viewable in the app) so it still
+  counts toward the year-end review, and expires 18 months after the deletion along with the chore
+  record.
 - **Delete room** (room heading menu, which also has **Rename**): confirmation, then the room is
   deleted and its chores move to **No room**.
 - Rooms are managed only here, not in Settings.

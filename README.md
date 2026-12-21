@@ -28,8 +28,8 @@ One-time, in the [Firebase console](https://console.firebase.google.com/):
 4. Download `google-services.json` into `app/`. It is gitignored; never commit it.
 5. **Authentication → Sign-in method:** enable **Google**.
 6. **Firestore Database:** create the database in production mode, in a region near your users.
-7. **Firestore → TTL policies:** add two policies on field `expiresAt`, one for collection group
-   `invites` and one for collection group `history`.
+7. **Firestore → TTL policies:** add three policies on field `expiresAt`, for collection groups
+   `invites`, `history`, and `chores`.
 8. Deploy the security rules once `firestore.rules` exists (instructions will be added with it).
 
 ## Build and run

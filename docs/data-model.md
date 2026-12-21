@@ -77,6 +77,8 @@ Dates are calendar dates as `YYYY-MM-DD` strings in the phone's local time zone,
 | `schedule.month` | number | `dayOfYear` only. 1–12. |
 | `dueDate` | string | Next due date. For `once`, the date it's due. |
 | `active` | boolean | False once a `once` chore is completed or skipped. Only active chores appear on the Chores tab. |
+| `deletedAt` | timestamp or absent | Set when the chore is deleted. Deleted chores are hidden everywhere in the app; the document and its history are kept for the year-end review. |
+| `expiresAt` | timestamp or absent | Deleted chores only: `deletedAt` + 18 months. A TTL policy deletes the chore document then; its history entries expire on their own `expiresAt`. |
 | `createdAt` | timestamp | |
 | `createdBy` | string | uid |
 
@@ -170,6 +172,6 @@ Changes that touch more than one document go in one batch or transaction so they
   item) + deleting the store.
 - Finish a shopping trip: deleting every checked item + setting `shoppingTrip` to null.
 
-The exception is deleting a chore or a whole household: subcollections first (in batches of up to
-500), then the parent document. Firestore doesn't delete subcollections with their parent, and the
+The exception is deleting a whole household: subcollections first (in batches of up to 500), then
+the household document. Firestore doesn't delete subcollections with their parent, and the
 security rules need the parent to exist while its children are deleted.
