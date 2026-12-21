@@ -1,6 +1,6 @@
 # Chores tab
 
-**Status:** Built, except vacation days, which come with the vacations issue.
+**Status:** Built.
 
 ## Overview
 

@@ -1,8 +1,7 @@
 # Firestore data model
 
-**Status:** Target design. Households, invites, and users follow it. The chore, room, store, and
-shopping screens still use older document shapes under `households/{householdId}`, until their
-rewrites. There is no data to migrate and no backwards compatibility to keep.
+**Status:** Built. Everything the app stores follows this model. `cleanSweeps` arrives with The
+Clean Sweep. There is no data to migrate and no backwards compatibility to keep.
 
 ## Overview
 
@@ -133,7 +132,9 @@ Behavior: [vacations.md](features/vacations.md).
 | `startDate` | string | `YYYY-MM-DD`, first vacation day. |
 | `endDate` | string | `YYYY-MM-DD`, last vacation day (inclusive). |
 | `choices` | map: choreId → string | For every affected chore: `before`, `after`, `beforeAndAfter`, or `skip`. Copied from the chore's rule, or answered at setup for `ask` chores. Used by later next-due calculations. |
-| `originalDueDates` | map: choreId → string | Each affected chore's `dueDate` before the vacation moved it, for Edit and Cancel. |
+| `originalDueDates` | map: choreId → string | Each moved chore's `dueDate` before the vacation moved it, for Edit and Cancel. |
+| `movedDueDates` | map: choreId → string | Where the vacation moved each chore. Absent for a `once` chore it retired. Edit and Cancel only undo a move while the chore is still there. |
+| `moveEntryIds` | map: choreId → string | The `vacationMove` history entry written for each moved chore, deleted when the move is undone. |
 | `createdAt` | timestamp | |
 | `createdBy` | string | uid |
 

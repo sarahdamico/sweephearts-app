@@ -72,6 +72,8 @@ import com.thelaststudioonearth.sweephearts.ui.onboarding.SignInScreen
 import com.thelaststudioonearth.sweephearts.ui.settings.SettingsScreen
 import com.thelaststudioonearth.sweephearts.ui.shopping.ShoppingScreen
 import com.thelaststudioonearth.sweephearts.ui.theme.SweepHeartsTheme
+import com.thelaststudioonearth.sweephearts.ui.vacations.VacationSetupScreen
+import com.thelaststudioonearth.sweephearts.ui.vacations.VacationsScreen
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -115,6 +117,13 @@ data object NewHouseholdRoute
 
 @Serializable
 data object JoinHouseholdRoute
+
+@Serializable
+data object VacationsRoute
+
+/** Setting up a new vacation, or editing the one with [vacationId]. */
+@Serializable
+data class VacationSetupRoute(val vacationId: String? = null)
 
 private val TOP_LEVEL_ROUTES: List<TopLevelRoute> = listOf(
     ChoreRoute,
@@ -272,6 +281,7 @@ private fun MainTabs(viewer: HouseholdViewer, currentHouseholdId: String, dataEr
                         viewer = viewer,
                         householdName = households.find { it.id == currentHouseholdId }?.name.orEmpty(),
                         onOpenHousehold = { topLevelBackStack.add(HouseholdRoute) },
+                        onOpenVacations = { topLevelBackStack.add(VacationsRoute) },
                         onSignOut = { activity?.let(sessionViewModel::signOut) },
                         onDeleteAccount = { activity?.let(sessionViewModel::deleteAccount) },
                         isDeletingAccount = account.isDeleting,
@@ -280,6 +290,16 @@ private fun MainTabs(viewer: HouseholdViewer, currentHouseholdId: String, dataEr
                 }
                 entry<ChoreDetailsRoute> { route ->
                     ChoreDetailsScreen(viewer, currentHouseholdId, route.choreId, onClose = topLevelBackStack::removeLast)
+                }
+                entry<VacationsRoute> {
+                    VacationsScreen(
+                        currentHouseholdId,
+                        onNew = { topLevelBackStack.add(VacationSetupRoute()) },
+                        onEdit = { vacation -> topLevelBackStack.add(VacationSetupRoute(vacation.id)) },
+                    )
+                }
+                entry<VacationSetupRoute> { route ->
+                    VacationSetupScreen(viewer, currentHouseholdId, route.vacationId, onDone = topLevelBackStack::removeLast)
                 }
                 entry<HouseholdRoute> {
                     HouseholdPage(viewer, currentHouseholdId, dataErrors, onNavigate = topLevelBackStack::add, onBack = topLevelBackStack::removeLast)

@@ -39,7 +39,8 @@ fun DatePickerDialogFor(
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(onClick = { pickerState.selectedDateMillis?.let { onPicked(utcMillisToDate(it)) } }) { Text("OK") }
+            // The initial date isn't checked by the picker, so OK ignores it when it isn't allowed.
+            TextButton(onClick = { pickerState.selectedDateMillis?.let(::utcMillisToDate)?.takeIf(isAllowed)?.let(onPicked) }) { Text("OK") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     ) {

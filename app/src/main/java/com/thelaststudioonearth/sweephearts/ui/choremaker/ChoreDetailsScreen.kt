@@ -111,6 +111,7 @@ fun ChoreDetailsScreen(
     val chores by choreMaker.choreList.collectAsStateWithLifecycle()
     val rooms by choreMaker.rooms.collectAsStateWithLifecycle()
     val members by choreMaker.members.collectAsStateWithLifecycle()
+    val vacations by choreMaker.vacations.collectAsStateWithLifecycle()
     val ui by choreMaker.ui.collectAsStateWithLifecycle()
     val entries by historyViewModel.entries.collectAsStateWithLifecycle()
     val canWrite = LocalCanWrite.current
@@ -170,8 +171,9 @@ fun ChoreDetailsScreen(
             viewerUid = viewer.uid,
             today = today,
             state = ui,
+            vacations = vacations,
             onAddRoom = choreMaker::addRoom,
-            onSave = { form -> choreMaker.save(form, chore.id, viewer.uid) { editing = false } },
+            onSave = { form, answers -> choreMaker.save(form, answers, chore.id, viewer.uid) { editing = false } },
             onDismiss = { editing = false },
         )
     }

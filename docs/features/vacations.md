@@ -1,6 +1,6 @@
 # Vacations
 
-**Status:** Specified, not yet built. New feature; nothing in the current code.
+**Status:** Built.
 
 ## Overview
 
@@ -68,7 +68,9 @@ Reached from [Settings](settings.md). Lists upcoming vacations (soonest first), 
   backdating.
 - **Push** and **Due now** can't pick a vacation day; the calendar greys them out.
 - A chore created or edited while an upcoming vacation exists, and having an occurrence inside it,
-  gets the vacation question in its form.
+  gets the vacation question in its form if its rule is **Ask**; other rules apply on their own. A
+  first due date that falls inside the vacation is moved when the chore is saved, except that a
+  one-time chore the vacation would skip keeps its date.
 
 ## Year-end review
 

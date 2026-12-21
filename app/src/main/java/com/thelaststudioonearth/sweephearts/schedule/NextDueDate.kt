@@ -17,10 +17,23 @@ import java.time.temporal.TemporalAdjusters
  * [currentDueDate] is the chore's due date before the action. For days-of-week schedules it also
  * anchors the "on" weeks: its week is on, and so is every `intervalWeeks`th week after it.
  *
- * This is the single entry point for every completion and skip, so vacation handling can be added
- * here (as an extra parameter) without changing callers' logic.
+ * [vacations] are the household's vacations as they apply to this chore: a date that would land
+ * inside one is replaced according to its choice (see [applyVacations]).
  */
 fun nextDueDate(
+    schedule: Schedule,
+    currentDueDate: LocalDate,
+    action: ChoreAction,
+    today: LocalDate,
+    vacations: List<ChoreVacation> = emptyList(),
+): LocalDate? {
+    val natural = naturalNextDueDate(schedule, currentDueDate, action, today) ?: return null
+    val actionDate = if (action is ChoreAction.Completed) action.doneOn else today
+    return applyVacations(schedule, natural, basis = maxOf(actionDate, currentDueDate), vacations)
+}
+
+/** [nextDueDate] without vacations: the schedule's own next date. */
+internal fun naturalNextDueDate(
     schedule: Schedule,
     currentDueDate: LocalDate,
     action: ChoreAction,

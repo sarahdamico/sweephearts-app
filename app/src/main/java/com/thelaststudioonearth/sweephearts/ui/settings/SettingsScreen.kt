@@ -118,7 +118,7 @@ fun SettingsScreen(
         }
         if (onOpenVacations != null) {
             HorizontalDivider()
-            SettingRow(title = "Vacations", value = null) { TextButton(onClick = onOpenVacations) { Text("Open") } }
+            SettingRow(title = "Vacations", value = null) { TextButton(onClick = onOpenVacations) { Text("Open vacations") } }
         }
         if (onOpenCleanSweep != null) {
             HorizontalDivider()
