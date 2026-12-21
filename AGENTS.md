@@ -6,6 +6,7 @@ read the relevant feature page before changing behavior.
 
 ## Hard rules
 
+- **Disable writes offline.** Every control that changes data sets `enabled` from `LocalCanWrite`.
 - **Online-only.** No local copy of app data: no Firestore disk persistence, Room, DataStore, or
   SharedPreferences for app data. The sign-in session is the only state kept on the phone. When
   offline, show it and block writes. See [ADR 0001](docs/adr/0001-online-only-no-local-data.md).
@@ -20,16 +21,6 @@ read the relevant feature page before changing behavior.
   [ADR 0003](docs/adr/0003-stay-on-the-free-spark-plan.md).
 - **Never commit `app/google-services.json`** (gitignored). Each developer downloads their own; see
   [README.md](README.md).
-
-## Spec vs. current code
-
-The code predates the spec. When they disagree, the spec wins; if the spec looks wrong, ask instead of
-copying the code. Known gaps, each to be closed by a ticket (delete the line when it is):
-
-- The older chore, room, store, and shopping code in `data/repository/` and its screens predate the
-  data model: they read the current household's collections with their old field names. The feature
-  rewrites replace them. Rewritten screens disable write controls with `LocalCanWrite`; the offline
-  touch blocker in `MainActivity` stays until no older screen is left.
 
 ## Testing
 

@@ -1,6 +1,8 @@
 package com.thelaststudioonearth.sweephearts.shell
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -23,7 +25,8 @@ import com.thelaststudioonearth.sweephearts.harness.waitFor
 import com.thelaststudioonearth.sweephearts.harness.waitForGone
 import com.thelaststudioonearth.sweephearts.HOUSEHOLD_SWITCHER_TAG
 import com.thelaststudioonearth.sweephearts.ui.OFFLINE_BANNER_TAG
-import com.thelaststudioonearth.sweephearts.ui.OFFLINE_INPUT_BLOCKER_TAG
+import com.thelaststudioonearth.sweephearts.ui.chores.choreCheckboxTag
+import com.thelaststudioonearth.sweephearts.ui.shopping.ADD_ITEM_BUTTON_TAG
 import com.thelaststudioonearth.sweephearts.ui.household.INVITE_CODE_FIELD_TAG
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -31,6 +34,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Duration
+import java.time.LocalDate
 
 @RunWith(AndroidJUnit4::class)
 class ShellTest {
@@ -93,6 +97,13 @@ class ShellTest {
     @Test
     fun losingTheConnectionShowsTheBannerAndBlocksChangesUntilItReturns() {
         signInToHome()
+        app.seed.document(
+            "households/home/chores/dishes",
+            mapOf(
+                "name" to "Dishes", "roomId" to null, "assignedTo" to null, "schedule" to mapOf("type" to "once"),
+                "dueDate" to LocalDate.now(app.clock).toString(), "active" to true, "vacationRule" to "ask",
+            ),
+        )
         app.launch()
         compose.waitFor(isTab("Settings"))
         compose.onTab("Settings").performClick()
@@ -102,17 +113,21 @@ class ShellTest {
 
         compose.waitFor(hasTestTag(OFFLINE_BANNER_TAG), timeoutMillis = OFFLINE_DETECTION_MS)
         compose.onNodeWithText("Not connected. Changes are paused.").assertIsDisplayed()
-        compose.onNodeWithText("Delete account").performScrollTo().performClick()
-        compose.onNodeWithText("Delete your account?").assertDoesNotExist()
-        for (tab in listOf("Chores", "Chore Maker", "Shopping")) {
-            compose.onTab(tab).performClick()
-            compose.onNodeWithTag(OFFLINE_INPUT_BLOCKER_TAG).assertIsDisplayed()
-        }
+        compose.onNodeWithText("Delete account").performScrollTo().assertIsNotEnabled()
+        compose.onTab("Chores").performClick()
+        compose.waitFor(hasTestTag(choreCheckboxTag("Dishes")))
+        compose.onNodeWithTag(choreCheckboxTag("Dishes")).assertIsNotEnabled()
+        compose.onTab("Chore Maker").performClick()
+        compose.waitFor(hasText("New chore"))
+        compose.onNodeWithText("New chore").assertIsNotEnabled()
+        compose.onTab("Shopping").performClick()
+        compose.waitFor(hasTestTag(ADD_ITEM_BUTTON_TAG))
+        compose.onNodeWithTag(ADD_ITEM_BUTTON_TAG).assertIsNotEnabled()
 
         app.goOnline()
 
         compose.waitForGone(hasTestTag(OFFLINE_BANNER_TAG))
-        compose.onNodeWithTag(OFFLINE_INPUT_BLOCKER_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(ADD_ITEM_BUTTON_TAG).assertIsEnabled()
         compose.onTab("Settings").performClick()
         compose.onNodeWithText("Delete account").performScrollTo().performClick()
         compose.waitFor(hasText("Delete your account?"))

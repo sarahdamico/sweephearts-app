@@ -1,9 +1,6 @@
 # Settings tab
 
-**Status:** Specified, not yet built. The current `SettingsScreen` also holds room and store
-management, the pair code, and a household-wide Completed Chores list. Those move or go away: rooms
-to [Chore Maker](chore-maker.md), stores to [Shopping](shopping.md), pairing to the household page,
-and completed chores to each chore's history.
+**Status:** Built. The Vacations and The Clean Sweep entries appear once those features exist.
 
 ## Overview
 

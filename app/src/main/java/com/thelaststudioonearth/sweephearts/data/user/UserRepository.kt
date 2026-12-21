@@ -1,6 +1,7 @@
 package com.thelaststudioonearth.sweephearts.data.user
 
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
@@ -54,6 +55,19 @@ class UserRepository(private val firestore: FirebaseFirestore = AppGraph.contain
                 )
             }
         }.await()
+    }
+
+    /**
+     * Changes the user's name on their profile and on their member entry in every household, in one
+     * batch, so other members see the new name everywhere at once.
+     */
+    suspend fun rename(uid: String, name: String, householdIds: List<String>) {
+        firestore.batch().apply {
+            update(userDocument(uid), "name", name)
+            householdIds.forEach { householdId ->
+                update(firestore.collection("households").document(householdId), FieldPath.of("members", uid, "name"), name)
+            }
+        }.commit().await()
     }
 
     private fun DocumentSnapshot.toUserProfile(): UserProfile? {

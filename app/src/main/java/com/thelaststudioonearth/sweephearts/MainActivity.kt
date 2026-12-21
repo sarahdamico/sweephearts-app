@@ -28,7 +28,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,7 +55,6 @@ import com.thelaststudioonearth.sweephearts.ui.DataErrorBanner
 import com.thelaststudioonearth.sweephearts.ui.LocalAppClock
 import com.thelaststudioonearth.sweephearts.ui.LocalCanWrite
 import com.thelaststudioonearth.sweephearts.ui.OfflineBanner
-import com.thelaststudioonearth.sweephearts.ui.OfflineInputBlocker
 import com.thelaststudioonearth.sweephearts.ui.choremaker.ChoreDetailsScreen
 import com.thelaststudioonearth.sweephearts.ui.choremaker.ChoreMakerScreen
 import com.thelaststudioonearth.sweephearts.ui.chores.ChoresScreen
@@ -209,8 +207,6 @@ private fun NoHouseholdFlow(viewer: HouseholdViewer, dataErrors: DataErrors, hou
 @Composable
 private fun MainTabs(viewer: HouseholdViewer, currentHouseholdId: String, dataErrors: DataErrors, isOnline: Boolean) {
     val topLevelBackStack = remember { TopLevelBackStack<Any>(ChoreRoute) }
-    // The older screens' repositories follow this to know which household's data to use.
-    SideEffect { AppGraph.container.currentHousehold.value = currentHouseholdId }
     // Expired history and deleted chores are removed by the app itself, at most once a day.
     LaunchedEffect(currentHouseholdId) { DailyCleanup().runIfDue(currentHouseholdId) }
     val householdViewModel: HouseholdViewModel = viewModel()
@@ -273,6 +269,8 @@ private fun MainTabs(viewer: HouseholdViewer, currentHouseholdId: String, dataEr
                     val account by sessionViewModel.account.collectAsStateWithLifecycle()
                     val activity = LocalActivity.current
                     SettingsScreen(
+                        viewer = viewer,
+                        householdName = households.find { it.id == currentHouseholdId }?.name.orEmpty(),
                         onOpenHousehold = { topLevelBackStack.add(HouseholdRoute) },
                         onSignOut = { activity?.let(sessionViewModel::signOut) },
                         onDeleteAccount = { activity?.let(sessionViewModel::deleteAccount) },
@@ -307,7 +305,6 @@ private fun MainTabs(viewer: HouseholdViewer, currentHouseholdId: String, dataEr
             },
             modifier = Modifier.fillMaxSize()
         )
-        if (!isOnline) OfflineInputBlocker()
         }
         }
         }

@@ -10,7 +10,6 @@ import com.thelaststudioonearth.sweephearts.auth.GoogleCredentialSignInProvider
 import com.thelaststudioonearth.sweephearts.auth.SignInProvider
 import com.thelaststudioonearth.sweephearts.data.DataErrors
 import com.thelaststudioonearth.sweephearts.data.connection.ConnectionMonitor
-import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.Clock
 
 /**
@@ -26,8 +25,6 @@ class AppContainer(
     val connection: ConnectionMonitor,
     val dataErrors: DataErrors = DataErrors(),
 ) {
-    /** The household whose tabs are showing, or null outside them. The tabs keep this up to date. */
-    val currentHousehold = MutableStateFlow<String?>(null)
 
     companion object {
         fun production(context: Context): AppContainer {

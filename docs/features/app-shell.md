@@ -1,7 +1,6 @@
 # App shell: navigation and connection state
 
-**Status:** Built. Until the older screens are rewritten, a stopgap layer blocks touches on the
-content area while offline (see [Connection state](#connection-state)).
+**Status:** Built.
 
 ## Overview
 
@@ -32,5 +31,4 @@ Treat the app as disconnected when Android reports no network, or when Firestore
 served from cache instead of the server. While signed in but not yet confirmed by the server, wait up
 to 10 seconds before calling the app offline.
 
-Screens disable their write controls with `LocalCanWrite`. Screens that don't yet do that are covered
-by a layer that swallows touches while offline; it goes once every screen uses `LocalCanWrite`.
+Screens disable their write controls with `LocalCanWrite`.
