@@ -1,6 +1,6 @@
 # The Clean Sweep
 
-**Status:** Specified, not yet built. New feature; nothing in the current code.
+**Status:** Built.
 
 ## Overview
 
@@ -42,8 +42,10 @@ One scrolling page, in this order.
 ## Suggestions
 
 Only for chores that still exist and had at least 4 occurrences in the year. A chore gets at most
-one suggestion of each kind. **Apply** asks for confirmation, then edits the chore and records nothing
-in its history (the schedule changes, not an occurrence). Thresholds are starting values to tune.
+one suggestion of each kind, and none that would leave its schedule unchanged. **Apply** asks for
+confirmation, then edits the chore and records nothing in its history (the schedule changes, not an
+occurrence). The chore keeps its due date, and the new schedule takes over from its next completion.
+Thresholds are starting values to tune; they live together in the code as named constants.
 
 | Kind | Fires when | Suggests |
 |---|---|---|
@@ -53,6 +55,10 @@ in its history (the schedule changes, not an occurrence). Thresholds are startin
 | **Different date** | Day-of-the-month or day-of-the-year chore done a median of 3 or more days late. | Move the date by that median. |
 | **Delete it?** | No completions at all, only skips and pushes. | Delete the chore. |
 | **Reassign** | Assigned chore whose completions were ≥ 70% by one other member. | Assign it to that member. |
+
+When a days-of-the-week chore is scheduled on several days, **Different day** swaps out the scheduled
+day it is least often done on. **Different date** that would pass the 31st moves the chore to the last
+day of the month.
 
 Converting an interval to a schedule: Every X days takes the median directly. Days of the week
 becomes every *round(median / 7)* weeks (at least 1) on the same weekdays. Day of the month and day

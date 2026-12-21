@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -57,6 +58,9 @@ import kotlinx.coroutines.launch
 
 const val UNDO_BAR_TAG = "undoBar"
 const val VACATION_BANNER_TAG = "vacationBanner"
+const val CLEAN_SWEEP_CARD_TAG = "cleanSweepCard"
+const val OPEN_CLEAN_SWEEP_TAG = "openCleanSweep"
+const val DISMISS_CLEAN_SWEEP_CARD_TAG = "dismissCleanSweepCard"
 
 fun choreCardTag(choreName: String) = "choreCard:$choreName"
 
@@ -67,13 +71,19 @@ fun sectionHeaderTag(title: String) = "section:$title"
 fun swipeActionTag(choreName: String, action: ChoreSwipeAction) = "swipeAction:$choreName:${action.label}"
 
 @Composable
-fun ChoresScreen(viewer: HouseholdViewer, householdId: String, viewModel: ChoresViewModel = viewModel()) {
+fun ChoresScreen(
+    viewer: HouseholdViewer,
+    householdId: String,
+    onOpenCleanSweep: (year: Int) -> Unit = {},
+    viewModel: ChoresViewModel = viewModel(),
+) {
     LaunchedEffect(householdId) { viewModel.show(householdId) }
     val chores by viewModel.choreList.collectAsStateWithLifecycle()
     val rooms by viewModel.rooms.collectAsStateWithLifecycle()
     val members by viewModel.members.collectAsStateWithLifecycle()
     val lastAction by viewModel.lastAction.collectAsStateWithLifecycle()
     val vacations by viewModel.vacations.collectAsStateWithLifecycle()
+    val cleanSweepCard by viewModel.cleanSweepCard.collectAsStateWithLifecycle()
     var range by rememberSaveable { mutableStateOf(DateRange.Today) }
     var whose by rememberSaveable { mutableStateOf(Whose.Mine) }
     val canWrite = LocalCanWrite.current
@@ -91,6 +101,12 @@ fun ChoresScreen(viewer: HouseholdViewer, householdId: String, viewModel: Chores
                 Whose.entries.forEach { option ->
                     FilterChip(selected = whose == option, onClick = { whose = option }, label = { Text(option.label) })
                 }
+            }
+            cleanSweepCard?.takeIf { viewer.uid !in it.dismissedBy }?.let { card ->
+                CleanSweepCardView(
+                    onOpen = { onOpenCleanSweep(card.year) },
+                    onDismiss = { viewModel.dismissCleanSweepCard(card.year, viewer.uid) },
+                )
             }
             val loaded = chores
             val loadedVacations = vacations
@@ -168,6 +184,20 @@ fun ChoresScreen(viewer: HouseholdViewer, householdId: String, viewModel: Chores
                     Text(action.summary, modifier = Modifier.weight(1f))
                     TextButton(onClick = viewModel::undo) { Text("Undo") }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CleanSweepCardView(onOpen: () -> Unit, onDismiss: () -> Unit) {
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag(CLEAN_SWEEP_CARD_TAG)) {
+        Column(Modifier.padding(16.dp)) {
+            Text("The Clean Sweep is here", style = MaterialTheme.typography.titleMedium)
+            Text("Your year of chores, and what to change for the next one.", style = MaterialTheme.typography.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onOpen, modifier = Modifier.testTag(OPEN_CLEAN_SWEEP_TAG)) { Text("Open") }
+                TextButton(onClick = onDismiss, modifier = Modifier.testTag(DISMISS_CLEAN_SWEEP_CARD_TAG)) { Text("Dismiss") }
             }
         }
     }

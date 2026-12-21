@@ -89,13 +89,16 @@ class ChoresRepository(
      * until the daily cleanup removes them [RETENTION_MONTHS] months later.
      */
     suspend fun delete(householdId: String, choreId: String) {
+        choresCollection(householdId).document(choreId).update(deletionFields()).await()
+    }
+
+    /** The fields that mark a chore deleted as of now, for writing in a batch with other changes. */
+    fun deletionFields(): Map<String, Any> {
         val now = ZonedDateTime.now(clock)
-        choresCollection(householdId).document(choreId).update(
-            mapOf(
-                "deletedAt" to Timestamp(Date.from(now.toInstant())),
-                "expiresAt" to Timestamp(Date.from(now.plusMonths(RETENTION_MONTHS).toInstant())),
-            ),
-        ).await()
+        return mapOf(
+            "deletedAt" to Timestamp(Date.from(now.toInstant())),
+            "expiresAt" to Timestamp(Date.from(now.plusMonths(RETENTION_MONTHS).toInstant())),
+        )
     }
 
     suspend fun addRoom(householdId: String, name: String): String {

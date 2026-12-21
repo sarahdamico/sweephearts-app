@@ -48,6 +48,7 @@ import com.thelaststudioonearth.sweephearts.data.connection.ConnectionStatus
 import com.thelaststudioonearth.sweephearts.data.household.Household
 import com.thelaststudioonearth.sweephearts.data.household.HouseholdRepository
 import com.thelaststudioonearth.sweephearts.data.household.resolveCurrentHousehold
+import com.thelaststudioonearth.sweephearts.data.cleansweep.CleanSweepCalendar
 import com.thelaststudioonearth.sweephearts.data.maintenance.DailyCleanup
 import com.thelaststudioonearth.sweephearts.di.AppGraph
 import com.thelaststudioonearth.sweephearts.ui.CantConnectScreen
@@ -56,6 +57,7 @@ import com.thelaststudioonearth.sweephearts.ui.LocalAppClock
 import com.thelaststudioonearth.sweephearts.ui.LocalCanWrite
 import com.thelaststudioonearth.sweephearts.ui.OfflineBanner
 import com.thelaststudioonearth.sweephearts.ui.choremaker.ChoreDetailsScreen
+import com.thelaststudioonearth.sweephearts.ui.cleansweep.CleanSweepScreen
 import com.thelaststudioonearth.sweephearts.ui.choremaker.ChoreMakerScreen
 import com.thelaststudioonearth.sweephearts.ui.chores.ChoresScreen
 import com.thelaststudioonearth.sweephearts.ui.household.HouseholdScreen
@@ -75,6 +77,7 @@ import com.thelaststudioonearth.sweephearts.ui.theme.SweepHeartsTheme
 import com.thelaststudioonearth.sweephearts.ui.vacations.VacationSetupScreen
 import com.thelaststudioonearth.sweephearts.ui.vacations.VacationsScreen
 import kotlinx.serialization.Serializable
+import java.time.LocalDate
 
 @Serializable
 sealed interface TopLevelRoute {
@@ -124,6 +127,9 @@ data object VacationsRoute
 /** Setting up a new vacation, or editing the one with [vacationId]. */
 @Serializable
 data class VacationSetupRoute(val vacationId: String? = null)
+
+@Serializable
+data class CleanSweepRoute(val year: Int)
 
 private val TOP_LEVEL_ROUTES: List<TopLevelRoute> = listOf(
     ChoreRoute,
@@ -265,7 +271,7 @@ private fun MainTabs(viewer: HouseholdViewer, currentHouseholdId: String, dataEr
             onBack = { topLevelBackStack.removeLast() },
             entryProvider = entryProvider {
                 entry<ChoreRoute> {
-                    ChoresScreen(viewer, currentHouseholdId)
+                    ChoresScreen(viewer, currentHouseholdId, onOpenCleanSweep = { year -> topLevelBackStack.add(CleanSweepRoute(year)) })
                 }
                 entry<ChoreMakerRoute> {
                     ChoreMakerScreen(viewer, currentHouseholdId, onOpenChore = { topLevelBackStack.add(ChoreDetailsRoute(it)) })
@@ -277,11 +283,20 @@ private fun MainTabs(viewer: HouseholdViewer, currentHouseholdId: String, dataEr
                     val sessionViewModel: SessionViewModel = viewModel()
                     val account by sessionViewModel.account.collectAsStateWithLifecycle()
                     val activity = LocalActivity.current
+                    val today = LocalDate.now(LocalAppClock.current)
+                    val cleanSweepYear = CleanSweepCalendar.latestYear(today)
                     SettingsScreen(
                         viewer = viewer,
                         householdName = households.find { it.id == currentHouseholdId }?.name.orEmpty(),
                         onOpenHousehold = { topLevelBackStack.add(HouseholdRoute) },
                         onOpenVacations = { topLevelBackStack.add(VacationsRoute) },
+                        onOpenCleanSweep = cleanSweepYear?.let { year -> { topLevelBackStack.add(CleanSweepRoute(year)) } },
+                        // Lets a debug build open this year's review before Christmas Eve, for testing.
+                        onPreviewCleanSweep = if (BuildConfig.DEBUG && cleanSweepYear != today.year) {
+                            { topLevelBackStack.add(CleanSweepRoute(today.year)) }
+                        } else {
+                            null
+                        },
                         onSignOut = { activity?.let(sessionViewModel::signOut) },
                         onDeleteAccount = { activity?.let(sessionViewModel::deleteAccount) },
                         isDeletingAccount = account.isDeleting,
@@ -290,6 +305,9 @@ private fun MainTabs(viewer: HouseholdViewer, currentHouseholdId: String, dataEr
                 }
                 entry<ChoreDetailsRoute> { route ->
                     ChoreDetailsScreen(viewer, currentHouseholdId, route.choreId, onClose = topLevelBackStack::removeLast)
+                }
+                entry<CleanSweepRoute> { route ->
+                    CleanSweepScreen(currentHouseholdId, route.year)
                 }
                 entry<VacationsRoute> {
                     VacationsScreen(

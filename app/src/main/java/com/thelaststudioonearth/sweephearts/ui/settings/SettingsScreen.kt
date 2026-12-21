@@ -96,6 +96,7 @@ fun SettingsScreen(
     accountErrorMessage: String?,
     onOpenVacations: (() -> Unit)? = null,
     onOpenCleanSweep: (() -> Unit)? = null,
+    onPreviewCleanSweep: (() -> Unit)? = null,
     viewModel: SettingsViewModel = viewModel(),
 ) {
     val canWrite = LocalCanWrite.current
@@ -122,7 +123,13 @@ fun SettingsScreen(
         }
         if (onOpenCleanSweep != null) {
             HorizontalDivider()
-            SettingRow(title = "The Clean Sweep", value = null) { TextButton(onClick = onOpenCleanSweep) { Text("Open") } }
+            SettingRow(title = "The Clean Sweep", value = null) { TextButton(onClick = onOpenCleanSweep) { Text("Open The Clean Sweep") } }
+        }
+        if (onPreviewCleanSweep != null) {
+            HorizontalDivider()
+            SettingRow(title = "The Clean Sweep (debug build)", value = null) {
+                TextButton(onClick = onPreviewCleanSweep) { Text("Preview this year") }
+            }
         }
         HorizontalDivider()
         Text("Account", style = MaterialTheme.typography.titleMedium)
