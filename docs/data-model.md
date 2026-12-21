@@ -174,7 +174,8 @@ Rules live in `firestore.rules` and are tested against the Firestore emulator
   entry. A `shoppingTrip` that is set must have `byUid` equal to the caller.
 - **`households/{id}` update by a non-member (joining):** may only add their own `members` entry,
   whose `inviteCode` names an invite for this household with `expiresAt` in the future.
-- **`households/{id}` delete:** caller is the only member.
+- **`households/{id}` delete:** caller is the only member, or the household is already gone (so a
+  retried delete whose first attempt went through still succeeds).
 - **`households/{id}/{subcollection}/{doc}`:** read and write when the caller is a member of the
   parent household. A household's subcollections must be deleted *before* the household document,
   because these rules look up the parent.
