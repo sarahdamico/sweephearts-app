@@ -74,6 +74,16 @@ npm run test:ui   # starts the Firebase emulators, runs connectedDebugAndroidTes
   Only debug builds allow that plain-HTTP connection; see `app/src/debug/`.
 - Results: `app/build/reports/androidTests/connected/debug/index.html`.
 
+## CI
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`,
+in three parallel jobs: the debug build and unit tests, the Firestore rules tests, and the UI tests
+on an Android emulator (API 35) against the Firebase emulators. It builds with
+`.github/ci/google-services.json`, a config for the demo project, so it needs no secrets.
+
+When a job fails, its test reports and emulator logs are attached to the run as artifacts (the
+run's **Summary** page in the Actions tab).
+
 ## Deploying Firestore rules
 
 With the Firebase CLI logged in (`npx firebase login`):

@@ -55,6 +55,9 @@ Run from the repo root (`gradlew.bat` on Windows):
   and Java 25 as `JAVA_HOME`. Any change to `firestore.rules` needs an allowed and a denied case here.
 - `npm run test:ui`: end-to-end UI tests on a running Android emulator, against the Firebase
   emulators. Same prerequisites; set `ANDROID_SERIAL` when more than one device is connected.
+- CI (`.github/workflows/ci.yml`) runs all of the above on every PR. It copies the demo
+  `.github/ci/google-services.json` into `app/`; code that reads a new value from that file needs
+  it added there too.
 
 ## Workflow
 
