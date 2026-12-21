@@ -3,6 +3,7 @@ package com.thelaststudioonearth.sweephearts.data.chores
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.MetadataChanges
 import com.thelaststudioonearth.sweephearts.data.household.HouseholdMember
 import com.thelaststudioonearth.sweephearts.di.AppGraph
 import kotlinx.coroutines.tasks.await
@@ -10,6 +11,9 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.util.Date
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 
 /** The kinds of history entry, as stored in `history.type`. */
 enum class HistoryType(val stored: String) {
@@ -73,6 +77,34 @@ class ChoreHistoryRepository(
             update(choreDocument, choreChange)
         }.commit().await()
         return RecordedAction(chore.id, entry.id, chore.dueDate, summary)
+    }
+
+    /** The chore's history as the server has it, newest first. */
+    fun history(householdId: String, choreId: String): Flow<List<HistoryEntry>> = callbackFlow {
+        val registration = chore(householdId, choreId).collection("history")
+            .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+                when {
+                    error != null -> close(error)
+                    snapshot != null && !snapshot.metadata.isFromCache -> trySend(
+                        snapshot.documents.mapNotNull { entry ->
+                            HistoryEntry.decode(entry.id, entry.data.orEmpty(), entry.getTimestamp("recordedAt")?.toDate()?.toInstant())
+                        }.newestFirst(),
+                    )
+                }
+            }
+        awaitClose { registration.remove() }
+    }
+
+    /**
+     * Deletes [entry]. When [restoreChore] is true (the entry was the most recent), the chore is put
+     * back to the due date it had before the entry, and made active again, in the same batch.
+     */
+    suspend fun deleteEntry(householdId: String, choreId: String, entry: HistoryEntry, restoreChore: Boolean) {
+        val choreDocument = chore(householdId, choreId)
+        firestore.batch().apply {
+            delete(choreDocument.collection("history").document(entry.id))
+            if (restoreChore) update(choreDocument, mapOf("dueDate" to entry.dueDateBefore.toString(), "active" to true))
+        }.commit().await()
     }
 
     /** Deletes the entry [action] created and puts the chore back exactly as it was. */

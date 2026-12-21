@@ -1,9 +1,12 @@
 package com.thelaststudioonearth.sweephearts.ui.choremaker
 
+import com.thelaststudioonearth.sweephearts.data.chores.HistoryEntry
+import com.thelaststudioonearth.sweephearts.data.chores.HistoryType
 import com.thelaststudioonearth.sweephearts.schedule.Schedule
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.Month
+import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -29,6 +32,26 @@ object ChoreMakerText {
     fun dueDate(dueDate: LocalDate, today: LocalDate): String {
         val year = if (dueDate.year != today.year) ", ${dueDate.year}" else ""
         return "Due ${weekdayName(dueDate.dayOfWeek)}, ${monthName(dueDate.month)} ${dueDate.dayOfMonth}$year"
+    }
+
+    /**
+     * One history entry as the details page lists it, such as "Done by Sarah | Dec 20 (backdated,
+     * recorded Dec 21)" or "Pushed by Sarah | Dec 21 -> Dec 24".
+     */
+    fun historyEntry(entry: HistoryEntry, zone: ZoneId): String {
+        val recordedOn = entry.recordedAt.atZone(zone).toLocalDate()
+        val move = "${shortDate(entry.dueDateBefore)} -> ${entry.dueDateAfter?.let(::shortDate) ?: "retired"}"
+        return when (entry.type) {
+            HistoryType.Completed -> {
+                val doneOn = entry.doneOn ?: recordedOn
+                val backdated = if (doneOn != recordedOn) " (backdated, recorded ${shortDate(recordedOn)})" else ""
+                "Done by ${entry.byName} | ${shortDate(doneOn)}$backdated"
+            }
+            HistoryType.Skipped -> "Skipped by ${entry.byName} | ${shortDate(entry.dueDateBefore)}"
+            HistoryType.Pushed -> "Pushed by ${entry.byName} | $move"
+            HistoryType.DueNow -> "Made due now by ${entry.byName} | $move"
+            HistoryType.VacationMove -> "Moved for a vacation | $move"
+        }
     }
 
     /** "Apr 12". */

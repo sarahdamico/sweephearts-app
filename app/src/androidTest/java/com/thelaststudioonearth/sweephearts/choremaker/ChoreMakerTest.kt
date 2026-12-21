@@ -32,8 +32,9 @@ import com.thelaststudioonearth.sweephearts.ui.choremaker.CHANGE_DUE_DATE_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.CHORE_NAME_FIELD_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.CONFIRM_DELETE_CHORE_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.DAY_OF_MONTH_PICKER_TAG
-import com.thelaststudioonearth.sweephearts.ui.choremaker.DELETE_CHORE_TAG
+import com.thelaststudioonearth.sweephearts.ui.choremaker.DETAILS_DELETE_CHORE_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.DUE_DATE_TEXT_TAG
+import com.thelaststudioonearth.sweephearts.ui.choremaker.EDIT_CHORE_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.INTERVAL_DAYS_FIELD_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.INTERVAL_WEEKS_FIELD_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.REPEAT_PICKER_TAG
@@ -159,7 +160,7 @@ class ChoreMakerTest {
         startInHome()
         createChore("Mop") {}
 
-        openChore("Mop")
+        editChore("Mop")
         compose.pickOption(REPEAT_PICKER_TAG, "Day of the month")
         compose.pickOption(DAY_OF_MONTH_PICKER_TAG, "1")
         compose.onNodeWithTag(DUE_DATE_TEXT_TAG).assertTextEquals("Thu, Apr 1")
@@ -169,8 +170,8 @@ class ChoreMakerTest {
         compose.pickOption(DAY_OF_MONTH_PICKER_TAG, "15")
         compose.onNodeWithTag(DUE_DATE_TEXT_TAG).assertTextEquals("Sat, May 1")
         save()
-
-        expectRow("Mop", "Monthly on the 15th | Due Sat, May 1")
+        compose.onNodeWithText("Monthly on the 15th").assertIsDisplayed()
+        compose.onNodeWithText("Next: Due Sat, May 1").assertIsDisplayed()
     }
 
     @Test
@@ -202,7 +203,7 @@ class ChoreMakerTest {
         compose.waitForInList(hasTestTag(choreRowTag("Dishes")))
 
         openChore("Dishes")
-        compose.onNodeWithTag(DELETE_CHORE_TAG).performScrollTo().performClick()
+        compose.onNodeWithTag(DETAILS_DELETE_CHORE_TAG).performClick()
         compose.onNodeWithTag(CONFIRM_DELETE_CHORE_TAG).performClick()
 
         compose.waitForGone(hasTestTag(choreRowTag("Dishes")))
@@ -259,6 +260,12 @@ class ChoreMakerTest {
 
     private fun openChore(name: String) {
         compose.waitForInList(hasTestTag(choreRowTag(name))).performClick()
+        compose.waitFor(hasTestTag(EDIT_CHORE_TAG))
+    }
+
+    private fun editChore(name: String) {
+        openChore(name)
+        compose.onNodeWithTag(EDIT_CHORE_TAG).performClick()
         compose.waitFor(hasText("Edit chore"))
     }
 
