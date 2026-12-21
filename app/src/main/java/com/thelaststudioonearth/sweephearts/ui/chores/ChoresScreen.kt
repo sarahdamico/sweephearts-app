@@ -1,13 +1,19 @@
 package com.thelaststudioonearth.sweephearts.ui.chores
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -22,20 +28,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.thelaststudioonearth.sweephearts.data.chores.HouseholdChore
 import com.thelaststudioonearth.sweephearts.data.household.HouseholdMember
+import com.thelaststudioonearth.sweephearts.ui.DatePickerDialogFor
 import com.thelaststudioonearth.sweephearts.ui.LocalCanWrite
 import com.thelaststudioonearth.sweephearts.ui.choremaker.assigneeLabel
 import com.thelaststudioonearth.sweephearts.ui.household.HouseholdViewer
 import java.time.LocalDate
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 const val UNDO_BAR_TAG = "undoBar"
 
@@ -44,6 +61,8 @@ fun choreCardTag(choreName: String) = "choreCard:$choreName"
 fun choreCheckboxTag(choreName: String) = "choreCheckbox:$choreName"
 
 fun sectionHeaderTag(title: String) = "section:$title"
+
+fun swipeActionTag(choreName: String, action: ChoreSwipeAction) = "swipeAction:$choreName:${action.label}"
 
 @Composable
 fun ChoresScreen(viewer: HouseholdViewer, householdId: String, viewModel: ChoresViewModel = viewModel()) {
@@ -56,6 +75,7 @@ fun ChoresScreen(viewer: HouseholdViewer, householdId: String, viewModel: Chores
     var whose by rememberSaveable { mutableStateOf(Whose.Mine) }
     val canWrite = LocalCanWrite.current
     val actor = HouseholdMember(viewer.uid, viewer.name)
+    var picking by remember { mutableStateOf<Pair<HouseholdChore, ChoreSwipeAction>?>(null) }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -97,11 +117,30 @@ fun ChoresScreen(viewer: HouseholdViewer, householdId: String, viewModel: Chores
                                 today = today,
                                 canWrite = canWrite,
                                 onDone = { viewModel.complete(chore, actor) },
+                                onAction = { action ->
+                                    when (action) {
+                                        ChoreSwipeAction.Skip -> viewModel.skip(chore, actor)
+                                        ChoreSwipeAction.DueNow -> viewModel.makeDueNow(chore, actor)
+                                        ChoreSwipeAction.Backdate, ChoreSwipeAction.Push -> picking = chore to action
+                                    }
+                                },
                             )
                         }
                     }
                 }
             }
+        }
+        picking?.let { (chore, action) ->
+            val today = viewModel.today()
+            DatePickerDialogFor(
+                initial = if (action == ChoreSwipeAction.Backdate) today else maxOf(today, chore.dueDate),
+                isAllowed = { date -> if (action == ChoreSwipeAction.Backdate) date <= today else date >= today },
+                onPicked = { date ->
+                    picking = null
+                    if (action == ChoreSwipeAction.Backdate) viewModel.completeOn(chore, date, actor) else viewModel.push(chore, date, actor)
+                },
+                onDismiss = { picking = null },
+            )
         }
         lastAction?.let { action ->
             Surface(
@@ -111,7 +150,7 @@ fun ChoresScreen(viewer: HouseholdViewer, householdId: String, viewModel: Chores
                 modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).fillMaxWidth().testTag(UNDO_BAR_TAG),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp)) {
-                    Text("${action.choreName} done", modifier = Modifier.weight(1f))
+                    Text(action.summary, modifier = Modifier.weight(1f))
                     TextButton(onClick = viewModel::undo) { Text("Undo") }
                 }
             }
@@ -127,27 +166,70 @@ private fun ChoreCard(
     today: LocalDate,
     canWrite: Boolean,
     onDone: () -> Unit,
+    onAction: (ChoreSwipeAction) -> Unit,
 ) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp).testTag(choreCardTag(chore.name)),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Checkbox(
-            checked = false,
-            onCheckedChange = { onDone() },
-            enabled = canWrite,
-            modifier = Modifier.testTag(choreCheckboxTag(chore.name)),
-        )
-        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-            Text(chore.name, style = MaterialTheme.typography.bodyLarge)
-            val details = listOfNotNull(
-                roomName,
-                assignee,
-                if (chore.dueDate < today) overdueLabel(chore.dueDate, today) else null,
+    val actions = swipeActionsFor(chore, today)
+    val revealWidth = with(LocalDensity.current) { (SWIPE_ACTION_WIDTH * actions.size).toPx() }
+    val offset = remember(chore.id) { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val runAction: (ChoreSwipeAction) -> Unit = { action ->
+        scope.launch { offset.animateTo(0f) }
+        onAction(action)
+    }
+    Box(Modifier.fillMaxWidth().testTag(choreCardTag(chore.name))) {
+        // The buttons exist only while the card is pulled aside, so a tap on a closed card can't
+        // reach a hidden button underneath it.
+        if (offset.value > 0f) {
+            Row(Modifier.matchParentSize()) {
+                actions.forEach { action ->
+                    TextButton(
+                        onClick = { runAction(action) },
+                        enabled = canWrite,
+                        modifier = Modifier.width(SWIPE_ACTION_WIDTH).fillMaxHeight().testTag(swipeActionTag(chore.name, action)),
+                    ) { Text(action.label, style = MaterialTheme.typography.labelMedium) }
+                }
+            }
+        }
+        Row(
+            Modifier
+                .offset { IntOffset(offset.value.roundToInt(), 0) }
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                // The drag handler comes before the padding, so a swipe can start anywhere on the card.
+                .pointerInput(canWrite, revealWidth) {
+                    if (!canWrite) return@pointerInput
+                    detectHorizontalDragGestures(
+                        onDragEnd = { scope.launch { offset.animateTo(if (offset.value > revealWidth / 2) revealWidth else 0f) } },
+                    ) { change, dragAmount ->
+                        change.consume()
+                        scope.launch { offset.snapTo((offset.value + dragAmount).coerceIn(0f, revealWidth)) }
+                    }
+                }
+                .semantics {
+                    if (canWrite) customActions = actions.map { action -> CustomAccessibilityAction(action.label) { runAction(action); true } }
+                }
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(
+                checked = false,
+                onCheckedChange = { onDone() },
+                enabled = canWrite,
+                modifier = Modifier.testTag(choreCheckboxTag(chore.name)),
             )
-            if (details.isNotEmpty()) {
-                Text(details.joinToString(" | "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                Text(chore.name, style = MaterialTheme.typography.bodyLarge)
+                val details = listOfNotNull(
+                    roomName,
+                    assignee,
+                    if (chore.dueDate < today) overdueLabel(chore.dueDate, today) else null,
+                )
+                if (details.isNotEmpty()) {
+                    Text(details.joinToString(" | "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }
 }
+
+private val SWIPE_ACTION_WIDTH = 72.dp

@@ -16,9 +16,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DisplayMode
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -30,7 +27,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,11 +44,10 @@ import com.thelaststudioonearth.sweephearts.data.chores.HouseholdRoom
 import com.thelaststudioonearth.sweephearts.data.chores.VacationRule
 import com.thelaststudioonearth.sweephearts.data.household.HouseholdMember
 import com.thelaststudioonearth.sweephearts.schedule.Schedule
+import com.thelaststudioonearth.sweephearts.ui.DatePickerDialogFor
 import java.time.DayOfWeek
-import java.time.Instant
 import java.time.LocalDate
 import java.time.Month
-import java.time.ZoneOffset
 
 const val CHORE_NAME_FIELD_TAG = "choreNameField"
 const val ROOM_PICKER_TAG = "roomPicker"
@@ -184,7 +179,7 @@ fun ChoreEditorDialog(
         )
     }
     if (pickingDate) {
-        DueDatePicker(form.dueDate, onPicked = { form = form.withChosenDueDate(it); pickingDate = false }, onDismiss = { pickingDate = false })
+        DatePickerDialogFor(form.dueDate, onPicked = { form = form.withChosenDueDate(it); pickingDate = false }, onDismiss = { pickingDate = false })
     }
     if (confirmingDelete && existing != null) {
         AlertDialog(
@@ -289,26 +284,5 @@ private fun ChoicePicker(
                 DropdownMenuItem(text = { Text(option) }, onClick = { expanded = false; onSelect(option) })
             }
         }
-    }
-}
-
-/** Material's date picker, opened in its typed-input mode, working in UTC days as the picker does. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DueDatePicker(initial: LocalDate, onPicked: (LocalDate) -> Unit, onDismiss: () -> Unit) {
-    val pickerState = rememberDatePickerState(
-        initialSelectedDateMillis = initial.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
-        initialDisplayMode = DisplayMode.Input,
-    )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = {
-                pickerState.selectedDateMillis?.let { onPicked(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
-            }) { Text("OK") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    ) {
-        DatePicker(state = pickerState)
     }
 }

@@ -15,6 +15,7 @@ import com.thelaststudioonearth.sweephearts.data.household.HouseholdRepository
 import com.thelaststudioonearth.sweephearts.data.reportFailures
 import com.thelaststudioonearth.sweephearts.di.AppGraph
 import com.thelaststudioonearth.sweephearts.schedule.ChoreAction
+import com.thelaststudioonearth.sweephearts.ui.choremaker.ChoreMakerText
 import com.thelaststudioonearth.sweephearts.schedule.nextDueDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -74,10 +75,37 @@ class ChoresViewModel(
     fun today(): LocalDate = LocalDate.now(clock)
 
     /** Marks [chore] done today, moving it to its next due date or retiring it. */
-    fun complete(chore: HouseholdChore, actor: HouseholdMember) {
+    fun complete(chore: HouseholdChore, actor: HouseholdMember) = completeOn(chore, today(), actor)
+
+    /** Records [chore] as done on [doneOn], which is today or earlier. */
+    fun completeOn(chore: HouseholdChore, doneOn: LocalDate, actor: HouseholdMember) {
         val today = today()
-        val nextDue = nextDueDate(chore.schedule, chore.dueDate, ChoreAction.Completed(today), today)
-        act("mark ${chore.name} done") { id -> history.record(id, chore, HistoryType.Completed, actor, nextDue, doneOn = today) }
+        val nextDue = nextDueDate(chore.schedule, chore.dueDate, ChoreAction.Completed(doneOn), today)
+        val summary = if (doneOn == today) "${chore.name} done" else "${chore.name} done on ${ChoreMakerText.shortDate(doneOn)}"
+        act("mark ${chore.name} done") { id ->
+            history.record(id, chore, HistoryType.Completed, actor, nextDue, summary, doneOn = doneOn)
+        }
+    }
+
+    /** Skips this occurrence: the chore moves to its next one, or a one-time chore is retired undone. */
+    fun skip(chore: HouseholdChore, actor: HouseholdMember) {
+        val today = today()
+        val nextDue = nextDueDate(chore.schedule, chore.dueDate, ChoreAction.Skipped, today)
+        act("skip ${chore.name}") { id -> history.record(id, chore, HistoryType.Skipped, actor, nextDue, "${chore.name} skipped") }
+    }
+
+    /** Moves the chore's due date to [date], which is today or later. */
+    fun push(chore: HouseholdChore, date: LocalDate, actor: HouseholdMember) {
+        act("push ${chore.name}") { id ->
+            history.record(id, chore, HistoryType.Pushed, actor, date, "${chore.name} pushed to ${ChoreMakerText.shortDate(date)}")
+        }
+    }
+
+    /** Makes a future chore due today. */
+    fun makeDueNow(chore: HouseholdChore, actor: HouseholdMember) {
+        act("make ${chore.name} due now") { id ->
+            history.record(id, chore, HistoryType.DueNow, actor, today(), "${chore.name} is due now")
+        }
     }
 
     fun undo() {

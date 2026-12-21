@@ -21,7 +21,13 @@ enum class HistoryType(val stored: String) {
 }
 
 /** Enough about a recorded action to undo it. */
-data class RecordedAction(val choreId: String, val entryId: String, val choreName: String, val dueDateBefore: LocalDate)
+data class RecordedAction(
+    val choreId: String,
+    val entryId: String,
+    val dueDateBefore: LocalDate,
+    /** What happened, for the Undo bar: "Dishes done", "Dishes skipped", and so on. */
+    val summary: String,
+)
 
 /**
  * Chore history: every completion, skip, and reschedule is an entry under the chore, written in the
@@ -44,6 +50,7 @@ class ChoreHistoryRepository(
         type: HistoryType,
         actor: HouseholdMember,
         newDueDate: LocalDate?,
+        summary: String,
         doneOn: LocalDate? = null,
     ): RecordedAction {
         val choreDocument = chore(householdId, chore.id)
@@ -65,7 +72,7 @@ class ChoreHistoryRepository(
             set(entry, fields)
             update(choreDocument, choreChange)
         }.commit().await()
-        return RecordedAction(chore.id, entry.id, chore.name, chore.dueDate)
+        return RecordedAction(chore.id, entry.id, chore.dueDate, summary)
     }
 
     /** Deletes the entry [action] created and puts the chore back exactly as it was. */

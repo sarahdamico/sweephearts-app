@@ -84,6 +84,14 @@ class ChoresTabLogicTest {
         assertEquals("due Mar 10", overdueLabel(today.minusDays(7), today))
     }
 
+    @Test
+    fun futureChoresAlsoOfferDueNow() {
+        val actions = listOf(ChoreSwipeAction.Backdate, ChoreSwipeAction.Push, ChoreSwipeAction.Skip)
+        assertEquals(actions, swipeActionsFor(overdue, today))
+        assertEquals(actions, swipeActionsFor(dueToday, today))
+        assertEquals(actions + ChoreSwipeAction.DueNow, swipeActionsFor(dueTomorrow, today))
+    }
+
     private fun shown(range: DateRange) =
         sectionChores(all, today, range, Whose.AllChores, me).flatMap { it.chores }.map { it.name }
 
