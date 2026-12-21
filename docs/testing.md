@@ -40,6 +40,8 @@ it, plus end-to-end UI tests that drive the real app the way a person would.
   tab, so matching on content description finds nothing.
 - **Offline is tested** by cutting the app's connection to the emulator, and checking the
   "can't connect" states and disabled controls.
+- **CI's emulator has a small screen** (the default device), while a local Pixel 7 emulator has a
+  large one. Code that passes locally can still hide a button below the fold on CI.
 - **Tap buttons the way a person can see them.** After typing, the keyboard stays open and can cover
   a button, so a plain `performClick()` lands on the keyboard. Use `performScrollTo().performClick()`
   for buttons below a text field, and keep screens with text fields scrollable.

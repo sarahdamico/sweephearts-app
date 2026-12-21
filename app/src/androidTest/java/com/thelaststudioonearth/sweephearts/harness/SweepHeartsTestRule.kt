@@ -1,9 +1,11 @@
 package com.thelaststudioonearth.sweephearts.harness
 
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.thelaststudioonearth.sweephearts.MainActivity
+import com.thelaststudioonearth.sweephearts.data.connection.ConnectionMonitor
 import com.thelaststudioonearth.sweephearts.di.AppContainer
 import com.thelaststudioonearth.sweephearts.di.AppGraph
 import org.junit.rules.ExternalResource
@@ -44,7 +46,15 @@ class SweepHeartsTestRule : ExternalResource() {
         firestore = FirebaseEmulators.freshFirestore(app)
         signInProvider = TestSignInProvider(auth)
         productionContainer = AppGraph.container
-        AppGraph.install(AppContainer(clock = clock, auth = auth, firestore = firestore, signInProvider = signInProvider))
+        AppGraph.install(
+            AppContainer(
+                clock = clock,
+                auth = auth,
+                firestore = firestore,
+                signInProvider = signInProvider,
+                connection = ConnectionMonitor(InstrumentationRegistry.getInstrumentation().targetContext, auth, firestore),
+            ),
+        )
     }
 
     override fun after() {

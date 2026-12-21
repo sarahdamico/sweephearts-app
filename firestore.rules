@@ -79,8 +79,10 @@ service cloud.firestore {
 
       allow update: if isAllowedMemberUpdate() || isJoinWithValidInvite();
 
-      allow delete: if isMember(resource.data)
-        && resource.data.members.keys().hasOnly([callerId()]);
+      // Deleting a household that's already gone changes nothing. Allowing it lets a delete succeed
+      // when the client retries after the first attempt went through but its reply was lost.
+      allow delete: if (signedIn() && resource == null)
+        || (isMember(resource.data) && resource.data.members.keys().hasOnly([callerId()]));
 
       // Everything stored under a household belongs to its members. The leading collection segment
       // matters: a bare recursive wildcard would also match the household document itself and

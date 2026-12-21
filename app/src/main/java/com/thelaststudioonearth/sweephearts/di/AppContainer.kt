@@ -9,6 +9,7 @@ import com.thelaststudioonearth.sweephearts.R
 import com.thelaststudioonearth.sweephearts.auth.GoogleCredentialSignInProvider
 import com.thelaststudioonearth.sweephearts.auth.SignInProvider
 import com.thelaststudioonearth.sweephearts.data.DataErrors
+import com.thelaststudioonearth.sweephearts.data.connection.ConnectionMonitor
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.Clock
 
@@ -22,6 +23,7 @@ class AppContainer(
     val auth: FirebaseAuth,
     val firestore: FirebaseFirestore,
     val signInProvider: SignInProvider,
+    val connection: ConnectionMonitor,
     val dataErrors: DataErrors = DataErrors(),
 ) {
     /** The household whose tabs are showing, or null outside them. The tabs keep this up to date. */
@@ -42,6 +44,7 @@ class AppContainer(
                 firestore = firestore,
                 // The Google Services plugin generates this string from google-services.json.
                 signInProvider = GoogleCredentialSignInProvider(auth, context.getString(R.string.default_web_client_id)),
+                connection = ConnectionMonitor(context, auth, firestore),
             )
         }
     }

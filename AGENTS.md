@@ -26,10 +26,10 @@ read the relevant feature page before changing behavior.
 The code predates the spec. When they disagree, the spec wins; if the spec looks wrong, ask instead of
 copying the code. Known gaps, each to be closed by a ticket (delete the line when it is):
 
-- The chore, room, store, and shopping repositories in `data/repository/` read and write under
-  `households/{id}` (the one in `AppContainer.currentHousehold`) but still use their older document
-  shapes, not the data model's, and skip documents they can't read. The Chore Maker and Shopping
-  issues replace them.
+- The older chore, room, store, and shopping code in `data/repository/` and its screens predate the
+  data model: they read the current household's collections with their old field names. The feature
+  rewrites replace them. Rewritten screens disable write controls with `LocalCanWrite`; the offline
+  touch blocker in `MainActivity` stays until no older screen is left.
 
 ## Testing
 

@@ -331,6 +331,14 @@ describe('households: delete', () => {
     await seed({ [`households/${HOUSEHOLD_ID}`]: householdData({ [SARAH]: 'Sarah' }) });
     await assertFails(deleteDoc(doc(dbAs(STRANGER), `households/${HOUSEHOLD_ID}`)));
   });
+
+  it('allows deleting a household that is already gone, as a retried delete does', async () => {
+    await assertSucceeds(deleteDoc(doc(dbAs(SARAH), `households/${HOUSEHOLD_ID}`)));
+  });
+
+  it('denies a signed-out caller even when the household is gone', async () => {
+    await assertFails(deleteDoc(doc(testEnv.unauthenticatedContext().firestore(), `households/${HOUSEHOLD_ID}`)));
+  });
 });
 
 describe('household subcollections', () => {
