@@ -1,7 +1,6 @@
 # Chore Maker
 
-**Status:** Built, except the chore details page and its history: until then, tapping a chore opens
-the edit form, which also has **Delete chore**.
+**Status:** Built.
 
 ## Overview
 
@@ -47,11 +46,11 @@ How each schedule picks the next due date is on the [Chores tab page](chores.md#
 Opened by tapping a chore. Shows the name, room, assignee, schedule, and next due date, with **Edit**
 and **Delete** buttons, then the chore's history, newest first. Each entry reads like:
 
-- "Done by Sarah · Dec 20 (backdated, recorded Dec 21)"
-- "Skipped by Mike · Dec 18"
-- "Pushed by Sarah · Dec 21 → Dec 24"
-- "Made due now by Mike · Dec 30 → Dec 22"
-- "Moved for Beach trip · Jul 9 → Jul 14"
+- "Done by Sarah | Dec 20 (backdated, recorded Dec 21)"
+- "Skipped by Mike | Dec 18"
+- "Pushed by Sarah | Dec 21 -> Dec 24"
+- "Made due now by Mike | Dec 30 -> Dec 22"
+- "Moved for Beach trip | Jul 9 -> Jul 14"
 
 Each entry has a delete action behind a confirmation. Deleting follows the
 [history rules](chores.md#history): removing the most recent entry restores the chore to how it was.

@@ -56,6 +56,7 @@ import com.thelaststudioonearth.sweephearts.ui.LocalAppClock
 import com.thelaststudioonearth.sweephearts.ui.LocalCanWrite
 import com.thelaststudioonearth.sweephearts.ui.OfflineBanner
 import com.thelaststudioonearth.sweephearts.ui.OfflineInputBlocker
+import com.thelaststudioonearth.sweephearts.ui.choremaker.ChoreDetailsScreen
 import com.thelaststudioonearth.sweephearts.ui.choremaker.ChoreMakerScreen
 import com.thelaststudioonearth.sweephearts.ui.chores.ChoresScreen
 import com.thelaststudioonearth.sweephearts.ui.household.HouseholdScreen
@@ -106,6 +107,9 @@ data object SettingsRoute : TopLevelRoute {
 
 @Serializable
 data object HouseholdRoute
+
+@Serializable
+data class ChoreDetailsRoute(val choreId: String)
 
 @Serializable
 data object NewHouseholdRoute
@@ -256,7 +260,7 @@ private fun MainTabs(viewer: HouseholdViewer, currentHouseholdId: String, dataEr
                     ChoresScreen(viewer, currentHouseholdId)
                 }
                 entry<ChoreMakerRoute> {
-                    ChoreMakerScreen(viewer, currentHouseholdId)
+                    ChoreMakerScreen(viewer, currentHouseholdId, onOpenChore = { topLevelBackStack.add(ChoreDetailsRoute(it)) })
                 }
                 entry<ShoppingRoute> {
                     ShoppingScreen()
@@ -272,6 +276,9 @@ private fun MainTabs(viewer: HouseholdViewer, currentHouseholdId: String, dataEr
                         isDeletingAccount = account.isDeleting,
                         accountErrorMessage = account.errorMessage,
                     )
+                }
+                entry<ChoreDetailsRoute> { route ->
+                    ChoreDetailsScreen(viewer, currentHouseholdId, route.choreId, onClose = topLevelBackStack::removeLast)
                 }
                 entry<HouseholdRoute> {
                     HouseholdPage(viewer, currentHouseholdId, dataErrors, onNavigate = topLevelBackStack::add, onBack = topLevelBackStack::removeLast)

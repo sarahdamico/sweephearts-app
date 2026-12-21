@@ -4,18 +4,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -62,7 +58,6 @@ const val YEAR_DAY_PICKER_TAG = "yearDayPicker"
 const val DUE_DATE_TEXT_TAG = "dueDateText"
 const val CHANGE_DUE_DATE_TAG = "changeDueDate"
 const val SAVE_CHORE_TAG = "saveChore"
-const val DELETE_CHORE_TAG = "deleteChore"
 const val CONFIRM_DELETE_CHORE_TAG = "confirmDeleteChore"
 
 private const val NEW_ROOM_OPTION = "+ New room"
@@ -81,13 +76,11 @@ fun ChoreEditorDialog(
     state: ChoreMakerUiState,
     onAddRoom: (String, (String) -> Unit) -> Unit,
     onSave: (ChoreForm) -> Unit,
-    onDelete: (HouseholdChore) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var form by remember(existing?.id) { mutableStateOf(existing?.let(ChoreForm::editing) ?: ChoreForm.new(today)) }
     var addingRoom by remember { mutableStateOf(false) }
     var pickingDate by remember { mutableStateOf(false) }
-    var confirmingDelete by remember { mutableStateOf(false) }
     val updateSchedule: ((ChoreForm) -> ChoreForm) -> Unit = { change -> form = form.withSchedule(today, change) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -158,15 +151,6 @@ fun ChoreEditorDialog(
                         Text("Save")
                     }
                 }
-                if (existing != null) {
-                    Spacer(Modifier.height(8.dp))
-                    Button(
-                        onClick = { confirmingDelete = true },
-                        enabled = !state.isSaving,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                        modifier = Modifier.fillMaxWidth().testTag(DELETE_CHORE_TAG),
-                    ) { Text("Delete chore") }
-                }
             }
         }
     }
@@ -180,19 +164,6 @@ fun ChoreEditorDialog(
     }
     if (pickingDate) {
         DatePickerDialogFor(form.dueDate, onPicked = { form = form.withChosenDueDate(it); pickingDate = false }, onDismiss = { pickingDate = false })
-    }
-    if (confirmingDelete && existing != null) {
-        AlertDialog(
-            onDismissRequest = { confirmingDelete = false },
-            title = { Text("Delete ${existing.name}?") },
-            text = { Text("It disappears from every screen. This can't be undone.") },
-            confirmButton = {
-                TextButton(onClick = { confirmingDelete = false; onDelete(existing) }, modifier = Modifier.testTag(CONFIRM_DELETE_CHORE_TAG)) {
-                    Text("Delete chore")
-                }
-            },
-            dismissButton = { TextButton(onClick = { confirmingDelete = false }) { Text("Cancel") } },
-        )
     }
 }
 

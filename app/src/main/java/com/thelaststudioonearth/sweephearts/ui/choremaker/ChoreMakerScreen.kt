@@ -56,7 +56,12 @@ fun groupHeaderTag(title: String) = "groupHeader:$title"
 fun roomMenuTag(roomName: String) = "roomMenu:$roomName"
 
 @Composable
-fun ChoreMakerScreen(viewer: HouseholdViewer, householdId: String, viewModel: ChoreMakerViewModel = viewModel()) {
+fun ChoreMakerScreen(
+    viewer: HouseholdViewer,
+    householdId: String,
+    onOpenChore: (String) -> Unit,
+    viewModel: ChoreMakerViewModel = viewModel(),
+) {
     LaunchedEffect(householdId) { viewModel.show(householdId) }
     val chores by viewModel.choreList.collectAsStateWithLifecycle()
     val rooms by viewModel.rooms.collectAsStateWithLifecycle()
@@ -64,7 +69,7 @@ fun ChoreMakerScreen(viewer: HouseholdViewer, householdId: String, viewModel: Ch
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val canWrite = LocalCanWrite.current
 
-    var editor by remember { mutableStateOf<EditorTarget?>(null) }
+    var creating by remember { mutableStateOf(false) }
     var newRoom by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<HouseholdRoom?>(null) }
     var deletingRoom by remember { mutableStateOf<HouseholdRoom?>(null) }
@@ -79,7 +84,7 @@ fun ChoreMakerScreen(viewer: HouseholdViewer, householdId: String, viewModel: Ch
         ) {
             Text("Chore Maker", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
             OutlinedButton(onClick = { viewModel.clearError(); newRoom = true }, enabled = canWrite) { Text("New room") }
-            Button(onClick = { viewModel.clearError(); editor = EditorTarget.New }, enabled = canWrite) { Text("New chore") }
+            Button(onClick = { viewModel.clearError(); creating = true }, enabled = canWrite) { Text("New chore") }
         }
         val loaded = chores
         if (loaded == null) {
@@ -114,12 +119,7 @@ fun ChoreMakerScreen(viewer: HouseholdViewer, householdId: String, viewModel: Ch
                             }
                         }
                         items(group.chores, key = { it.id }) { chore ->
-                            ChoreRow(chore, assigneeLabel(chore.assignedTo, viewer.uid, memberNames), today) {
-                                if (canWrite) {
-                                    viewModel.clearError()
-                                    editor = EditorTarget.Existing(chore)
-                                }
-                            }
+                            ChoreRow(chore, assigneeLabel(chore.assignedTo, viewer.uid, memberNames), today) { onOpenChore(chore.id) }
                         }
                     }
                 }
@@ -127,18 +127,17 @@ fun ChoreMakerScreen(viewer: HouseholdViewer, householdId: String, viewModel: Ch
         }
     }
 
-    editor?.let { target ->
+    if (creating) {
         ChoreEditorDialog(
-            existing = (target as? EditorTarget.Existing)?.chore,
+            existing = null,
             rooms = rooms,
             members = members,
             viewerUid = viewer.uid,
             today = viewModel.today(),
             state = ui,
             onAddRoom = viewModel::addRoom,
-            onSave = { form -> viewModel.save(form, (target as? EditorTarget.Existing)?.chore?.id, viewer.uid) { editor = null } },
-            onDelete = { chore -> viewModel.delete(chore.id) { editor = null } },
-            onDismiss = { editor = null },
+            onSave = { form -> viewModel.save(form, editingChoreId = null, createdBy = viewer.uid) { creating = false } },
+            onDismiss = { creating = false },
         )
     }
     if (newRoom) {
@@ -156,11 +155,6 @@ fun ChoreMakerScreen(viewer: HouseholdViewer, householdId: String, viewModel: Ch
             dismissButton = { TextButton(onClick = { deletingRoom = null }) { Text("Cancel") } },
         )
     }
-}
-
-private sealed interface EditorTarget {
-    data object New : EditorTarget
-    data class Existing(val chore: HouseholdChore) : EditorTarget
 }
 
 private const val FINISHED_TITLE = "Finished"
