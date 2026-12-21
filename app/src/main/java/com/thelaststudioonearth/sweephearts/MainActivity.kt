@@ -266,7 +266,7 @@ private fun MainTabs(viewer: HouseholdViewer, currentHouseholdId: String, dataEr
                     ChoreMakerScreen(viewer, currentHouseholdId, onOpenChore = { topLevelBackStack.add(ChoreDetailsRoute(it)) })
                 }
                 entry<ShoppingRoute> {
-                    ShoppingScreen()
+                    ShoppingScreen(viewer, currentHouseholdId)
                 }
                 entry<SettingsRoute> {
                     val sessionViewModel: SessionViewModel = viewModel()

@@ -12,10 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -40,6 +36,7 @@ import com.thelaststudioonearth.sweephearts.data.chores.HouseholdRoom
 import com.thelaststudioonearth.sweephearts.data.chores.VacationRule
 import com.thelaststudioonearth.sweephearts.data.household.HouseholdMember
 import com.thelaststudioonearth.sweephearts.schedule.Schedule
+import com.thelaststudioonearth.sweephearts.ui.ChoicePicker
 import com.thelaststudioonearth.sweephearts.ui.DatePickerDialogFor
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -228,32 +225,4 @@ private fun NumberField(label: String, value: String, tag: String, onValueChange
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = Modifier.fillMaxWidth().testTag(tag),
     )
-}
-
-/** A read-only field that opens a menu of [options]. Tests tap [tag], then the option's text. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ChoicePicker(
-    label: String,
-    selected: String,
-    options: List<String>,
-    tag: String,
-    modifier: Modifier = Modifier.fillMaxWidth(),
-    onSelect: (String) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }, modifier = modifier) {
-        OutlinedTextField(
-            value = selected,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(label) },
-            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).testTag(tag),
-        )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { option ->
-                DropdownMenuItem(text = { Text(option) }, onClick = { expanded = false; onSelect(option) })
-            }
-        }
-    }
 }

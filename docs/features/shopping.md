@@ -1,8 +1,7 @@
 # Shopping tab
 
-**Status:** Specified, not yet built. The current `ShoppingScreen` has store groups and an add box,
-but checking is always on, checked items never go away, items are unordered, and stores can also be
-managed from Settings.
+**Status:** Store lists, store chips, adding, duplicates, ordering, editing, and store management are
+built. Shopping trips come with their own issue, so checkboxes don't appear yet.
 
 ## Overview
 

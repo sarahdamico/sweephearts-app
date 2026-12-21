@@ -15,10 +15,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.MeetingRoom
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.*
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -54,7 +52,6 @@ fun SettingsScreen(
 
     var showSignOutDialog by remember { mutableStateOf(false) }
     var showDeleteAccountDialog by remember { mutableStateOf(false) }
-    var showMakeStoreDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -120,56 +117,6 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "make_rooms_and_stores_card") {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.MeetingRoom,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.tertiary
-                            )
-                            Text(
-                                text = "Store Management",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.tertiary
-                            )
-                        }
-
-                        Text(
-                            text = "Add stores to organize your shopping list. Rooms are managed in Chore Maker.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        FilledTonalButton(
-                            onClick = { showMakeStoreDialog = true },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Rounded.Storefront, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Make Stores")
-                        }
-                    }
-                }
-            }
-
-            // Section 4: Completed Chores Header & Actions
             item(key = "completed_header") {
                 Column(
                     modifier = Modifier
@@ -297,19 +244,7 @@ fun SettingsScreen(
         )
     }
 
-    // Modal Dialog: Make Store
-    if (showMakeStoreDialog) {
-        StoreDialog(
-            title = "Make Store",
-            initialName = "",
-            onDismiss = { showMakeStoreDialog = false },
-            onConfirm = { storeName ->
-                viewModel.addStore(storeName)
-                showMakeStoreDialog = false
-                Toast.makeText(context, "Store '$storeName' added!", Toast.LENGTH_SHORT).show()
-            }
-        )
-    }
+
 }
 
 private fun formatCompletedDate(epochMillis: Long): String {
@@ -417,26 +352,6 @@ fun SettingsScreenPreview() {
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Room & Store Management Card Preview
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Room & Store Management", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        FilledTonalButton(onClick = {}, modifier = Modifier.fillMaxWidth()) {
-                            Icon(Icons.Rounded.MeetingRoom, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Make Rooms")
-                        }
-                        FilledTonalButton(onClick = {}, modifier = Modifier.fillMaxWidth()) {
-                            Icon(Icons.Rounded.Storefront, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Make Stores")
-                        }
-                    }
-                }
-
                 // Completed Chores Preview
                 Text("Completed Chores (2)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 CompletedChoreCard(
