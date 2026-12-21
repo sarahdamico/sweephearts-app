@@ -3,7 +3,7 @@ package com.thelaststudioonearth.sweephearts.harness
 import android.graphics.Bitmap
 import android.util.Log
 import androidx.compose.ui.test.junit4.ComposeTestRule
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.printToLog
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.rules.TestWatcher
@@ -22,7 +22,8 @@ class FailureDiagnostics(private val compose: ComposeTestRule) : TestWatcher() {
 
     override fun failed(error: Throwable, description: Description) {
         val testName = "${description.testClass.simpleName}.${description.methodName}"
-        runCatching { compose.onRoot(useUnmergedTree = true).printToLog("$TAG:$testName") }
+        // Every window is printed, since a dialog or an open menu is a separate root.
+        runCatching { compose.onAllNodes(isRoot(), useUnmergedTree = true).printToLog("$TAG:$testName", maxDepth = Int.MAX_VALUE) }
             .onFailure { Log.w(TAG, "Couldn't print the semantics tree for $testName", it) }
         runCatching { saveScreenshot(testName) }
             .onFailure { Log.w(TAG, "Couldn't save a screenshot for $testName", it) }

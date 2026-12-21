@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.thelaststudioonearth.sweephearts.data.model.Chore
-import com.thelaststudioonearth.sweephearts.ui.chore.RoomDialog
 import com.thelaststudioonearth.sweephearts.ui.theme.SweepHeartsTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -53,7 +52,6 @@ fun SettingsScreen(
     val context = LocalContext.current
     val completedChores by viewModel.completedChores.collectAsStateWithLifecycle()
 
-    var showMakeRoomDialog by remember { mutableStateOf(false) }
     var showSignOutDialog by remember { mutableStateOf(false) }
     var showDeleteAccountDialog by remember { mutableStateOf(false) }
     var showMakeStoreDialog by remember { mutableStateOf(false) }
@@ -146,7 +144,7 @@ fun SettingsScreen(
                                 tint = MaterialTheme.colorScheme.tertiary
                             )
                             Text(
-                                text = "Room & Store Management",
+                                text = "Store Management",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.tertiary
@@ -154,19 +152,10 @@ fun SettingsScreen(
                         }
 
                         Text(
-                            text = "Add new rooms for chores or stores to organize your shopping list by categories.",
+                            text = "Add stores to organize your shopping list. Rooms are managed in Chore Maker.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-
-                        FilledTonalButton(
-                            onClick = { showMakeRoomDialog = true },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Rounded.MeetingRoom, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Make Rooms")
-                        }
 
                         FilledTonalButton(
                             onClick = { showMakeStoreDialog = true },
@@ -305,20 +294,6 @@ fun SettingsScreen(
                 ) { Text("Delete account") }
             },
             dismissButton = { TextButton(onClick = { showDeleteAccountDialog = false }) { Text("Cancel") } }
-        )
-    }
-
-    // Modal Dialog: Make Room
-    if (showMakeRoomDialog) {
-        RoomDialog(
-            title = "Make Room",
-            initialName = "",
-            onDismiss = { showMakeRoomDialog = false },
-            onConfirm = { roomName ->
-                viewModel.addRoom(roomName)
-                showMakeRoomDialog = false
-                Toast.makeText(context, "Room '$roomName' added!", Toast.LENGTH_SHORT).show()
-            }
         )
     }
 

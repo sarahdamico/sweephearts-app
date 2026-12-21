@@ -1,0 +1,123 @@
+package com.thelaststudioonearth.sweephearts.data.chores
+
+import com.thelaststudioonearth.sweephearts.schedule.Schedule
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.Month
+
+class ChoreDocumentTest {
+
+    private val everySchedule = listOf(
+        Schedule.Once,
+        Schedule.EveryXDays(3),
+        Schedule.DaysOfWeek(setOf(DayOfWeek.THURSDAY, DayOfWeek.MONDAY), intervalWeeks = 2),
+        Schedule.DayOfMonth(15),
+        Schedule.DayOfMonth(Schedule.DayOfMonth.LAST_DAY),
+        Schedule.DayOfYear(Month.FEBRUARY, 29),
+    )
+
+    @Test
+    fun everyScheduleRoundTrips() {
+        for (schedule in everySchedule) {
+            assertEquals(schedule, ChoreDocument.decodeSchedule(ChoreDocument.encodeSchedule(schedule)))
+        }
+    }
+
+    @Test
+    fun schedulesUseTheDataModelsFieldNames() {
+        assertEquals(
+            mapOf("type" to "daysOfWeek", "daysOfWeek" to listOf(1, 4), "intervalWeeks" to 2),
+            ChoreDocument.encodeSchedule(Schedule.DaysOfWeek(setOf(DayOfWeek.THURSDAY, DayOfWeek.MONDAY), 2)),
+        )
+        assertEquals(
+            mapOf("type" to "dayOfYear", "month" to 3, "dayOfMonth" to 15),
+            ChoreDocument.encodeSchedule(Schedule.DayOfYear(Month.MARCH, 15)),
+        )
+    }
+
+    @Test
+    fun firestoreNumbersArriveAsLongsAndStillDecode() {
+        val fields = mapOf("type" to "daysOfWeek", "daysOfWeek" to listOf(1L, 3L), "intervalWeeks" to 1L)
+        assertEquals(Schedule.DaysOfWeek(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY)), ChoreDocument.decodeSchedule(fields))
+    }
+
+    @Test
+    fun malformedSchedulesDecodeToNull() {
+        assertNull(ChoreDocument.decodeSchedule(null))
+        assertNull(ChoreDocument.decodeSchedule(mapOf("type" to "fortnightly")))
+        assertNull(ChoreDocument.decodeSchedule(mapOf("type" to "everyXDays", "intervalDays" to 0)))
+        assertNull(ChoreDocument.decodeSchedule(mapOf("type" to "daysOfWeek", "daysOfWeek" to emptyList<Int>())))
+        assertNull(ChoreDocument.decodeSchedule(mapOf("type" to "dayOfYear", "month" to 4, "dayOfMonth" to 31)))
+    }
+
+    @Test
+    fun decodesAWholeChore() {
+        val chore = ChoreDocument.decode("dishes", choreFields())
+        assertEquals(
+            HouseholdChore(
+                id = "dishes",
+                name = "Dishes",
+                roomId = "kitchen",
+                assignedTo = "sarah",
+                schedule = Schedule.EveryXDays(2),
+                dueDate = LocalDate.of(2027, 3, 15),
+                active = true,
+                vacationRule = VacationRule.BeforeAndAfter,
+            ),
+            chore,
+        )
+    }
+
+    @Test
+    fun anyoneAndNoRoomAreNull() {
+        val chore = ChoreDocument.decode("dishes", choreFields() + mapOf("roomId" to null, "assignedTo" to null))
+        assertNull(chore?.roomId)
+        assertNull(chore?.assignedTo)
+    }
+
+    @Test
+    fun deletedChoresAreLeftOut() {
+        assertNull(ChoreDocument.decode("dishes", choreFields() + ("deletedAt" to "any timestamp")))
+    }
+
+    @Test
+    fun documentsFromTheOlderAppAreLeftOut() {
+        val olderShape = mapOf("title" to "Dishes", "frequencyType" to "Every X days", "dueDate" to "2027-03-15")
+        assertNull(ChoreDocument.decode("dishes", olderShape))
+        assertNull(ChoreDocument.decode("dishes", choreFields() + ("dueDate" to "15/03/2027")))
+    }
+
+    @Test
+    fun aMissingVacationRuleMeansAsk() {
+        assertEquals(VacationRule.Ask, ChoreDocument.decode("dishes", choreFields() - "vacationRule")?.vacationRule)
+    }
+
+    @Test
+    fun draftsEncodeTheFieldsAPersonChooses() {
+        val draft = ChoreDraft("Dishes", null, "sarah", Schedule.Once, LocalDate.of(2027, 4, 12), VacationRule.After)
+        assertEquals(
+            mapOf(
+                "name" to "Dishes",
+                "roomId" to null,
+                "assignedTo" to "sarah",
+                "schedule" to mapOf("type" to "once"),
+                "dueDate" to "2027-04-12",
+                "vacationRule" to "after",
+            ),
+            ChoreDocument.encodeDraft(draft),
+        )
+    }
+
+    private fun choreFields(): Map<String, Any?> = mapOf(
+        "name" to "Dishes",
+        "roomId" to "kitchen",
+        "assignedTo" to "sarah",
+        "schedule" to mapOf("type" to "everyXDays", "intervalDays" to 2L),
+        "dueDate" to "2027-03-15",
+        "active" to true,
+        "vacationRule" to "beforeAndAfter",
+    )
+}

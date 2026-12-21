@@ -5,11 +5,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.thelaststudioonearth.sweephearts.data.DataErrors
 import com.thelaststudioonearth.sweephearts.data.model.Chore
-import com.thelaststudioonearth.sweephearts.data.model.Room
 import com.thelaststudioonearth.sweephearts.data.model.Store
 import com.thelaststudioonearth.sweephearts.data.reportFailures
 import com.thelaststudioonearth.sweephearts.data.repository.ChoreRepository
-import com.thelaststudioonearth.sweephearts.data.repository.RoomRepository
 import com.thelaststudioonearth.sweephearts.data.repository.StoreRepository
 import com.thelaststudioonearth.sweephearts.di.AppGraph
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,7 +23,6 @@ class SettingsViewModel(
 ) : AndroidViewModel(application) {
 
     private val choreRepository = ChoreRepository()
-    private val roomRepository = RoomRepository()
     private val storeRepository = StoreRepository()
     private val dataErrors = AppGraph.container.dataErrors
     private val saveFailures = dataErrors.handlerFor("save your change")
@@ -38,13 +35,6 @@ class SettingsViewModel(
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
-
-    fun addRoom(name: String) {
-        if (name.isBlank()) return
-        viewModelScope.launch(saveFailures) {
-            roomRepository.addRoom(Room(name = name.trim()))
-        }
-    }
 
     fun addStore(name: String) {
         if (name.isBlank()) return

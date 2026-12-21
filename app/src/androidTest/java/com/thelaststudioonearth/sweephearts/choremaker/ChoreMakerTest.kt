@@ -1,0 +1,294 @@
+package com.thelaststudioonearth.sweephearts.choremaker
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
+import com.thelaststudioonearth.sweephearts.harness.FailureDiagnostics
+import com.thelaststudioonearth.sweephearts.harness.press
+import com.thelaststudioonearth.sweephearts.harness.waitForInList
+import com.thelaststudioonearth.sweephearts.harness.SweepHeartsTestRule
+import com.thelaststudioonearth.sweephearts.harness.TestUser
+import com.thelaststudioonearth.sweephearts.harness.await
+import com.thelaststudioonearth.sweephearts.harness.isTab
+import com.thelaststudioonearth.sweephearts.harness.onTab
+import com.thelaststudioonearth.sweephearts.harness.pickOption
+import com.thelaststudioonearth.sweephearts.harness.typeIntoDatePicker
+import com.thelaststudioonearth.sweephearts.harness.waitFor
+import com.thelaststudioonearth.sweephearts.harness.waitForGone
+import com.thelaststudioonearth.sweephearts.ui.choremaker.ASSIGNEE_PICKER_TAG
+import com.thelaststudioonearth.sweephearts.ui.choremaker.CHANGE_DUE_DATE_TAG
+import com.thelaststudioonearth.sweephearts.ui.choremaker.CHORE_NAME_FIELD_TAG
+import com.thelaststudioonearth.sweephearts.ui.choremaker.CONFIRM_DELETE_CHORE_TAG
+import com.thelaststudioonearth.sweephearts.ui.choremaker.DAY_OF_MONTH_PICKER_TAG
+import com.thelaststudioonearth.sweephearts.ui.choremaker.DELETE_CHORE_TAG
+import com.thelaststudioonearth.sweephearts.ui.choremaker.DUE_DATE_TEXT_TAG
+import com.thelaststudioonearth.sweephearts.ui.choremaker.INTERVAL_DAYS_FIELD_TAG
+import com.thelaststudioonearth.sweephearts.ui.choremaker.INTERVAL_WEEKS_FIELD_TAG
+import com.thelaststudioonearth.sweephearts.ui.choremaker.REPEAT_PICKER_TAG
+import com.thelaststudioonearth.sweephearts.ui.choremaker.ROOM_NAME_FIELD_TAG
+import com.thelaststudioonearth.sweephearts.ui.choremaker.ROOM_PICKER_TAG
+import com.thelaststudioonearth.sweephearts.ui.choremaker.SAVE_CHORE_TAG
+import com.thelaststudioonearth.sweephearts.ui.choremaker.YEAR_DAY_PICKER_TAG
+import com.thelaststudioonearth.sweephearts.ui.choremaker.YEAR_MONTH_PICKER_TAG
+import com.thelaststudioonearth.sweephearts.ui.choremaker.choreRowTag
+import com.thelaststudioonearth.sweephearts.ui.choremaker.groupHeaderTag
+import com.thelaststudioonearth.sweephearts.ui.choremaker.roomMenuTag
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.LocalDate
+import java.time.ZoneId
+
+@RunWith(AndroidJUnit4::class)
+class ChoreMakerTest {
+
+    @get:Rule(order = 0)
+    val app = SweepHeartsTestRule()
+
+    @get:Rule(order = 1)
+    val compose = createEmptyComposeRule()
+
+    @get:Rule(order = 2)
+    val diagnostics = FailureDiagnostics(compose)
+
+    // A Wednesday. Chore writes aren't checked against the server clock, so a fixed date is safe.
+    private val today = LocalDate.of(2027, 3, 17)
+
+    @Test
+    fun eachScheduleTypeIsSavedWithTheRightSummaryAndFirstDueDate() {
+        val sarah = startInHome()
+
+        createChore("Gutters") {}
+        createChore("Water plants") {
+            compose.pickOption(REPEAT_PICKER_TAG, "Every X days")
+            compose.onNodeWithTag(INTERVAL_DAYS_FIELD_TAG).performTextReplacement("3")
+        }
+        createChore("Mow lawn") {
+            compose.pickOption(REPEAT_PICKER_TAG, "Days of the week")
+            compose.onNodeWithText("Mon").performClick()
+            compose.onNodeWithText("Fri").performClick()
+            compose.onNodeWithTag(INTERVAL_WEEKS_FIELD_TAG).performTextReplacement("2")
+        }
+        createChore("Pay rent") {
+            compose.pickOption(REPEAT_PICKER_TAG, "Day of the month")
+            compose.pickOption(DAY_OF_MONTH_PICKER_TAG, "Last day")
+        }
+        createChore("Smoke alarms") {
+            compose.pickOption(REPEAT_PICKER_TAG, "Day of the year")
+            compose.pickOption(YEAR_MONTH_PICKER_TAG, "Mar")
+            compose.pickOption(YEAR_DAY_PICKER_TAG, "15")
+        }
+
+        expectRow("Gutters", "One-time | Due Wed, Mar 17")
+        expectRow("Water plants", "Every 3 days | Due Wed, Mar 17")
+        expectRow("Mow lawn", "Every 2 weeks: Mon, Fri | Due Fri, Mar 19")
+        expectRow("Pay rent", "Last day of the month | Due Wed, Mar 31")
+        expectRow("Smoke alarms", "Mar 15 every year | Due Wed, Mar 15, 2028")
+        val chores = await(app.firestore.collection("households/home/chores").get(Source.SERVER))
+        val mow = chores.documents.single { it.getString("name") == "Mow lawn" }
+        assertEquals(mapOf("type" to "daysOfWeek", "daysOfWeek" to listOf(1L, 5L), "intervalWeeks" to 2L), mow.get("schedule"))
+        assertEquals("2027-03-19", mow.getString("dueDate"))
+        assertEquals(true, mow.getBoolean("active"))
+        assertEquals("ask", mow.getString("vacationRule"))
+        assertEquals(sarah, mow.getString("createdBy"))
+    }
+
+    @Test
+    fun aChosenDueDateIsSaved() {
+        startInHome()
+
+        createChore("Clean gutters") {
+            compose.onNodeWithTag(CHANGE_DUE_DATE_TAG).performScrollTo().performClick()
+            compose.typeIntoDatePicker(LocalDate.of(2027, 4, 12))
+            compose.onNodeWithText("OK").performClick()
+            compose.onNodeWithTag(DUE_DATE_TEXT_TAG).assertTextEquals("Mon, Apr 12")
+        }
+
+        expectRow("Clean gutters", "One-time | Due Mon, Apr 12")
+    }
+
+    @Test
+    fun aRoomCanBeCreatedFromTheFormAndIsSelected() {
+        startInHome()
+
+        createChore("Wipe counters") {
+            compose.pickOption(ROOM_PICKER_TAG, "+ New room")
+            compose.onNodeWithTag(ROOM_NAME_FIELD_TAG).performTextReplacement("Kitchen")
+            compose.onNodeWithText("Save room").performClick()
+            compose.waitFor(hasTestTag(ROOM_PICKER_TAG) and hasText("Kitchen"))
+        }
+
+        compose.waitForInList(hasTestTag(groupHeaderTag("Kitchen")))
+        compose.onNodeWithTag(groupHeaderTag("Kitchen")).assertTextContains("Kitchen (1)")
+    }
+
+    @Test
+    fun assignmentLabelsShowYouAMemberOrNothing() {
+        val mike = app.otherMember(TestUser.MIKE)
+        val sarah = app.signInAs(TestUser.SARAH)
+        app.seed.household("home", "Home", mapOf(sarah to "Sarah", mike.uid to "Mike"))
+        app.clock.setTo(today)
+        launchIntoChoreMaker()
+
+        createChore("Dishes") { compose.pickOption(ASSIGNEE_PICKER_TAG, "Sarah (you)") }
+        createChore("Trash") { compose.pickOption(ASSIGNEE_PICKER_TAG, "Mike") }
+        createChore("Recycling") {}
+
+        expectRow("Dishes", "One-time | Due Wed, Mar 17 | You")
+        expectRow("Trash", "One-time | Due Wed, Mar 17 | Mike")
+        expectRow("Recycling", "One-time | Due Wed, Mar 17")
+    }
+
+    @Test
+    fun editingTheScheduleRefreshesTheSuggestionButAChosenDateSticks() {
+        startInHome()
+        createChore("Mop") {}
+
+        openChore("Mop")
+        compose.pickOption(REPEAT_PICKER_TAG, "Day of the month")
+        compose.pickOption(DAY_OF_MONTH_PICKER_TAG, "1")
+        compose.onNodeWithTag(DUE_DATE_TEXT_TAG).assertTextEquals("Thu, Apr 1")
+        compose.onNodeWithTag(CHANGE_DUE_DATE_TAG).performScrollTo().performClick()
+        compose.typeIntoDatePicker(LocalDate.of(2027, 5, 1))
+        compose.onNodeWithText("OK").performClick()
+        compose.pickOption(DAY_OF_MONTH_PICKER_TAG, "15")
+        compose.onNodeWithTag(DUE_DATE_TEXT_TAG).assertTextEquals("Sat, May 1")
+        save()
+
+        expectRow("Mop", "Monthly on the 15th | Due Sat, May 1")
+    }
+
+    @Test
+    fun roomsCanBeRenamedAndDeletingOneMovesItsChoresToNoRoom() {
+        startInHome()
+        app.seed.document("households/home/rooms/kitchen", mapOf("name" to "Kitchen"))
+        seedChore("dishes", "Dishes", roomId = "kitchen")
+        compose.waitFor(hasTestTag(roomMenuTag("Kitchen")))
+
+        compose.onNodeWithTag(roomMenuTag("Kitchen")).performClick()
+        compose.onNodeWithText("Rename").performClick()
+        compose.onNodeWithTag(ROOM_NAME_FIELD_TAG).performTextReplacement("Galley")
+        compose.onNodeWithText("Save room").performClick()
+        compose.waitFor(hasTestTag(roomMenuTag("Galley")))
+
+        compose.onNodeWithTag(roomMenuTag("Galley")).performClick()
+        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithText("Delete room").performClick()
+
+        compose.waitForInList(hasTestTag(groupHeaderTag("No room")))
+        compose.onNodeWithTag(groupHeaderTag("Galley")).assertDoesNotExist()
+        assertNull(read("households/home/chores/dishes").getString("roomId"))
+    }
+
+    @Test
+    fun deletingAChoreHidesItAndKeepsTheRecordForEighteenMonths() {
+        startInHome()
+        seedChore("dishes", "Dishes")
+        compose.waitForInList(hasTestTag(choreRowTag("Dishes")))
+
+        openChore("Dishes")
+        compose.onNodeWithTag(DELETE_CHORE_TAG).performScrollTo().performClick()
+        compose.onNodeWithTag(CONFIRM_DELETE_CHORE_TAG).performClick()
+
+        compose.waitForGone(hasTestTag(choreRowTag("Dishes")))
+        val deleted = read("households/home/chores/dishes")
+        val deletedAt = checkNotNull(deleted.getTimestamp("deletedAt")).toDate().toInstant().atZone(ZoneId.of("UTC"))
+        val expiresAt = checkNotNull(deleted.getTimestamp("expiresAt")).toDate().toInstant().atZone(ZoneId.of("UTC"))
+        assertEquals(deletedAt.plusMonths(18), expiresAt)
+    }
+
+    @Test
+    fun retiredOneTimeChoresWaitInACollapsedFinishedGroup() {
+        startInHome()
+        seedChore("gutters", "Gutters", active = false)
+
+        compose.waitForInList(hasTestTag(groupHeaderTag("Finished")))
+        compose.onNodeWithTag(choreRowTag("Gutters")).assertDoesNotExist()
+        compose.waitForInList(hasTestTag(groupHeaderTag("Finished"))).performClick()
+        compose.waitForInList(hasTestTag(choreRowTag("Gutters"))).assertIsDisplayed()
+    }
+
+    @Test
+    fun offlineTheCreateButtonsAreDisabled() {
+        startInHome()
+
+        app.goOffline()
+
+        compose.waitFor(hasText("Not connected. Changes are paused."), timeoutMillis = 20_000)
+        compose.onNodeWithText("New chore").assertIsNotEnabled()
+        compose.onNodeWithText("New room").assertIsNotEnabled()
+    }
+
+    private fun startInHome(): String {
+        val sarah = app.signInAs(TestUser.SARAH)
+        app.seed.household("home", "Home", mapOf(sarah to "Sarah"))
+        app.clock.setTo(today)
+        launchIntoChoreMaker()
+        return sarah
+    }
+
+    private fun launchIntoChoreMaker() {
+        app.launch()
+        compose.waitFor(isTab("Chore Maker"))
+        compose.onTab("Chore Maker").performClick()
+        compose.waitFor(hasText("New chore"))
+    }
+
+    private fun createChore(name: String, settings: () -> Unit) {
+        compose.onNodeWithText("New chore").performClick()
+        compose.onNodeWithTag(CHORE_NAME_FIELD_TAG).performTextReplacement(name)
+        settings()
+        save()
+        compose.waitForInList(hasTestTag(choreRowTag(name)))
+    }
+
+    private fun openChore(name: String) {
+        compose.waitForInList(hasTestTag(choreRowTag(name))).performClick()
+        compose.waitFor(hasText("Edit chore"))
+    }
+
+    private fun save() {
+        compose.onNodeWithTag(SAVE_CHORE_TAG).performScrollTo().press()
+        compose.waitForGone(hasTestTag(SAVE_CHORE_TAG))
+    }
+
+    private fun expectRow(name: String, details: String) {
+        compose.waitForInList(hasTestTag(choreRowTag(name)) and hasText(details))
+    }
+
+    private fun seedChore(id: String, name: String, roomId: String? = null, active: Boolean = true) {
+        app.seed.document(
+            "households/home/chores/$id",
+            mapOf(
+                "name" to name,
+                "roomId" to roomId,
+                "assignedTo" to null,
+                "schedule" to mapOf("type" to "once"),
+                "dueDate" to today.toString(),
+                "active" to active,
+                "vacationRule" to "ask",
+            ),
+        )
+    }
+
+    private fun read(path: String) = read(app.firestore, path)
+
+    private fun read(firestore: FirebaseFirestore, path: String) = await(firestore.document(path).get(Source.SERVER)).also {
+        assertNotNull("$path should exist", it.data)
+    }
+}
