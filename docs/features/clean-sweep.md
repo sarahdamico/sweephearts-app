@@ -1,0 +1,62 @@
+# The Clean Sweep
+
+**Status:** Specified, not yet built. New feature; nothing in the current code.
+
+## Overview
+
+A year-end review of the household's chores, built to help reorganize the schedule for the coming
+year: which chores keep getting skipped or pushed, which should happen more or less often, and which
+are really done on a different day than scheduled. It opens with "When the dust settles…" and ends
+with concrete suggestions that can be applied in one tap.
+
+## Availability
+
+- Unlocks on **December 24** (phone's local date) for the current calendar year. Not viewable before.
+- Covers January 1 through December 31 of that year, using history up to the day it's viewed.
+- From Dec 24 through Jan 31 a card on the [Chores tab](chores.md) says "The Clean Sweep is here",
+  dismissible per user.
+- [Settings](settings.md) has a **The Clean Sweep** entry that opens the most recent unlocked one:
+  this year's from Dec 24, otherwise last year's while its history lasts (18 months).
+- Household-wide: every member sees the same report.
+
+## Data used
+
+- Every chore's history for the year, including deleted chores ([chore-maker.md](chore-maker.md#deleting)).
+- Completion dates use `doneOn`, the day it was actually done, so backdated entries count on the right
+  day.
+- Vacation moves are excluded from every count and rule below.
+- An **occurrence** is closed by one `completed` or `skipped` entry. An occurrence counts as
+  **pushed** if at least one Push happened between it and the previous occurrence.
+
+## Layout
+
+One scrolling page, in this order.
+
+1. **When the dust settles…** Headline numbers for the year: chores done, % done on time (on or
+   before the due date), skips, pushes, backdates, and days on vacation.
+2. **Suggestions.** The reorganizing advice, most impactful first (see below). Each card explains
+   why, in plain numbers, and has **Apply** and **Dismiss**.
+3. **Chore by chore.** Every chore with any history this year, alphabetical: times done, skipped,
+   pushed, backdated, and average days late. Deleted chores are marked "(deleted)".
+
+## Suggestions
+
+Only for chores that still exist and had at least 4 occurrences in the year. A chore gets at most
+one suggestion of each kind. **Apply** asks for confirmation, then edits the chore and records nothing
+in its history (the schedule changes, not an occurrence). Thresholds are starting values to tune.
+
+| Kind | Fires when | Suggests |
+|---|---|---|
+| **Less often** | Skipped + pushed occurrences ≥ 50% of occurrences. | The interval it was actually done at: the median days between completions. |
+| **More often** | Due now used on ≥ 30% of occurrences, or the median days between completions ≤ 75% of the scheduled interval. | The median days between completions. |
+| **Different day** | Days-of-the-week chore where ≥ 60% of completions fell on one weekday other than a scheduled one. | Swap the scheduled weekday for the one it's actually done on. "Never gets done on Monday: done on Tuesday 9 times out of 12." |
+| **Different date** | Day-of-the-month or day-of-the-year chore done a median of 3 or more days late. | Move the date by that median. |
+| **Delete it?** | No completions at all, only skips and pushes. | Delete the chore. |
+| **Reassign** | Assigned chore whose completions were ≥ 70% by one other member. | Assign it to that member. |
+
+Converting an interval to a schedule: Every X days takes the median directly. Days of the week
+becomes every *round(median / 7)* weeks (at least 1) on the same weekdays. Day of the month and day
+of the year can't express other intervals, so they suggest switching to Every X days.
+
+Example card: "**Wipe baseboards** was skipped or pushed 7 of 10 times. You actually did it about
+every 6 weeks. **Change to every 6 weeks?**"

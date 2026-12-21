@@ -28,6 +28,7 @@ or correct each chore's history. Doing chores happens on the [Chores tab](chores
 | **Room** | Optional. Pick an existing room, or **+ New room** to create one without leaving the form. |
 | **Assigned to** | **Anyone** (default) or one household member. |
 | **Repeat** | One of the schedules below. |
+| **During vacations** | **Before**, **After**, **Before and after**, or **Ask** (default). See [vacations.md](vacations.md). If an upcoming vacation covers one of this chore's occurrences, the form also asks what to do for that vacation. |
 | **Due date** | Labelled "First due" when creating, "Next due" when editing. Pre-filled with the first date the schedule allows on or after today; editable. When editing, changing the schedule refreshes the suggestion, but the user can override it. |
 
 ### Schedules
@@ -51,6 +52,7 @@ and **Delete** buttons, then the chore's history, newest first. Each entry reads
 - "Skipped by Mike · Dec 18"
 - "Pushed by Sarah · Dec 21 → Dec 24"
 - "Made due now by Mike · Dec 30 → Dec 22"
+- "Moved for Beach trip · Jul 9 → Jul 14"
 
 Each entry has a delete action behind a confirmation. Deleting follows the
 [history rules](chores.md#history): removing the most recent entry restores the chore to how it was.

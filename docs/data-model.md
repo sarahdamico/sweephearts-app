@@ -46,7 +46,7 @@ Subcollections are listed in the feature that owns them:
 - `connectionTests/{uid}`: scratch document for the **Test connection** button
   ([households-and-pairing.md](features/households-and-pairing.md)).
 - `rooms/{roomId}`, `chores/{choreId}`, `chores/{choreId}/history/{entryId}`, `stores/{storeId}`,
-  and `shoppingItems/{itemId}`: below.
+  `shoppingItems/{itemId}`, `vacations/{vacationId}`, and `cleanSweeps/{year}`: below.
 
 ### `households/{householdId}/rooms/{roomId}`
 
@@ -77,6 +77,7 @@ Dates are calendar dates as `YYYY-MM-DD` strings in the phone's local time zone,
 | `schedule.month` | number | `dayOfYear` only. 1–12. |
 | `dueDate` | string | Next due date. For `once`, the date it's due. |
 | `active` | boolean | False once a `once` chore is completed or skipped. Only active chores appear on the Chores tab. |
+| `vacationRule` | string | `before`, `after`, `beforeAndAfter`, or `ask` (default). See [vacations.md](features/vacations.md). |
 | `deletedAt` | timestamp or absent | Set when the chore is deleted. Deleted chores are hidden everywhere in the app; the document and its history are kept for the year-end review. |
 | `expiresAt` | timestamp or absent | Deleted chores only: `deletedAt` + 18 months. A TTL policy deletes the chore document then; its history entries expire on their own `expiresAt`. |
 | `createdAt` | timestamp | |
@@ -84,12 +85,13 @@ Dates are calendar dates as `YYYY-MM-DD` strings in the phone's local time zone,
 
 ### `households/{householdId}/chores/{choreId}/history/{entryId}`
 
-One entry per completion, skip, or reschedule (Push or Due now). Entries are never edited, only
+One entry per completion, skip, push, due now, or vacation move. Entries are never edited, only
 created or deleted.
 
 | Field | Type | Notes |
 |---|---|---|
-| `type` | string | `completed`, `skipped`, or `rescheduled`. |
+| `type` | string | `completed`, `skipped`, `pushed`, `dueNow`, or `vacationMove`. |
+| `vacationId` | string or absent | `vacationMove` only. |
 | `doneOn` | string or absent | `completed` only: the date it was done (today or backdated). |
 | `byUid` | string | Who recorded it. |
 | `byName` | string | Their name at the time, so history still reads correctly after they leave. |
@@ -119,6 +121,30 @@ Managed on the [Shopping tab](features/shopping.md).
 | `checked` | boolean | Only true during a shopping trip. |
 | `createdAt` | timestamp | |
 | `createdBy` | string | uid |
+
+### `households/{householdId}/vacations/{vacationId}`
+
+Behavior: [vacations.md](features/vacations.md).
+
+| Field | Type | Notes |
+|---|---|---|
+| `name` | string | 1–40 characters. |
+| `startDate` | string | `YYYY-MM-DD`, first vacation day. |
+| `endDate` | string | `YYYY-MM-DD`, last vacation day (inclusive). |
+| `choices` | map: choreId → string | For every affected chore: `before`, `after`, `beforeAndAfter`, or `skip`. Copied from the chore's rule, or answered at setup for `ask` chores. Used by later next-due calculations. |
+| `originalDueDates` | map: choreId → string | Each affected chore's `dueDate` before the vacation moved it, for Edit and Cancel. |
+| `createdAt` | timestamp | |
+| `createdBy` | string | uid |
+
+### `households/{householdId}/cleanSweeps/{year}`
+
+Per-year state for [The Clean Sweep](features/clean-sweep.md). The report itself is computed from
+chore history on the phone, not stored.
+
+| Field | Type | Notes |
+|---|---|---|
+| `dismissedSuggestions` | array of string | `{choreId}:{kind}` for each dismissed or applied suggestion. |
+| `cardDismissedBy` | array of string | uids who dismissed the Chores-tab card. |
 
 ### `invites/{code}`
 
@@ -165,7 +191,9 @@ Changes that touch more than one document go in one batch or transaction so they
   their assigned chores in that household.
 - Rename yourself: `users/{uid}.name` + `members.{uid}.name` in every household (one batch; nobody
   belongs to anywhere near Firestore's 500-write batch limit of households).
-- Complete, skip, or reschedule a chore: the new `history` entry + the chore's `dueDate` / `active`.
+- Complete, skip, push, or make due now: the new `history` entry + the chore's `dueDate` / `active`.
+- Save, edit, or cancel a vacation: the `vacations` document + every affected chore's `dueDate` +
+  their `vacationMove` history entries (or deleting them, when undoing).
 - Undo, or delete the latest history entry: deleting the entry + restoring the chore.
 - Delete a room: setting `roomId` to null on its chores + deleting the room.
 - Delete a store: moving its items to Any store (`storeId` null, `position` after the last Any store

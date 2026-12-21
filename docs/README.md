@@ -8,11 +8,11 @@
 | [features/chores.md](features/chores.md) | The Chores tab: filters, layout, swipe actions (backdate / push / skip / due now), next due date, history rules |
 | [features/settings.md](features/settings.md) | The Settings tab: your name, household entry point, sign out, delete account |
 | [features/shopping.md](features/shopping.md) | The Shopping tab: store lists, store chips, manual ordering, duplicates, shopping trips and the one-shopper lock |
+| [features/vacations.md](features/vacations.md) | Vacations: per-chore vacation rules, setting up a vacation, how chores move, vacation days |
+| [features/clean-sweep.md](features/clean-sweep.md) | The Clean Sweep: year-end review unlocked Dec 24, stats, and one-tap schedule suggestions |
 | [features/households-and-pairing.md](features/households-and-pairing.md) | Sign-in, name, starting/joining/switching/leaving households, invites, account deletion |
 | [adr/0001-online-only-no-local-data.md](adr/0001-online-only-no-local-data.md) | Why the app keeps no local copy of data |
 | [adr/0002-google-sign-in-and-households.md](adr/0002-google-sign-in-and-households.md) | Why Google sign-in, and how household membership works |
-
-Being specified next: the year-end review of chore history, and vacation mode.
 
 Ideas for later, not yet specified:
 

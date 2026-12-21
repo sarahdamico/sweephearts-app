@@ -17,6 +17,9 @@ Chore Maker; this tab has no create or edit controls.
 - Completed chores disappear from this tab immediately. They are kept in the chore's history (see
   [History](#history)).
 
+On a [vacation](vacations.md) day the tab shows no chores, just "On vacation: *name*, back *date*".
+From Dec 24 through Jan 31 a dismissible card at the top opens [The Clean Sweep](clean-sweep.md).
+
 ## Filters
 
 Two independent controls at the top:
@@ -54,9 +57,9 @@ chore card to the right**, which uncovers action buttons on its left edge:
 |---|---|
 | **Done** (checkbox) | Records a completion dated today. |
 | **Backdate** | Calendar limited to today or earlier; records a completion on the chosen date. |
-| **Push** | Calendar limited to today or later; records a reschedule, and the due date becomes the chosen date. The schedule carries on from there. |
+| **Push** | Calendar limited to today or later, with vacation days greyed out; records a push, and the due date becomes the chosen date. The schedule carries on from there. |
 | **Skip** | Records a skip; the chore moves to its next occurrence. A skipped one-time chore is retired without being done and doesn't come back. |
-| **Due now** | Records a reschedule to today, so the chore shows under Today. |
+| **Due now** | Makes the chore due today, so it shows under Today. Not available on a vacation day. |
 
 After any action, show an **Undo** bar for about 5 seconds. Undo deletes the history entry the action
 created, which restores the chore exactly as it was.
@@ -73,6 +76,9 @@ When a chore is completed on date *D* (today, or the backdated date) or skipped 
 | Day of the month | First scheduled day of month after the later of *D* and the current due date. **Last day** is its own option. A numbered day the month doesn't have (e.g. the 31st) falls on that month's last day. |
 | Day of the year | First occurrence of the month and day after the later of *D* and the current due date. Feb 29 falls on Feb 28 in non-leap years. |
 
+If the result falls inside a [vacation](vacations.md), the chore's vacation rule (or the answer
+given when the vacation was set up) decides the date instead.
+
 Examples:
 
 - A Mon/Wed/Fri weekly chore due Wednesday and done Tuesday next comes due Friday.
@@ -84,7 +90,7 @@ Examples:
 
 ## History
 
-Every completion, skip, and reschedule (Push or Due now) is saved as a history entry on that chore: what happened, who did
+Every completion, skip, push, due now, and [vacation](vacations.md) move is saved as a history entry on that chore: what happened, who did
 it, when it was recorded, and the due date before and after. Entries are viewed and deleted from the
 chore's details in [Chore Maker](chore-maker.md#chore-details), and expire after 18 months.
 
