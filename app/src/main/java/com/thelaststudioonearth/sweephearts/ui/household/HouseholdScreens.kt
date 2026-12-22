@@ -135,7 +135,8 @@ fun JoinHouseholdScreen(state: HouseholdUiState, dataErrors: DataErrors, onJoin:
         OutlinedTextField(
             value = code,
             onValueChange = { code = it },
-            label = { Text("Code, like K7P-29X") },
+            label = { Text("Invite code") },
+            placeholder = { Text("K7P-29X") },
             singleLine = true,
             isError = (state.errorMessage ?: scanMessage) != null,
             supportingText = (state.errorMessage ?: scanMessage)?.let { message -> { Text(message) } },

@@ -21,6 +21,7 @@ import com.thelaststudioonearth.sweephearts.harness.isTab
 import com.thelaststudioonearth.sweephearts.harness.onTab
 import com.thelaststudioonearth.sweephearts.harness.waitFor
 import com.thelaststudioonearth.sweephearts.ui.onboarding.NAME_FIELD_TAG
+import com.thelaststudioonearth.sweephearts.ui.onboarding.SIGN_IN_ICON_TAG
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -121,6 +122,16 @@ class SignInAndNameTest {
 
         compose.waitFor(hasText("What should we call you?"))
         compose.onNodeWithTag(NAME_FIELD_TAG).assertTextContains("Sarah")
+    }
+
+    @Test
+    fun signInShowsTheIconAndNameWithoutABlurb() {
+        app.launch()
+
+        compose.waitFor(hasText("Sign in with Google"))
+        compose.onNodeWithTag(SIGN_IN_ICON_TAG).assertIsDisplayed()
+        compose.onNodeWithText("SweepHearts").assertIsDisplayed()
+        compose.onNodeWithText("Chores and shopping lists", substring = true).assertDoesNotExist()
     }
 
     @Test

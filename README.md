@@ -38,7 +38,11 @@ The project stays on the free Spark plan; nothing in setup needs billing
 ./gradlew assembleDebug        # build
 ./gradlew testDebugUnitTest    # unit tests
 ./gradlew installDebug         # install on a connected phone or running emulator
+./gradlew assembleBeta         # optimized APK for trying on a phone (debug-signed)
 ```
+
+The debug build is noticeably slower on a phone, because nothing in it is optimized. Use the beta
+build to judge how the app feels.
 
 On Windows, use `gradlew.bat`.
 

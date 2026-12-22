@@ -28,6 +28,14 @@ android {
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
+        // The build to put on phones for now: optimized like release, so screens such as the date
+        // picker aren't slowed down by debug mode, but signed with the debug key, which is the one
+        // registered for Google sign-in in Firebase.
+        create("beta") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

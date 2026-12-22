@@ -2,31 +2,35 @@ package com.thelaststudioonearth.sweephearts.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val PrimaryPink = Color(0xFFE91E63)
-val OnPrimaryPink = Color(0xFFFFFFFF)
-val PrimaryContainerPink = Color(0xFFFFD8E4)
-val OnPrimaryContainerPink = Color(0xFF31111D)
+// SweepHearts' palette: calm slate neutrals and white cards, with a warm rose for the hearts.
 
-val SecondaryBerry = Color(0xFF9C27B0)
-val OnSecondaryBerry = Color(0xFFFFFFFF)
-val SecondaryContainerBerry = Color(0xFFF3E5F5)
-val OnSecondaryContainerBerry = Color(0xFF4A148C)
+val Rose = Color(0xFFD94F70)
+val RoseDark = Color(0xFFB93B5B)
+val RoseLight = Color(0xFFFCE7EC)
+val RoseInk = Color(0xFF7A1F35)
 
-val TertiaryCoral = Color(0xFFFF5722)
-val OnTertiaryCoral = Color(0xFFFFFFFF)
-val TertiaryContainerCoral = Color(0xFFFFCCBC)
-val OnTertiaryContainerCoral = Color(0xFF3E2723)
+val Ocean = Color(0xFF0B496B)
+val OceanLight = Color(0xFFE6F0F5)
 
-val LightBackground = Color(0xFFFFF8F9)
-val LightOnBackground = Color(0xFF201A1C)
-val LightSurface = Color(0xFFFFF8F9)
-val LightOnSurface = Color(0xFF201A1C)
-val LightSurfaceVariant = Color(0xFFF2DDE1)
-val LightOnSurfaceVariant = Color(0xFF514347)
+val Apricot = Color(0xFFF37C40)
+val ApricotLight = Color(0xFFFEF2ED)
 
-val DarkBackground = Color(0xFF141213)
-val DarkOnBackground = Color(0xFFE6E1E3)
-val DarkSurface = Color(0xFF141213)
-val DarkOnSurface = Color(0xFFE6E1E3)
-val DarkSurfaceVariant = Color(0xFF514347)
-val DarkOnSurfaceVariant = Color(0xFFD5C2C6)
+val Slate50 = Color(0xFFF8FAFC)
+val Slate100 = Color(0xFFF1F5F9)
+val Slate200 = Color(0xFFE2E8F0)
+val Slate300 = Color(0xFFCBD5E1)
+val Slate400 = Color(0xFF94A3B8)
+val Slate500 = Color(0xFF64748B)
+val Slate600 = Color(0xFF475569)
+val Slate900 = Color(0xFF0F172A)
+
+/** Colors that mean something, for badges and actions. */
+object Tone {
+    val Green = Color(0xFF2F9E44)
+    val Red = Color(0xFFE03131)
+    val Blue = Color(0xFF1C7ED6)
+    val Orange = Color(0xFFE8590C)
+    val Violet = Color(0xFF7048E8)
+    val Teal = Color(0xFF0C8599)
+    val Gray = Color(0xFF64748B)
+}

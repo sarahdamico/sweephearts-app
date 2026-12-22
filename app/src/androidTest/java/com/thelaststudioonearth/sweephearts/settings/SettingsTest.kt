@@ -1,6 +1,7 @@
 package com.thelaststudioonearth.sweephearts.settings
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -18,6 +19,7 @@ import com.thelaststudioonearth.sweephearts.harness.await
 import com.thelaststudioonearth.sweephearts.harness.isTab
 import com.thelaststudioonearth.sweephearts.harness.onTab
 import com.thelaststudioonearth.sweephearts.harness.waitFor
+import com.thelaststudioonearth.sweephearts.ui.settings.ABOUT_TAG
 import com.thelaststudioonearth.sweephearts.ui.settings.APP_VERSION_TAG
 import com.thelaststudioonearth.sweephearts.ui.settings.CHANGE_NAME_TAG
 import com.thelaststudioonearth.sweephearts.ui.settings.SETTINGS_NAME_FIELD_TAG
@@ -43,14 +45,22 @@ class SettingsTest {
         signInToHome()
         openSettings()
 
-        val tops = listOf("Your name", "Household", "Account", "Sign out", "Delete account").map {
-            compose.onNodeWithText(it).performScrollTo().fetchSemanticsNode().boundsInRoot.top
+        // Measured without scrolling, so every position comes from the same scroll offset. The page
+        // is a plain scrolling column, so items below the fold are laid out too. Their bounds are
+        // clipped to the screen, so this reads the unclipped position instead.
+        val tops = listOf("Your name", "Household", "Current household", "Vacations", "Account", "Sign out", "Delete account").map {
+            compose.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y
         }
         assertEquals(tops.sorted(), tops)
         compose.onNodeWithText("Sarah").assertIsDisplayed()
         // Once in the household switcher above the tabs, once as Settings' household.
         assertEquals(2, compose.onAllNodesWithText("Home").fetchSemanticsNodes().size)
-        compose.onNodeWithTag(APP_VERSION_TAG).performScrollTo().assertIsDisplayed()
+        // The version isn't advertised on the page; it's in About, with the studio.
+        compose.onNodeWithTag(APP_VERSION_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(ABOUT_TAG).performScrollTo().performClick()
+        compose.onNodeWithTag(APP_VERSION_TAG).assertTextContains("Version", substring = true)
+        compose.onNodeWithText("Made by thelaststudioonearth").assertIsDisplayed()
+        compose.onNodeWithText("Close").performClick()
         for (gone in listOf("Completed Chores", "Store Management", "Make Rooms", "Make Stores", "Pair Code", "Test Firebase Connection")) {
             compose.onNodeWithText(gone, substring = true).assertDoesNotExist()
         }

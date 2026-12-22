@@ -1,0 +1,107 @@
+package com.thelaststudioonearth.sweephearts.ui.design
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.thelaststudioonearth.sweephearts.ui.theme.Tone
+
+/**
+ * The app's card: white, a hairline border, and a soft shadow. Pass [onClick] for a card that opens
+ * something.
+ */
+@Composable
+fun SweepCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    contentPadding: PaddingValues = PaddingValues(16.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    val elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    val body: @Composable ColumnScope.() -> Unit = { Column(Modifier.padding(contentPadding), content = content) }
+    if (onClick == null) {
+        Card(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, colors = colors, border = border, elevation = elevation, content = body)
+    } else {
+        Card(onClick, modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, colors = colors, border = border, elevation = elevation, content = body)
+    }
+}
+
+/**
+ * A small rounded label, tinted with [tone]: a room, a person, an amount. [icon] goes before the
+ * text when there is one.
+ */
+@Composable
+fun Pill(text: String, modifier: Modifier = Modifier, tone: Color = Tone.Gray, icon: ImageVector? = null) {
+    Surface(modifier, shape = CircleShape, color = tone.copy(alpha = PILL_TINT), contentColor = tone) {
+        Row(
+            Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp))
+            Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** A row of pills that wraps onto more lines when it runs out of room. */
+@Composable
+fun PillRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    FlowRow(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) { content() }
+}
+
+/**
+ * A quiet heading over a group of cards. It is drawn in capitals, but screen readers get [text] as
+ * written, because some of them spell out all-caps words letter by letter.
+ */
+@Composable
+fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text.uppercase(),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(top = 8.dp, bottom = 2.dp).clearAndSetSemantics {
+            this.text = AnnotatedString(text)
+            heading()
+        },
+    )
+}
+
+/** A page's title, the same size and spacing on every screen. */
+@Composable
+fun PageTitle(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface, modifier = modifier.fillMaxWidth())
+}
+
+// How strongly a pill is tinted with its tone, so the text on it stays readable.
+private const val PILL_TINT = 0.12f

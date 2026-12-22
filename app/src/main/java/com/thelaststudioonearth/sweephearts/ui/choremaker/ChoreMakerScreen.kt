@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -84,7 +85,8 @@ fun ChoreMakerScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Chore Maker", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            // The selected tab already says where this is, so the page has no title.
+            Spacer(Modifier.weight(1f))
             OutlinedButton(onClick = { viewModel.clearError(); newRoom = true }, enabled = canWrite) { Text("New room") }
             Button(onClick = { viewModel.clearError(); creating = true }, enabled = canWrite) { Text("New chore") }
         }
