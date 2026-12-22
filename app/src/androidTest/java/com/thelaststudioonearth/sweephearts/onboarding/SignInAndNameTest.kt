@@ -26,6 +26,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import com.thelaststudioonearth.sweephearts.harness.press
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -81,9 +82,11 @@ class SignInAndNameTest {
         compose.waitFor(hasTestTag(NAME_FIELD_TAG))
 
         compose.onNodeWithTag(NAME_FIELD_TAG).performTextReplacement("   ")
-        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.onNodeWithText("Save").performScrollTo().press()
 
-        compose.onNodeWithText("Enter your name.").assertIsDisplayed()
+        // The keyboard is still sliding in and moving the form, so the error is scrolled to first.
+        compose.waitFor(hasText("Enter your name."))
+        compose.onNodeWithText("Enter your name.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("What should we call you?").assertIsDisplayed()
         assertProfileNotCreated()
     }
@@ -95,9 +98,10 @@ class SignInAndNameTest {
         compose.waitFor(hasTestTag(NAME_FIELD_TAG))
 
         compose.onNodeWithTag(NAME_FIELD_TAG).performTextReplacement("a".repeat(41))
-        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.onNodeWithText("Save").performScrollTo().press()
 
-        compose.onNodeWithText("Use 40 characters or fewer.").assertIsDisplayed()
+        compose.waitFor(hasText("Use 40 characters or fewer."))
+        compose.onNodeWithText("Use 40 characters or fewer.").performScrollTo().assertIsDisplayed()
         assertProfileNotCreated()
     }
 

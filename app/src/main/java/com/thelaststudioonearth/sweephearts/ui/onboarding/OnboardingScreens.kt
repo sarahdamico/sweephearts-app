@@ -33,7 +33,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import com.thelaststudioonearth.sweephearts.R
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.getValue
@@ -80,17 +79,11 @@ private const val LOADING_BREATH_MS = 900
 
 const val SIGN_IN_ICON_TAG = "signInIcon"
 
-/** The app icon as the launcher shows it: the broom-and-heart over its rose tile. */
+/** The app icon's art: the heart, house, and broom on their rounded teal tile. */
 @Composable
 fun AppIcon(modifier: Modifier = Modifier) {
-    Box(modifier.clip(MaterialTheme.shapes.extraLarge)) {
-        Image(painterResource(R.drawable.ic_launcher_background), contentDescription = null, modifier = Modifier.matchParentSize())
-        // The foreground is drawn for a 108dp canvas with a margin for launcher masks, so it's scaled up to fill the tile.
-        Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = "SweepHearts", modifier = Modifier.matchParentSize().scale(ICON_FOREGROUND_SCALE))
-    }
+    Image(painterResource(R.drawable.app_icon_art), contentDescription = "SweepHearts", modifier = modifier)
 }
-
-private const val ICON_FOREGROUND_SCALE = 1.5f
 
 @Composable
 fun SignInScreen(state: SignInUiState, dataErrors: DataErrors, onSignIn: () -> Unit) {
