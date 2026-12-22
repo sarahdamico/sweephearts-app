@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -54,6 +55,7 @@ fun SweepCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(16.dp),
+    shape: Shape = MaterialTheme.shapes.medium,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -61,9 +63,9 @@ fun SweepCard(
     val elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     val body: @Composable ColumnScope.() -> Unit = { Column(Modifier.padding(contentPadding), content = content) }
     if (onClick == null) {
-        Card(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, colors = colors, border = border, elevation = elevation, content = body)
+        Card(modifier.fillMaxWidth(), shape = shape, colors = colors, border = border, elevation = elevation, content = body)
     } else {
-        Card(onClick, modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, colors = colors, border = border, elevation = elevation, content = body)
+        Card(onClick, modifier.fillMaxWidth(), shape = shape, colors = colors, border = border, elevation = elevation, content = body)
     }
 }
 
