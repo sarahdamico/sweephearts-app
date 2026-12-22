@@ -93,6 +93,7 @@ class KidsTest {
         compose.onNodeWithTag(KID_TO_DO_TAG).assertIsDisplayed()
         compose.onNode(isTab("Chores")).assertDoesNotExist()
         compose.onNode(isTab("Shopping")).assertDoesNotExist()
+        compose.onNode(isTab("History")).assertDoesNotExist()
         compose.onNodeWithTag(CENTER_TAB_TAG).performClick()
         compose.waitFor(hasTestTag(KID_MESSAGES_TAG))
         compose.onTab("Wallet").performClick()

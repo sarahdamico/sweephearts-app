@@ -10,7 +10,7 @@ the app behaves when it can't reach Firebase.
 ## Navigation
 
 - Bottom navigation, in order: **Chores** (opens by default), **Kids** (only when the household has
-  kids; see [kids-mode.md](kids-mode.md)), **Shopping**, **Settings**. Tab pages have no titles,
+  kids; see [kids-mode.md](kids-mode.md)), **[History](history.md)**, **Shopping**, **Settings**. Tab pages have no titles,
   because the selected tab shows where you are.
 - The [Chore Maker](chore-maker.md) opens from Settings.
 - Each tab remembers the page you were on. Tapping the tab that's already showing goes back to its
