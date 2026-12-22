@@ -2,6 +2,10 @@ package com.thelaststudioonearth.sweephearts.choremaker
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
@@ -17,6 +21,9 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
 import com.thelaststudioonearth.sweephearts.harness.FailureDiagnostics
 import com.thelaststudioonearth.sweephearts.harness.press
+import com.thelaststudioonearth.sweephearts.harness.expandChoreGroup
+import com.thelaststudioonearth.sweephearts.harness.findChoreInMaker
+import com.thelaststudioonearth.sweephearts.harness.openChoreMaker
 import com.thelaststudioonearth.sweephearts.harness.waitForInList
 import com.thelaststudioonearth.sweephearts.harness.SweepHeartsTestRule
 import com.thelaststudioonearth.sweephearts.harness.TestUser
@@ -30,6 +37,7 @@ import com.thelaststudioonearth.sweephearts.harness.waitForGone
 import com.thelaststudioonearth.sweephearts.ui.choremaker.ASSIGNEE_PICKER_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.CHANGE_DUE_DATE_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.CHORE_NAME_FIELD_TAG
+import com.thelaststudioonearth.sweephearts.ui.choremaker.CHORE_SEARCH_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.CONFIRM_DELETE_CHORE_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.DAY_OF_MONTH_PICKER_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.DETAILS_DELETE_CHORE_TAG
@@ -200,7 +208,6 @@ class ChoreMakerTest {
     fun deletingAChoreHidesItAndKeepsTheRecordForEighteenMonths() {
         startInHome()
         seedChore("dishes", "Dishes")
-        compose.waitForInList(hasTestTag(choreRowTag("Dishes")))
 
         openChore("Dishes")
         compose.onNodeWithTag(DETAILS_DELETE_CHORE_TAG).performClick()
@@ -225,6 +232,58 @@ class ChoreMakerTest {
     }
 
     @Test
+    fun everyGroupStartsCollapsedAndOpensOnTap() {
+        startInHome()
+        app.seed.document("households/home/rooms/kitchen", mapOf("name" to "Kitchen"))
+        seedChore("dishes", "Dishes", roomId = "kitchen")
+        seedChore("recycling", "Recycling")
+
+        compose.waitForInList(hasTestTag(groupHeaderTag("Kitchen")) and hasText("Kitchen (1)", substring = true))
+        compose.waitForInList(hasTestTag(groupHeaderTag("No room")) and hasContentDescription("Expand"))
+        compose.onNodeWithTag(choreRowTag("Dishes")).assertDoesNotExist()
+        compose.onNodeWithTag(choreRowTag("Recycling")).assertDoesNotExist()
+
+        compose.expandChoreGroup("Kitchen")
+        compose.waitForInList(hasTestTag(choreRowTag("Dishes"))).assertIsDisplayed()
+        compose.onNodeWithTag(choreRowTag("Recycling")).assertDoesNotExist()
+    }
+
+    @Test
+    fun searchShowsMatchingChoresFromEveryGroupAndClearingItCollapsesThemAgain() {
+        startInHome()
+        app.seed.document("households/home/rooms/kitchen", mapOf("name" to "Kitchen"))
+        app.seed.document("households/home/rooms/bathroom", mapOf("name" to "Bathroom"))
+        seedChore("counters", "Wipe counters", roomId = "kitchen")
+        seedChore("dishes", "Dishes", roomId = "kitchen")
+        seedChore("mirror", "Wipe mirror", roomId = "bathroom")
+        seedChore("car", "Wash car")
+        compose.waitForInList(hasTestTag(groupHeaderTag("No room")))
+
+        compose.onNodeWithTag(CHORE_SEARCH_TAG).performTextReplacement("WIPE")
+
+        compose.waitForInList(hasTestTag(choreRowTag("Wipe mirror"))).assertIsDisplayed()
+        compose.waitForInList(hasTestTag(choreRowTag("Wipe counters"))).assertIsDisplayed()
+        compose.onNodeWithTag(choreRowTag("Dishes")).assertDoesNotExist()
+        compose.onNodeWithTag(groupHeaderTag("No room")).assertDoesNotExist()
+
+        compose.onNodeWithTag(CHORE_SEARCH_TAG).performTextReplacement("vacuum")
+        compose.waitFor(hasText("No chores match \"vacuum\"."))
+
+        compose.onNodeWithContentDescription("Clear search").performClick()
+        compose.waitForInList(hasTestTag(groupHeaderTag("No room")) and hasContentDescription("Expand"))
+        compose.onNodeWithTag(choreRowTag("Wipe mirror")).assertDoesNotExist()
+    }
+
+    @Test
+    fun theChoreMakerOpensFromSettingsAndIsNoLongerATab() {
+        startInHome()
+
+        compose.onNode(hasText("Chore Maker") and isHeading()).assertIsDisplayed()
+        compose.onNode(isTab("Chore Maker")).assertDoesNotExist()
+        compose.onTab("Settings").assertIsSelected()
+    }
+
+    @Test
     fun offlineTheCreateButtonsAreDisabled() {
         startInHome()
 
@@ -245,8 +304,7 @@ class ChoreMakerTest {
 
     private fun launchIntoChoreMaker() {
         app.launch()
-        compose.waitFor(isTab("Chore Maker"))
-        compose.onTab("Chore Maker").performClick()
+        compose.openChoreMaker()
         compose.waitFor(hasText("New chore"))
     }
 
@@ -255,11 +313,11 @@ class ChoreMakerTest {
         compose.onNodeWithTag(CHORE_NAME_FIELD_TAG).performTextReplacement(name)
         settings()
         save()
-        compose.waitForInList(hasTestTag(choreRowTag(name)))
+        compose.findChoreInMaker(name)
     }
 
     private fun openChore(name: String) {
-        compose.waitForInList(hasTestTag(choreRowTag(name))).performClick()
+        compose.findChoreInMaker(name).performClick()
         compose.waitFor(hasTestTag(EDIT_CHORE_TAG))
     }
 
@@ -275,6 +333,7 @@ class ChoreMakerTest {
     }
 
     private fun expectRow(name: String, details: String) {
+        compose.findChoreInMaker(name)
         compose.waitForInList(hasTestTag(choreRowTag(name)) and hasText(details))
     }
 

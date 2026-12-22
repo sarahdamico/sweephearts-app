@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,6 +14,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -31,7 +32,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,6 +39,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -50,6 +52,7 @@ import com.thelaststudioonearth.sweephearts.ui.household.HouseholdViewer
 import java.time.LocalDate
 
 const val ROOM_NAME_FIELD_TAG = "roomNameField"
+const val CHORE_SEARCH_TAG = "choreSearch"
 
 fun choreRowTag(choreName: String) = "choreRow:$choreName"
 
@@ -76,42 +79,59 @@ fun ChoreMakerScreen(
     var newRoom by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<HouseholdRoom?>(null) }
     var deletingRoom by remember { mutableStateOf<HouseholdRoom?>(null) }
-    // Finished starts collapsed; every other group starts open.
-    val collapsed = remember { mutableStateMapOf(FINISHED_TITLE to true) }
+    // Every group starts collapsed, so a long list opens as a short list of rooms. Saved so the
+    // groups stay as they were after opening a chore and coming back.
+    var expanded by rememberSaveable { mutableStateOf(setOf<String>()) }
+    var search by rememberSaveable { mutableStateOf("") }
+    val isSearching = search.isNotBlank()
 
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // The selected tab already says where this is, so the page has no title.
-            Spacer(Modifier.weight(1f))
-            OutlinedButton(onClick = { viewModel.clearError(); newRoom = true }, enabled = canWrite) { Text("New room") }
-            Button(onClick = { viewModel.clearError(); creating = true }, enabled = canWrite) { Text("New chore") }
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Chore Maker", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { viewModel.clearError(); newRoom = true }, enabled = canWrite, modifier = Modifier.weight(1f)) { Text("New room") }
+                Button(onClick = { viewModel.clearError(); creating = true }, enabled = canWrite, modifier = Modifier.weight(1f)) { Text("New chore") }
+            }
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                placeholder = { Text("Search chores") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = if (search.isEmpty()) {
+                    null
+                } else {
+                    { IconButton(onClick = { search = "" }) { Icon(Icons.Default.Close, contentDescription = "Clear search") } }
+                },
+                singleLine = true,
+                shape = MaterialTheme.shapes.extraLarge,
+                modifier = Modifier.fillMaxWidth().testTag(CHORE_SEARCH_TAG),
+            )
         }
         val loaded = chores
         if (loaded == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         } else {
-            val groups = groupChores(loaded, rooms)
-            if (groups.isEmpty()) {
-                Text(
+            val allGroups = groupChores(loaded, rooms)
+            val groups = searchChores(allGroups, search)
+            when {
+                allGroups.isEmpty() -> Text(
                     "No chores yet. Add rooms and chores with the buttons above.",
                     modifier = Modifier.padding(16.dp),
                 )
+                groups.isEmpty() -> Text("No chores match \"${search.trim()}\".", modifier = Modifier.padding(16.dp))
             }
             val memberNames = members.associate { it.uid to it.name }
             val today = viewModel.today()
             LazyColumn(Modifier.fillMaxSize()) {
                 groups.forEach { group ->
-                    val isCollapsed = collapsed[group.title] == true
+                    // While searching, every group with a match is open so the matches show.
+                    val isCollapsed = !isSearching && group.title !in expanded
                     item(key = "header:${group.kind}:${group.room?.id ?: group.title}") {
                         GroupHeader(
                             group = group,
                             isCollapsed = isCollapsed,
                             canWrite = canWrite,
-                            onToggle = { collapsed[group.title] = !isCollapsed },
+                            onToggle = { if (!isSearching) expanded = if (isCollapsed) expanded + group.title else expanded - group.title },
                             onRename = { renaming = group.room },
                             onDelete = { deletingRoom = group.room },
                         )
@@ -161,8 +181,6 @@ fun ChoreMakerScreen(
         )
     }
 }
-
-private const val FINISHED_TITLE = "Finished"
 
 @Composable
 private fun GroupHeader(

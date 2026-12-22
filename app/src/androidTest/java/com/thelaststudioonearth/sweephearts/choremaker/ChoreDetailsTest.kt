@@ -13,6 +13,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.Source
 import com.thelaststudioonearth.sweephearts.harness.FailureDiagnostics
+import com.thelaststudioonearth.sweephearts.harness.openChoreMaker
+import com.thelaststudioonearth.sweephearts.harness.findChoreInMaker
 import com.thelaststudioonearth.sweephearts.harness.SweepHeartsTestRule
 import com.thelaststudioonearth.sweephearts.harness.TestUser
 import com.thelaststudioonearth.sweephearts.harness.await
@@ -22,7 +24,6 @@ import com.thelaststudioonearth.sweephearts.harness.waitForGone
 import com.thelaststudioonearth.sweephearts.harness.waitForInList
 import com.thelaststudioonearth.sweephearts.ui.choremaker.CONFIRM_DELETE_ENTRY_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.EDIT_CHORE_TAG
-import com.thelaststudioonearth.sweephearts.ui.choremaker.choreRowTag
 import com.thelaststudioonearth.sweephearts.ui.choremaker.deleteHistoryEntryTag
 import com.thelaststudioonearth.sweephearts.ui.choremaker.historyEntryTag
 import org.junit.Assert.assertEquals
@@ -110,8 +111,7 @@ class ChoreDetailsTest {
     fun deletingTheLatestEntryOfARetiredOneTimeChoreReactivatesIt() {
         start(schedule = mapOf("type" to "once"), active = false)
         entry("e1", "completed", minutesAgo = 5, before = "2027-03-17", after = null, doneOn = "2027-03-17")
-        compose.onTab("Chore Maker").performClick()
-        compose.waitForInList(hasText("Finished (1)")).performClick()
+        // A search finds a chore in the Finished group too.
         openDetails()
 
         deleteEntry(0)
@@ -150,7 +150,7 @@ class ChoreDetailsTest {
             ),
         )
         app.launch()
-        compose.waitFor(isNavigationTab("Chore Maker"))
+        compose.waitFor(isNavigationTab("Settings"))
     }
 
     private fun entry(id: String, type: String, minutesAgo: Long, before: String, after: String?, doneOn: String? = null) {
@@ -171,9 +171,8 @@ class ChoreDetailsTest {
     }
 
     private fun openDetails() {
-        compose.onTab("Chore Maker").performClick()
-        compose.waitFor(hasTestTag(choreRowTag("Water plants")))
-        compose.onNodeWithTag(choreRowTag("Water plants")).performClick()
+        compose.openChoreMaker()
+        compose.findChoreInMaker("Water plants").performClick()
         compose.waitFor(hasTestTag(EDIT_CHORE_TAG))
     }
 

@@ -22,6 +22,7 @@ import com.thelaststudioonearth.sweephearts.harness.TestUser
 import com.thelaststudioonearth.sweephearts.harness.await
 import com.thelaststudioonearth.sweephearts.harness.isTab
 import com.thelaststudioonearth.sweephearts.harness.onTab
+import com.thelaststudioonearth.sweephearts.harness.openChoreMaker
 import com.thelaststudioonearth.sweephearts.harness.waitFor
 import com.thelaststudioonearth.sweephearts.harness.waitForGone
 import com.thelaststudioonearth.sweephearts.HOUSEHOLD_SWITCHER_TAG
@@ -57,7 +58,39 @@ class ShellTest {
 
         compose.waitFor(isTab("Chores"))
         compose.onTab("Chores").assertIsSelected()
-        val lefts = listOf("Chores", "Chore Maker", "Shopping", "Settings")
+        val lefts = listOf("Chores", "Shopping", "Settings")
+            .map { compose.onTab(it).fetchSemanticsNode().boundsInRoot.left }
+        assertEquals(lefts.sorted(), lefts)
+        // The Chore Maker lives in Settings now.
+        compose.onNode(isTab("Chore Maker")).assertDoesNotExist()
+        compose.onNode(isTab("Kids")).assertDoesNotExist()
+    }
+
+    @Test
+    fun aTabKeepsItsPlaceAndTappingItAgainGoesBackToItsFirstPage() {
+        signInToHome()
+        app.launch()
+        compose.openChoreMaker()
+
+        compose.onTab("Chores").performClick()
+        compose.waitForGone(hasText("New chore"))
+        compose.onTab("Settings").performClick()
+        compose.waitFor(hasText("New chore"))
+
+        compose.onTab("Settings").performClick()
+        compose.waitFor(hasText("Delete account"))
+        compose.waitForGone(hasText("New chore"))
+    }
+
+    @Test
+    fun withKidsTheKidsTabSitsBetweenChoresAndShopping() {
+        val alex = app.otherMember(TestUser.ALEX)
+        val sarah = app.signInAs(TestUser.SARAH)
+        app.seed.household("home", "Home", mapOf(sarah to "Sarah", alex.uid to "Alex"), kids = listOf(alex.uid))
+        app.launch()
+
+        compose.waitFor(isTab("Kids"))
+        val lefts = listOf("Chores", "Kids", "Shopping", "Settings")
             .map { compose.onTab(it).fetchSemanticsNode().boundsInRoot.left }
         assertEquals(lefts.sorted(), lefts)
     }
@@ -139,7 +172,7 @@ class ShellTest {
         compose.onTab("Chores").performClick()
         compose.waitFor(hasTestTag(choreCheckboxTag("Dishes")))
         compose.onNodeWithTag(choreCheckboxTag("Dishes")).assertIsNotEnabled()
-        compose.onTab("Chore Maker").performClick()
+        compose.openChoreMaker()
         compose.waitFor(hasText("New chore"))
         compose.onNodeWithText("New chore").assertIsNotEnabled()
         compose.onTab("Shopping").performClick()
@@ -150,7 +183,11 @@ class ShellTest {
 
         compose.waitForGone(hasTestTag(OFFLINE_BANNER_TAG))
         compose.onNodeWithTag(ADD_ITEM_BUTTON_TAG).assertIsEnabled()
+        // Settings opens on the Chore Maker, where it was left; a second tap goes back to Settings.
         compose.onTab("Settings").performClick()
+        compose.waitFor(hasText("New chore"))
+        compose.onTab("Settings").performClick()
+        compose.waitFor(hasText("Delete account"))
         compose.onNodeWithText("Delete account").performScrollTo().performClick()
         compose.waitFor(hasText("Delete your account?"))
     }

@@ -59,6 +59,7 @@ const val ABOUT_TAG = "about"
 /** The studio that makes SweepHearts, as the About dialog names it. */
 const val STUDIO_NAME = "thelaststudioonearth"
 const val LEAVE_HOUSEHOLD_TAG = "leaveHousehold"
+const val OPEN_CHORE_MAKER_TAG = "openChoreMaker"
 const val CONFIRM_LEAVE_HOUSEHOLD_TAG = "confirmLeaveHousehold"
 
 data class RenameUiState(val isSaving: Boolean = false, val errorMessage: String? = null)
@@ -108,6 +109,7 @@ fun SettingsScreen(
     onDeleteAccount: () -> Unit,
     isDeletingAccount: Boolean,
     accountErrorMessage: String?,
+    onOpenChoreMaker: (() -> Unit)? = null,
     onOpenVacations: (() -> Unit)? = null,
     onOpenCleanSweep: (() -> Unit)? = null,
     onPreviewCleanSweep: (() -> Unit)? = null,
@@ -141,6 +143,12 @@ fun SettingsScreen(
                     onLeaveHousehold != null -> TextButton(onClick = { confirmingLeave = true }, enabled = canWrite, modifier = Modifier.testTag(LEAVE_HOUSEHOLD_TAG)) {
                         Text("Leave household")
                     }
+                }
+            }
+            if (onOpenChoreMaker != null) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingRow(title = "Chore Maker", value = "Rooms and chores") {
+                    TextButton(onClick = onOpenChoreMaker, modifier = Modifier.testTag(OPEN_CHORE_MAKER_TAG)) { Text("Open") }
                 }
             }
             if (onOpenVacations != null) {

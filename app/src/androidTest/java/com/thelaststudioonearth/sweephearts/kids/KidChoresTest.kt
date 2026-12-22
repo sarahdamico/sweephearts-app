@@ -26,7 +26,8 @@ import com.thelaststudioonearth.sweephearts.ui.choremaker.ASSIGNEE_PICKER_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.CHORE_AMOUNT_FIELD_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.CHORE_NAME_FIELD_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.SAVE_CHORE_TAG
-import com.thelaststudioonearth.sweephearts.ui.choremaker.choreRowTag
+import com.thelaststudioonearth.sweephearts.harness.findChoreInMaker
+import com.thelaststudioonearth.sweephearts.harness.openChoreMaker
 import com.thelaststudioonearth.sweephearts.ui.kids.kidChoreTag
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -56,8 +57,7 @@ class KidChoresTest {
         app.seed.household("home", "Home", mapOf(sarah to "Sarah", alex.uid to "Alex"), kids = listOf(alex.uid))
         app.clock.setTo(today)
         app.launch()
-        compose.waitFor(isTab("Chore Maker"))
-        compose.onTab("Chore Maker").performClick()
+        compose.openChoreMaker()
         compose.waitFor(hasText("New chore"))
         compose.onNodeWithText("New chore").performClick()
 
@@ -70,7 +70,7 @@ class KidChoresTest {
         compose.onNodeWithTag(SAVE_CHORE_TAG).performScrollTo().press()
 
         compose.waitForGone(hasTestTag(SAVE_CHORE_TAG))
-        compose.waitForInList(hasTestTag(choreRowTag("Feed the cat"))).assertTextContains("$1.50", substring = true)
+        compose.findChoreInMaker("Feed the cat").assertTextContains("$1.50", substring = true)
         await(app.firestore.waitForPendingWrites())
         val saved = await(app.firestore.collection("households/home/chores").get(Source.SERVER)).documents.single()
         assertEquals(alex.uid, saved.getString("assignedTo"))
