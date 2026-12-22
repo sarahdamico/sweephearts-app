@@ -124,6 +124,13 @@ class ChoreDocumentTest {
     }
 
     @Test
+    fun theSkipVacationRuleIsStoredAsSkip() {
+        assertEquals(VacationRule.Skip, ChoreDocument.decode("dishes", choreFields() + ("vacationRule" to "skip"))?.vacationRule)
+        val draft = ChoreDraft("Dishes", null, null, Schedule.Once, LocalDate.of(2027, 4, 12), VacationRule.Skip)
+        assertEquals("skip", ChoreDocument.encodeDraft(draft)["vacationRule"])
+    }
+
+    @Test
     fun aMissingVacationRuleMeansAsk() {
         assertEquals(VacationRule.Ask, ChoreDocument.decode("dishes", choreFields() - "vacationRule")?.vacationRule)
     }
