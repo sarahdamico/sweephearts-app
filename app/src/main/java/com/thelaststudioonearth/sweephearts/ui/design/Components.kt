@@ -8,6 +8,8 @@ import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -110,9 +112,13 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** Something to do from a [FilterDropdown]'s menu rather than an option to filter by, like "Add store". */
+data class MenuAction(val label: String, val icon: ImageVector, val enabled: Boolean = true, val tag: String? = null, val onClick: () -> Unit)
+
 /**
  * A pill that shows the chosen [selected] option and opens a menu of [options] to change it, for
- * filtering a list. [label] gives each option's text. Put a test tag on [modifier] to find the pill.
+ * filtering a list. [label] gives each option's text. [actions] follow the options, below a line.
+ * Put a test tag on [modifier] to find the pill.
  */
 @Composable
 fun <T> FilterDropdown(
@@ -122,6 +128,7 @@ fun <T> FilterDropdown(
     icon: ImageVector,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
+    actions: List<MenuAction> = emptyList(),
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -152,6 +159,16 @@ fun <T> FilterDropdown(
                     } else {
                         null
                     },
+                )
+            }
+            if (actions.isNotEmpty()) HorizontalDivider()
+            actions.forEach { action ->
+                DropdownMenuItem(
+                    text = { Text(action.label) },
+                    leadingIcon = { Icon(action.icon, contentDescription = null) },
+                    enabled = action.enabled,
+                    onClick = { open = false; action.onClick() },
+                    modifier = action.tag?.let { Modifier.testTag(it) } ?: Modifier,
                 )
             }
         }

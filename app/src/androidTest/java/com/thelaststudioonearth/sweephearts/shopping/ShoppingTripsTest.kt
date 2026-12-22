@@ -45,6 +45,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import androidx.test.espresso.Espresso
+import androidx.compose.ui.test.assertIsSelected
+import com.thelaststudioonearth.sweephearts.ui.shopping.SHOPPING_MODE_TAG
+import com.thelaststudioonearth.sweephearts.ui.shopping.TRIP_PROGRESS_TAG
+import com.thelaststudioonearth.sweephearts.ui.shopping.STORE_FILTER_TAG
+import com.thelaststudioonearth.sweephearts.ui.shopping.ADD_STORE_TAG
+import com.thelaststudioonearth.sweephearts.ui.shopping.CONFIRM_ADD_ITEM_TAG
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -64,19 +71,22 @@ class ShoppingTripsTest {
     private lateinit var sarah: String
 
     @Test
-    fun startingATripShowsCheckboxesAndCheckedItemsStayInPlace() {
+    fun startingATripOpensShoppingModeWithoutTabsAndCheckedItemsStayInPlace() {
         start()
-        val milkTop = topOf("Milk")
 
         compose.onNodeWithTag(START_SHOPPING_TAG).performClick()
-        compose.waitFor(hasTestTag(itemCheckboxTag("Milk")))
+        compose.waitFor(hasTestTag(SHOPPING_MODE_TAG))
+        compose.onNode(isTab("Shopping")).assertDoesNotExist()
+        compose.onNode(isTab("Chores")).assertDoesNotExist()
+        compose.waitFor(hasTestTag(TRIP_PROGRESS_TAG) and hasText("0 of 3 in the cart"))
+        val milkTop = topOf("Milk")
         compose.onNodeWithTag(itemCheckboxTag("Milk")).performClick()
 
-        compose.waitFor(hasTestTag(FINISH_TRIP_TAG) and hasText("Finish shopping trip (1 checked)"))
+        compose.waitFor(hasTestTag(TRIP_PROGRESS_TAG) and hasText("1 of 3 in the cart"))
         compose.onNodeWithTag(itemCheckboxTag("Milk")).assertIsOn()
         assertEquals(milkTop, topOf("Milk"))
         compose.onNodeWithTag(itemCheckboxTag("Milk")).performClick()
-        compose.waitFor(hasTestTag(FINISH_TRIP_TAG) and hasText("Finish shopping trip (0 checked)"))
+        compose.waitFor(hasTestTag(TRIP_PROGRESS_TAG) and hasText("0 of 3 in the cart"))
         compose.onNodeWithTag(itemCheckboxTag("Milk")).assertIsOff()
         assertEquals(sarah, (household().get("shoppingTrip") as Map<*, *>)["byUid"])
     }
@@ -88,13 +98,15 @@ class ShoppingTripsTest {
         compose.waitFor(hasTestTag(itemCheckboxTag("Milk")))
         compose.onNodeWithTag(itemCheckboxTag("Milk")).performClick()
         compose.onNodeWithTag(itemCheckboxTag("Eggs")).performClick()
-        compose.waitFor(hasText("Finish shopping trip (2 checked)"))
+        compose.waitFor(hasTestTag(TRIP_PROGRESS_TAG) and hasText("2 of 3 in the cart"))
 
         compose.onNodeWithTag(FINISH_TRIP_TAG).performClick()
         compose.onNodeWithText("Remove 2 checked items?").assertIsDisplayed()
         compose.onNodeWithTag(CONFIRM_FINISH_TRIP_TAG).performClick()
 
+        // Back to the list, with the tabs where they were.
         compose.waitFor(hasTestTag(START_SHOPPING_TAG))
+        compose.onTab("Shopping").assertIsSelected()
         compose.onNodeWithTag(shoppingItemTag("Milk")).assertDoesNotExist()
         compose.onNodeWithTag(shoppingItemTag("Eggs")).assertDoesNotExist()
         compose.onNodeWithTag(shoppingItemTag("Bread")).assertIsDisplayed()
@@ -108,11 +120,11 @@ class ShoppingTripsTest {
         compose.onNodeWithTag(START_SHOPPING_TAG).performClick()
         compose.waitFor(hasTestTag(itemCheckboxTag("Milk")))
         compose.onNodeWithTag(itemCheckboxTag("Milk")).performClick()
-        compose.waitFor(hasText("Finish shopping trip (1 checked)"))
+        compose.waitFor(hasTestTag(TRIP_PROGRESS_TAG) and hasText("1 of 3 in the cart"))
         await(app.firestore.waitForPendingWrites())
 
+        // The trip is still on, so the app opens straight into shopping mode.
         app.launch()
-        openShopping()
 
         compose.waitFor(hasTestTag(itemCheckboxTag("Milk")))
         compose.onNodeWithTag(itemCheckboxTag("Milk")).assertIsOn()
@@ -128,10 +140,13 @@ class ShoppingTripsTest {
         compose.onNodeWithTag(START_SHOPPING_TAG).assertDoesNotExist()
         compose.onNodeWithTag(itemCheckboxTag("Milk")).assertDoesNotExist()
         compose.onNodeWithTag(editItemTag("Milk")).assertIsNotEnabled()
-        compose.onNodeWithText("New store").assertIsNotEnabled()
+        compose.onNodeWithTag(STORE_FILTER_TAG).performClick()
+        compose.onNodeWithTag(ADD_STORE_TAG).assertIsNotEnabled()
+        Espresso.pressBack()
 
-        compose.onNodeWithTag(ADD_ITEM_FIELD_TAG).performTextReplacement("Coffee")
         compose.onNodeWithTag(ADD_ITEM_BUTTON_TAG).assertIsEnabled().performClick()
+        compose.onNodeWithTag(ADD_ITEM_FIELD_TAG).performTextReplacement("Coffee")
+        compose.onNodeWithTag(CONFIRM_ADD_ITEM_TAG).performClick()
 
         compose.waitFor(hasTestTag(shoppingItemTag("Coffee")))
         val itemsMikeSees = await(mike.firestore.collection("households/home/shoppingItems").get(Source.SERVER)).documents
@@ -153,7 +168,7 @@ class ShoppingTripsTest {
         compose.onNodeWithText("Mike is shopping. Take over Mike's trip?").assertIsDisplayed()
         compose.onNodeWithTag(CONFIRM_TAKE_OVER_TAG).performClick()
 
-        compose.waitFor(hasTestTag(FINISH_TRIP_TAG) and hasText("Finish shopping trip (1 checked)"))
+        compose.waitFor(hasTestTag(TRIP_PROGRESS_TAG) and hasText("1 of 4 in the cart"))
         compose.onNodeWithTag(itemCheckboxTag("Butter")).assertIsOn()
         assertEquals(sarah, (household().get("shoppingTrip") as Map<*, *>)["byUid"])
     }
@@ -199,7 +214,7 @@ class ShoppingTripsTest {
         compose.waitFor(hasTestTag(shoppingItemTag("Milk")))
     }
 
-    private fun topOf(name: String) = compose.onNodeWithTag(shoppingItemTag(name)).fetchSemanticsNode().boundsInRoot.top
+    private fun topOf(name: String) = compose.onNodeWithTag(itemCheckboxTag(name)).fetchSemanticsNode().boundsInRoot.top
 
     private fun household(): DocumentSnapshot {
         await(app.firestore.waitForPendingWrites())

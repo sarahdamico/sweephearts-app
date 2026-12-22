@@ -11,22 +11,24 @@ which clears what they bought. Only one person can be on a trip at a time.
 ## Stores
 
 - Each item belongs to a store, or to **Any store** (for things you can buy anywhere).
-- Stores are managed only on this tab: a **New store** button, and **Rename** / **Delete** in each
-  store heading's menu. Store names are 1–40 characters.
+- Stores are managed only on this tab: **Add store** at the bottom of the store dropdown, and
+  **Rename** / **Delete** in each store heading's menu. Store names are 1–40 characters.
 - Deleting a store (after a confirmation) moves its items to the end of Any store.
 
 ## List layout
 
-- Store filter chips at the top, in the same style as the [Chores tab](chores.md#filters) filter
-  chips: **All**, then one chip per store in alphabetical order. Default: All.
-- **All** shows every store as a collapsible group, alphabetical, with **Any store** last.
-- A store chip shows that store's group and the Any store group.
-- Within a group, items are in the order the household arranged them (see [Ordering](#ordering)).
+- A store dropdown at the top, in the same pill style as the [Chores tab](chores.md#filters)
+  dropdowns: **All stores**, then each store in alphabetical order, then **Add store**. Default: All
+  stores.
+- **All stores** shows every store as a group, alphabetical, with **Any store** last.
+- Choosing a store shows that store's group and the Any store group.
+- Items are cards. Within a group, they're in the order the household arranged them (see
+  [Ordering](#ordering)).
 
 ## Adding items
 
-- An input box at the top, with a store picker next to it. The picker defaults to the selected store
-  chip, or Any store when the chip is All.
+- **Add item** at the top opens a dialog with the item's name and a store dropdown. The store starts
+  as the one the list is filtered to, or Any store for All stores.
 - New items go to the bottom of their store's group.
 - **Duplicates:** if the same name (ignoring case and surrounding spaces) is already on that store's
   list and not checked off, don't add it; scroll to and briefly highlight the existing item instead.
@@ -45,24 +47,28 @@ confirmation.
 
 | | Not shopping | Shopping (you) | Someone else is shopping |
 |---|---|---|---|
-| Checkboxes | Hidden | Shown; tap to check off | Hidden; checked items show crossed out |
-| Add items | Yes | Yes | Yes. Appears live on the shopper's list |
-| Edit, delete, reorder, manage stores | Yes | Yes | No |
-| Main button | **Start shopping** | **Finish shopping trip (N checked)** | Banner: "Sarah is shopping", with **Take over** |
+| Screen | The list | Shopping mode, full screen | The list |
+| Checking off | No | Tap an item's card | No |
+| Add items | Yes | Yes, from the **+** at the top | Yes. Appears live on the shopper's list |
+| Edit, delete, reorder, manage stores | Yes | No | No |
+| Main button | **Start shopping** | **Finish shopping trip** | Banner: "Sarah is shopping", with **Take over** |
 
-- **Start shopping** covers the whole list. The store chips keep working during a trip.
+- **Start shopping** covers the whole list and switches to **shopping mode**, which takes the whole
+  screen with no tabs: "Happy shopping!" with progress like "5 of 12 in the cart" and a bar, every
+  item by store as a big card to tap into the cart, and **Finish shopping trip** at the bottom.
+  When everything is in, it says "Everything's in the cart!"
 - Checked items stay in place, crossed out, so the order doesn't jump around. Tapping again unchecks.
-- **Finish shopping trip** asks "Remove N checked items?" then deletes every checked item and ends
-  the trip.
+- **Finish shopping trip**, or Back, asks "Remove N checked items?". **Remove** deletes every checked
+  item, ends the trip, and returns to the tabs as they were; **Keep shopping** stays in shopping mode.
 - **Take over** is for a trip someone forgot to finish, or one whose phone died. After a confirmation
   ("Sarah is shopping. Take over Sarah's trip?"), you become the shopper and the checked items stay
   checked.
-- The trip is stored in Firestore, so closing or restarting the app mid-trip comes back to the same
-  trip with the same checks.
+- The trip is stored in Firestore, so closing or restarting the app mid-trip opens straight into
+  shopping mode with the same checks.
 
 ## Online-only behavior
 
-Offline, every control on this tab is disabled, including checkboxes during a trip, and the app-wide
+Offline, every control on this tab is disabled, including checking off in shopping mode, and the app-wide
 "can't connect" state shows (see [ADR 0001](../adr/0001-online-only-no-local-data.md)).
 
 ## Data
