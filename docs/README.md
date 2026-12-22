@@ -11,6 +11,7 @@
 | [features/shopping.md](features/shopping.md) | The Shopping tab: store lists, store chips, manual ordering, duplicates, shopping trips and the one-shopper lock |
 | [features/vacations.md](features/vacations.md) | Vacations: per-chore vacation rules, setting up a vacation, how chores move, vacation days |
 | [features/clean-sweep.md](features/clean-sweep.md) | The Clean Sweep: year-end review unlocked Dec 24, stats, and one-tap schedule suggestions |
+| [features/kids-mode.md](features/kids-mode.md) | Kids mode (proposed, not built): a kid view with a checklist and wallet, paid chores, photo reviews by parents, and open questions |
 | [features/households-and-pairing.md](features/households-and-pairing.md) | Sign-in, name, starting/joining/switching/leaving households, invites, account deletion |
 | [adr/0001-online-only-no-local-data.md](adr/0001-online-only-no-local-data.md) | Why the app keeps no local copy of data |
 | [adr/0002-google-sign-in-and-households.md](adr/0002-google-sign-in-and-households.md) | Why Google sign-in, and how household membership works |
