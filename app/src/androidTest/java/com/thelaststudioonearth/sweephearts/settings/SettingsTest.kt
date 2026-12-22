@@ -24,6 +24,9 @@ import com.thelaststudioonearth.sweephearts.ui.settings.APP_VERSION_TAG
 import com.thelaststudioonearth.sweephearts.ui.settings.CHANGE_NAME_TAG
 import com.thelaststudioonearth.sweephearts.ui.settings.SETTINGS_NAME_FIELD_TAG
 import org.junit.Assert.assertEquals
+import com.thelaststudioonearth.sweephearts.ui.settings.openCleanSweepTag
+import java.time.LocalDate
+import androidx.compose.ui.test.hasTestTag
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -104,11 +107,14 @@ class SettingsTest {
     }
 
     @Test
-    fun theCleanSweepEntryIsHiddenWhileThereIsNoReport() {
+    fun onAnOrdinaryDayTheCleanSweepOffersThisYearSoFar() {
+        // August: last year's history has expired and Christmas Eve is months away.
+        app.clock.setTo(LocalDate.of(2027, 8, 10))
         signInToHome()
         openSettings()
 
-        compose.onNodeWithText("The Clean Sweep").assertDoesNotExist()
+        compose.onNode(hasTestTag(openCleanSweepTag(2027)) and hasText("2027 so far")).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(openCleanSweepTag(2026)).assertDoesNotExist()
     }
 
     private fun signInToHome() {

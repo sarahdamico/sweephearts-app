@@ -60,6 +60,11 @@ const val ABOUT_TAG = "about"
 const val STUDIO_NAME = "thelaststudioonearth"
 const val LEAVE_HOUSEHOLD_TAG = "leaveHousehold"
 const val OPEN_CHORE_MAKER_TAG = "openChoreMaker"
+
+fun openCleanSweepTag(year: Int) = "openCleanSweep:$year"
+
+/** A year's Clean Sweep that Settings offers, labeled like "2027 so far" or "2026". */
+data class CleanSweepLink(val year: Int, val label: String)
 const val CONFIRM_LEAVE_HOUSEHOLD_TAG = "confirmLeaveHousehold"
 
 data class RenameUiState(val isSaving: Boolean = false, val errorMessage: String? = null)
@@ -111,8 +116,8 @@ fun SettingsScreen(
     accountErrorMessage: String?,
     onOpenChoreMaker: (() -> Unit)? = null,
     onOpenVacations: (() -> Unit)? = null,
-    onOpenCleanSweep: (() -> Unit)? = null,
-    onPreviewCleanSweep: (() -> Unit)? = null,
+    cleanSweeps: List<CleanSweepLink> = emptyList(),
+    onOpenCleanSweep: (year: Int) -> Unit = {},
     onLeaveHousehold: (() -> Unit)? = null,
     viewModel: SettingsViewModel = viewModel(),
 ) {
@@ -155,14 +160,16 @@ fun SettingsScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SettingRow(title = "Vacations", value = null) { TextButton(onClick = onOpenVacations) { Text("Open vacations") } }
             }
-            if (onOpenCleanSweep != null) {
+            if (cleanSweeps.isNotEmpty()) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SettingRow(title = "The Clean Sweep", value = null) { TextButton(onClick = onOpenCleanSweep) { Text("Open The Clean Sweep") } }
-            }
-            if (onPreviewCleanSweep != null) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SettingRow(title = "The Clean Sweep (debug build)", value = null) {
-                    TextButton(onClick = onPreviewCleanSweep) { Text("Preview this year") }
+                SettingRow(title = "The Clean Sweep", value = "Your year of chores") {
+                    Column(horizontalAlignment = Alignment.End) {
+                        cleanSweeps.forEach { link ->
+                            TextButton(onClick = { onOpenCleanSweep(link.year) }, modifier = Modifier.testTag(openCleanSweepTag(link.year))) {
+                                Text(link.label)
+                            }
+                        }
+                    }
                 }
             }
         }

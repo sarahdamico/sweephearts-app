@@ -11,12 +11,13 @@ with concrete suggestions that can be applied in one tap.
 
 ## Availability
 
-- Unlocks on **December 24** (phone's local date) for the current calendar year. Not viewable before.
+- The current year's review can be opened any time, in every build. Before **December 24** (phone's
+  local date) it's the year so far.
 - Covers January 1 through December 31 of that year, using history up to the day it's viewed.
 - From Dec 24 through Jan 31 a card on the [Chores tab](chores.md) says "The Clean Sweep is here",
   dismissible per user.
-- [Settings](settings.md) has a **The Clean Sweep** entry that opens the most recent unlocked one:
-  this year's from Dec 24, otherwise last year's while its history lasts (18 months).
+- [Settings](settings.md) has a **The Clean Sweep** entry with a button per year: this year ("2027 so
+  far" until Dec 24, then "2027"), and last year's while its history lasts (18 months).
 - Household-wide: every member sees the same report.
 
 ## Data used

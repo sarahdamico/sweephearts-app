@@ -30,6 +30,7 @@ import com.thelaststudioonearth.sweephearts.ui.cleansweep.dismissSuggestionTag
 import com.thelaststudioonearth.sweephearts.ui.cleansweep.headlineTag
 import com.thelaststudioonearth.sweephearts.ui.cleansweep.suggestionCardTag
 import org.junit.Assert.assertEquals
+import com.thelaststudioonearth.sweephearts.ui.settings.openCleanSweepTag
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,13 +52,17 @@ class CleanSweepTest {
     private val christmasEve = LocalDate.of(2027, 12, 24)
 
     @Test
-    fun theDayBeforeChristmasEveThereIsNoCardAndNoSettingsEntry() {
-        launchOn(christmasEve.minusDays(1))
+    fun theDayBeforeChristmasEveThereIsNoCardButSettingsOpensTheYearSoFar() {
+        launchOn(christmasEve.minusDays(1)) { seedWipeBaseboardsYear() }
 
         compose.waitFor(hasTestTag(TIME_FRAME_FILTER_TAG))
         compose.onNodeWithTag(CLEAN_SWEEP_CARD_TAG).assertDoesNotExist()
         openSettings()
-        compose.onNodeWithText("Open The Clean Sweep").assertDoesNotExist()
+        compose.onNodeWithTag(openCleanSweepTag(2026)).assertDoesNotExist()
+        compose.onNode(hasTestTag(openCleanSweepTag(2027)) and hasText("2027 so far")).performScrollTo().performClick()
+        compose.waitFor(hasText("The Clean Sweep 2027"))
+        compose.waitFor(hasTestTag(headlineTag("done")))
+        compose.onNodeWithTag(headlineTag("done")).assertTextContains("4")
     }
 
     @Test
@@ -126,20 +131,21 @@ class CleanSweepTest {
         compose.waitFor(hasTestTag(TIME_FRAME_FILTER_TAG))
         compose.onNodeWithTag(CLEAN_SWEEP_CARD_TAG).assertDoesNotExist()
         openSettings()
-        compose.onNodeWithText("Open The Clean Sweep").performScrollTo().performClick()
+        compose.onNode(hasTestTag(openCleanSweepTag(2028)) and hasText("2028 so far")).assertExists()
+        compose.onNode(hasTestTag(openCleanSweepTag(2027)) and hasText("2027")).performScrollTo().performClick()
         compose.waitFor(hasText("The Clean Sweep 2027"))
         compose.waitFor(hasTestTag(suggestionCardTag("wipe:lessOften")))
     }
 
     @Test
-    fun aDebugBuildCanPreviewThisYearsReviewEarly() {
-        launchOn(LocalDate.of(2027, 12, 1)) { seedWipeBaseboardsYear() }
+    fun onChristmasEveSettingsOffersThisYearInFull() {
+        launchOn(christmasEve) { seedWipeBaseboardsYear() }
 
         openSettings()
-        compose.onNodeWithText("Open The Clean Sweep").assertDoesNotExist()
-        compose.onNodeWithText("Preview this year").performScrollTo().performClick()
+        // Nothing in Settings is only for test builds any more.
+        compose.onNodeWithText("Preview this year").assertDoesNotExist()
+        compose.onNode(hasTestTag(openCleanSweepTag(2027)) and hasText("2027")).performScrollTo().performClick()
         compose.waitFor(hasText("The Clean Sweep 2027"))
-        compose.waitFor(hasTestTag(headlineTag("done")))
     }
 
     private fun launchOn(
