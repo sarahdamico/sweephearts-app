@@ -62,7 +62,7 @@ import com.thelaststudioonearth.sweephearts.di.AppGraph
 import com.thelaststudioonearth.sweephearts.ui.AppBottomBar
 import com.thelaststudioonearth.sweephearts.ui.BottomBarTab
 import com.thelaststudioonearth.sweephearts.ui.CantConnectScreen
-import com.thelaststudioonearth.sweephearts.ui.CenterButton
+import com.thelaststudioonearth.sweephearts.ui.CenterMenuItem
 import com.thelaststudioonearth.sweephearts.ui.choremaker.ChoreDetailsScreen
 import com.thelaststudioonearth.sweephearts.ui.choremaker.ChoreMakerScreen
 import com.thelaststudioonearth.sweephearts.ui.chores.ChoresScreen
@@ -75,6 +75,10 @@ import com.thelaststudioonearth.sweephearts.ui.household.JoinHouseholdScreen
 import com.thelaststudioonearth.sweephearts.ui.household.NewHouseholdScreen
 import com.thelaststudioonearth.sweephearts.ui.household.StartOrJoinScreen
 import com.thelaststudioonearth.sweephearts.ui.kids.KidMessagesScreen
+import com.thelaststudioonearth.sweephearts.ui.kids.ParentMessagesViewModel
+import com.thelaststudioonearth.sweephearts.ui.kids.ParentMessagesScreen
+import com.thelaststudioonearth.sweephearts.ui.kids.KidViewModel
+import androidx.compose.material.icons.rounded.Face
 import com.thelaststudioonearth.sweephearts.ui.kids.KidToDoScreen
 import com.thelaststudioonearth.sweephearts.ui.kids.KidWalletScreen
 import com.thelaststudioonearth.sweephearts.ui.LocalAppClock
@@ -153,6 +157,9 @@ data object KidWalletRoute
 
 @Serializable
 data object KidMessagesRoute
+
+@Serializable
+data object ParentMessagesRoute
 
 private val TOP_LEVEL_ROUTES: List<TopLevelRoute> = listOf(
     ChoreRoute,
@@ -280,28 +287,29 @@ private fun ParentTabs(
     val topLevelBackStack = remember { TopLevelBackStack<Any>(ChoreRoute) }
     // Expired history and deleted chores are removed by the app itself, at most once a day.
     LaunchedEffect(currentHouseholdId) { DailyCleanup().runIfDue(currentHouseholdId) }
+    val hasKids = households.find { it.id == currentHouseholdId }?.hasKids == true
+    val parentMessages: ParentMessagesViewModel = viewModel()
+    LaunchedEffect(currentHouseholdId) { parentMessages.show(currentHouseholdId) }
+    val reviewsWaiting by parentMessages.hasWaiting.collectAsStateWithLifecycle()
+    fun tab(route: TopLevelRoute) =
+        BottomBarTab(route.label, route.icon, selected = topLevelBackStack.topLevelKey == route) { topLevelBackStack.addTopLevel(route) }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         bottomBar = {
-            NavigationBar {
-                TOP_LEVEL_ROUTES.forEach { topLevelRoute ->
-                    val isSelected = topLevelRoute == topLevelBackStack.topLevelKey
-                    NavigationBarItem(
-                        selected = isSelected,
-                        onClick = {
-                            topLevelBackStack.addTopLevel(topLevelRoute)
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = topLevelRoute.icon,
-                                contentDescription = topLevelRoute.label
-                            )
-                        },
-                        label = { Text(topLevelRoute.label) }
-                    )
-                }
-            }
+            // With kids in the household, a Kids tab sits in the middle and opens their pages.
+            AppBottomBar(
+                leftTabs = listOf(tab(ChoreRoute), tab(ChoreMakerRoute)),
+                rightTabs = listOf(tab(ShoppingRoute), tab(SettingsRoute)),
+                center = if (hasKids) {
+                    BottomBarTab("Kids", Icons.Rounded.Face, selected = topLevelBackStack.topLevelKey == ParentMessagesRoute, showsDot = reviewsWaiting) {}
+                } else {
+                    null
+                },
+                centerMenu = listOf(
+                    CenterMenuItem("Messages", Icons.Rounded.Mail, showsDot = reviewsWaiting) { topLevelBackStack.addTopLevel(ParentMessagesRoute) },
+                ),
+            )
         }
     ) { innerPadding ->
         Column(
@@ -355,6 +363,9 @@ private fun ParentTabs(
                         isDeletingAccount = account.isDeleting,
                         accountErrorMessage = account.errorMessage,
                     )
+                }
+                entry<ParentMessagesRoute> {
+                    ParentMessagesScreen(viewer, currentHouseholdId)
                 }
                 entry<ChoreDetailsRoute> { route ->
                     ChoreDetailsScreen(viewer, currentHouseholdId, route.choreId, onClose = topLevelBackStack::removeLast)
@@ -446,8 +457,11 @@ private fun KidTabs(
     isOnline: Boolean,
 ) {
     val backStack = remember { TopLevelBackStack<Any>(KidToDoRoute) }
-    fun tab(label: String, icon: ImageVector, route: Any) =
-        BottomBarTab(label, icon, selected = backStack.topLevelKey == route) { backStack.addTopLevel(route) }
+    val kidViewModel: KidViewModel = viewModel()
+    LaunchedEffect(currentHouseholdId, viewer.uid) { kidViewModel.show(currentHouseholdId, viewer.asMember) }
+    val unseenMessages by kidViewModel.hasUnseenMessages.collectAsStateWithLifecycle()
+    fun tab(label: String, icon: ImageVector, route: Any, showsDot: Boolean = false) =
+        BottomBarTab(label, icon, selected = backStack.topLevelKey == route, showsDot = showsDot) { backStack.addTopLevel(route) }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -455,7 +469,7 @@ private fun KidTabs(
             AppBottomBar(
                 leftTabs = listOf(tab("To do", Icons.Rounded.Checklist, KidToDoRoute)),
                 rightTabs = listOf(tab("Wallet", Icons.Rounded.AccountBalanceWallet, KidWalletRoute)),
-                center = CenterButton("Messages", Icons.Rounded.Mail, showsDot = false) { backStack.addTopLevel(KidMessagesRoute) },
+                center = tab("Messages", Icons.Rounded.Mail, KidMessagesRoute, showsDot = unseenMessages),
             )
         },
     ) { innerPadding ->
@@ -477,7 +491,7 @@ private fun KidTabs(
                     entryProvider = entryProvider {
                         entry<KidToDoRoute> { KidToDoScreen(viewer, currentHouseholdId) }
                         entry<KidWalletRoute> { KidWalletScreen() }
-                        entry<KidMessagesRoute> { KidMessagesScreen() }
+                        entry<KidMessagesRoute> { KidMessagesScreen(viewer, currentHouseholdId) }
                         entry<SettingsRoute> {
                             val sessionViewModel: SessionViewModel = viewModel()
                             val account by sessionViewModel.account.collectAsStateWithLifecycle()
