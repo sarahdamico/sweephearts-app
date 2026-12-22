@@ -1,5 +1,6 @@
 package com.thelaststudioonearth.sweephearts.ui.shopping
 
+import com.thelaststudioonearth.sweephearts.ui.PullRefresh
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -43,19 +44,27 @@ class ShoppingViewModel(
 
     private val householdId = MutableStateFlow<String?>(null)
 
+    private val pullRefresh = PullRefresh(viewModelScope, AppGraph.container.connection::retry)
+    private val shownHousehold = pullRefresh.restartOnRefresh(householdId.filterNotNull())
+
+    /** Whether a pull to refresh is still waiting for fresh data. */
+    val isRefreshing: StateFlow<Boolean> = pullRefresh.isRefreshing
+
+    fun refresh() = pullRefresh.refresh()
+
     /** The household's items, or null until they have loaded. */
-    val items: StateFlow<List<ShoppingListItem>?> = householdId.filterNotNull()
-        .flatMapLatest { id -> shopping.items(id) }
+    val items: StateFlow<List<ShoppingListItem>?> = shownHousehold
+        .flatMapLatest { id -> pullRefresh.endsRefresh(shopping.items(id)) }
         .reportFailures("load the shopping list", emptyList(), dataErrors)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
-    val stores: StateFlow<List<ShoppingStore>> = householdId.filterNotNull()
+    val stores: StateFlow<List<ShoppingStore>> = shownHousehold
         .flatMapLatest { id -> shopping.stores(id) }
         .reportFailures("load stores", emptyList(), dataErrors)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
     /** The trip in progress, or null when nobody is shopping. */
-    val trip: StateFlow<ShoppingTrip?> = householdId.filterNotNull()
+    val trip: StateFlow<ShoppingTrip?> = shownHousehold
         .flatMapLatest { id -> households.household(id) }
         .map { it?.shoppingTrip }
         .reportFailures("load the shopping trip", null, dataErrors)

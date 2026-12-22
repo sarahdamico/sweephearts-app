@@ -38,3 +38,12 @@ before the server replies, so until the server first answers, the app keeps load
 seconds before calling itself offline.
 
 Screens disable their write controls with `LocalCanWrite`.
+
+## Pull to refresh
+
+Pulling down on the Chores and Shopping tabs, the parent's Kids pages (Messages, Wallets), and a
+kid's To do, Messages, and Wallet refreshes them. Their data already updates live, so a refresh
+restarts the page's listeners, which read everything again from the server, and retries the
+connection, which brings things back after a dropped one. The spinner stops when fresh data
+arrives, or after 10 seconds. Offline the spinner doesn't start, and the "Not connected" banner
+stays. The [History tab](history.md#loading) reloads its week the same way.

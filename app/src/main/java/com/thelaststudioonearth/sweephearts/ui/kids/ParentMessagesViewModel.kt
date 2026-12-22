@@ -1,5 +1,6 @@
 package com.thelaststudioonearth.sweephearts.ui.kids
 
+import com.thelaststudioonearth.sweephearts.ui.PullRefresh
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -42,9 +43,17 @@ class ParentMessagesViewModel(
 
     private val householdId = MutableStateFlow<String?>(null)
 
+    private val pullRefresh = PullRefresh(viewModelScope, AppGraph.container.connection::retry)
+    private val shownHousehold = pullRefresh.restartOnRefresh(householdId.filterNotNull())
+
+    /** Whether a pull to refresh is still waiting for fresh data. */
+    val isRefreshing: StateFlow<Boolean> = pullRefresh.isRefreshing
+
+    fun refresh() = pullRefresh.refresh()
+
     /** Every send, waiting ones first; null until they have loaded. */
-    val messages: StateFlow<List<Submission>?> = householdId.filterNotNull()
-        .flatMapLatest { repository.all(it) }
+    val messages: StateFlow<List<Submission>?> = shownHousehold
+        .flatMapLatest { pullRefresh.endsRefresh(repository.all(it)) }
         .map(::parentMessages)
         .reportFailures("load the kids' messages", emptyList(), dataErrors)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
@@ -54,7 +63,7 @@ class ParentMessagesViewModel(
         .map { list -> list.orEmpty().any { it.status == SubmissionStatus.Pending } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
-    private val vacations: StateFlow<List<HouseholdVacation>> = householdId.filterNotNull()
+    private val vacations: StateFlow<List<HouseholdVacation>> = shownHousehold
         .flatMapLatest { vacationsRepository.vacations(it) }
         .reportFailures("load vacations", emptyList(), dataErrors)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())

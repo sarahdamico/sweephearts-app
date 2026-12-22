@@ -49,6 +49,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import com.thelaststudioonearth.sweephearts.ui.kids.ParentWalletsViewModel
+import com.thelaststudioonearth.sweephearts.ui.chores.ChoresViewModel
+import com.thelaststudioonearth.sweephearts.ui.PullToRefreshArea
 import com.thelaststudioonearth.sweephearts.data.cleansweep.CleanSweepCalendar
 import com.thelaststudioonearth.sweephearts.data.connection.ConnectionStatus
 import com.thelaststudioonearth.sweephearts.data.DataErrors
@@ -186,6 +189,16 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+}
+
+const val CHORES_REFRESH_TAG = "choresRefresh"
+const val SHOPPING_REFRESH_TAG = "shoppingRefresh"
+
+/** A kid's page with pull to refresh; the kid's pages share one set of listeners. */
+@Composable
+private fun KidRefreshArea(kidViewModel: KidViewModel, content: @Composable () -> Unit) {
+    val refreshing by kidViewModel.isRefreshing.collectAsStateWithLifecycle()
+    PullToRefreshArea(refreshing, kidViewModel::refresh, Modifier.fillMaxSize()) { content() }
 }
 
 /** Shows sign-in, then the name step, then the app, depending on where the person is. */
@@ -356,7 +369,11 @@ private fun ParentTabs(
             onBack = { topLevelBackStack.removeLast() },
             entryProvider = entryProvider {
                 entry<ChoreRoute> {
-                    ChoresScreen(viewer, currentHouseholdId, onOpenCleanSweep = { year -> topLevelBackStack.add(CleanSweepRoute(year)) })
+                    val choresViewModel: ChoresViewModel = viewModel()
+                    val refreshing by choresViewModel.isRefreshing.collectAsStateWithLifecycle()
+                    PullToRefreshArea(refreshing, choresViewModel::refresh, Modifier.fillMaxSize().testTag(CHORES_REFRESH_TAG)) {
+                        ChoresScreen(viewer, currentHouseholdId, onOpenCleanSweep = { year -> topLevelBackStack.add(CleanSweepRoute(year)) }, viewModel = choresViewModel)
+                    }
                 }
                 entry<ChoreMakerRoute> {
                     ChoreMakerScreen(viewer, currentHouseholdId, onOpenChore = { topLevelBackStack.add(ChoreDetailsRoute(it)) })
@@ -365,7 +382,10 @@ private fun ParentTabs(
                     HistoryScreen(currentHouseholdId)
                 }
                 entry<ShoppingRoute> {
-                    ShoppingScreen(viewer, currentHouseholdId)
+                    val refreshing by shopping.isRefreshing.collectAsStateWithLifecycle()
+                    PullToRefreshArea(refreshing, shopping::refresh, Modifier.fillMaxSize().testTag(SHOPPING_REFRESH_TAG)) {
+                        ShoppingScreen(viewer, currentHouseholdId, shopping)
+                    }
                 }
                 entry<SettingsRoute> {
                     val sessionViewModel: SessionViewModel = viewModel()
@@ -389,11 +409,18 @@ private fun ParentTabs(
                     )
                 }
                 entry<ParentMessagesRoute> {
-                    ParentMessagesScreen(viewer, currentHouseholdId)
+                    val refreshing by parentMessages.isRefreshing.collectAsStateWithLifecycle()
+                    PullToRefreshArea(refreshing, parentMessages::refresh, Modifier.fillMaxSize()) {
+                        ParentMessagesScreen(viewer, currentHouseholdId, parentMessages)
+                    }
                 }
                 entry<ParentWalletsRoute> {
                     val kids = households.find { it.id == currentHouseholdId }?.members.orEmpty().filter { it.role == MemberRole.Kid }
-                    ParentWalletsScreen(viewer, currentHouseholdId, kids)
+                    val walletsViewModel: ParentWalletsViewModel = viewModel()
+                    val refreshing by walletsViewModel.isRefreshing.collectAsStateWithLifecycle()
+                    PullToRefreshArea(refreshing, walletsViewModel::refresh, Modifier.fillMaxSize()) {
+                        ParentWalletsScreen(viewer, currentHouseholdId, kids, walletsViewModel)
+                    }
                 }
                 entry<ChoreDetailsRoute> { route ->
                     ChoreDetailsScreen(viewer, currentHouseholdId, route.choreId, onClose = topLevelBackStack::removeLast)
@@ -517,9 +544,9 @@ private fun KidTabs(
                     backStack = backStack.backStack,
                     onBack = { backStack.removeLast() },
                     entryProvider = entryProvider {
-                        entry<KidToDoRoute> { KidToDoScreen(viewer, currentHouseholdId) }
-                        entry<KidWalletRoute> { KidWalletScreen(viewer, currentHouseholdId) }
-                        entry<KidMessagesRoute> { KidMessagesScreen(viewer, currentHouseholdId) }
+                        entry<KidToDoRoute> { KidRefreshArea(kidViewModel) { KidToDoScreen(viewer, currentHouseholdId, kidViewModel) } }
+                        entry<KidWalletRoute> { KidRefreshArea(kidViewModel) { KidWalletScreen(viewer, currentHouseholdId, kidViewModel) } }
+                        entry<KidMessagesRoute> { KidRefreshArea(kidViewModel) { KidMessagesScreen(viewer, currentHouseholdId, kidViewModel) } }
                         entry<SettingsRoute> {
                             val sessionViewModel: SessionViewModel = viewModel()
                             val account by sessionViewModel.account.collectAsStateWithLifecycle()

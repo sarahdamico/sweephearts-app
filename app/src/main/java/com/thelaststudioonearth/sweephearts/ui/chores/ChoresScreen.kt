@@ -165,9 +165,6 @@ fun ChoresScreen(
                 }
             } else {
                 val sections = sectionChores(loaded, today, range, whose, viewer.uid)
-                if (sections.isEmpty()) {
-                    AllDone()
-                }
                 val roomNames = rooms.associate { it.id to it.name }
                 val memberNames = members.associate { it.uid to it.name }
                 LazyColumn(
@@ -175,6 +172,8 @@ fun ChoresScreen(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    // Inside the list rather than above it, so pull to refresh works on an empty tab too.
+                    if (sections.isEmpty()) item(key = "allDone") { AllDone() }
                     sections.forEach { section ->
                         item(key = "section:${section.title}") {
                             SectionLabel(section.title, Modifier.padding(top = 8.dp).testTag(sectionHeaderTag(section.title)))

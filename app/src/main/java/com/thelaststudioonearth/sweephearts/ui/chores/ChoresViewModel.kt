@@ -1,5 +1,6 @@
 package com.thelaststudioonearth.sweephearts.ui.chores
 
+import com.thelaststudioonearth.sweephearts.ui.PullRefresh
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -54,25 +55,33 @@ class ChoresViewModel(
 
     private val householdId = MutableStateFlow<String?>(null)
 
+    private val pullRefresh = PullRefresh(viewModelScope, AppGraph.container.connection::retry)
+    private val shownHousehold = pullRefresh.restartOnRefresh(householdId.filterNotNull())
+
+    /** Whether a pull to refresh is still waiting for fresh data. */
+    val isRefreshing: StateFlow<Boolean> = pullRefresh.isRefreshing
+
+    fun refresh() = pullRefresh.refresh()
+
     /** The household's chores, or null until they have loaded. */
-    val choreList: StateFlow<List<HouseholdChore>?> = householdId.filterNotNull()
-        .flatMapLatest { id -> chores.chores(id) }
+    val choreList: StateFlow<List<HouseholdChore>?> = shownHousehold
+        .flatMapLatest { id -> pullRefresh.endsRefresh(chores.chores(id)) }
         .reportFailures("load chores", emptyList(), dataErrors)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
-    val rooms: StateFlow<List<HouseholdRoom>> = householdId.filterNotNull()
+    val rooms: StateFlow<List<HouseholdRoom>> = shownHousehold
         .flatMapLatest { id -> chores.rooms(id) }
         .reportFailures("load rooms", emptyList(), dataErrors)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
-    val members: StateFlow<List<HouseholdMember>> = householdId.filterNotNull()
+    val members: StateFlow<List<HouseholdMember>> = shownHousehold
         .flatMapLatest { id -> households.household(id) }
         .map { it?.members.orEmpty() }
         .reportFailures("load members", emptyList(), dataErrors)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
     /** The household's vacations, or null until they have loaded. */
-    val vacations: StateFlow<List<HouseholdVacation>?> = householdId.filterNotNull()
+    val vacations: StateFlow<List<HouseholdVacation>?> = shownHousehold
         .flatMapLatest { id -> vacationsRepository.vacations(id) }
         .reportFailures("load vacations", emptyList(), dataErrors)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)

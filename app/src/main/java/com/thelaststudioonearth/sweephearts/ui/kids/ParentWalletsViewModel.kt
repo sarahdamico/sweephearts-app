@@ -1,5 +1,6 @@
 package com.thelaststudioonearth.sweephearts.ui.kids
 
+import com.thelaststudioonearth.sweephearts.ui.PullRefresh
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -36,8 +37,16 @@ class ParentWalletsViewModel(
 
     private val target = MutableStateFlow<Target?>(null)
 
+    private val pullRefresh = PullRefresh(viewModelScope, AppGraph.container.connection::retry)
+    private val shownTarget = pullRefresh.restartOnRefresh(target.filterNotNull())
+
+    /** Whether a pull to refresh is still waiting for fresh data. */
+    val isRefreshing: StateFlow<Boolean> = pullRefresh.isRefreshing
+
+    fun refresh() = pullRefresh.refresh()
+
     /** Each kid's balance in cents, by uid; null until they have loaded. */
-    val balances: StateFlow<Map<String, Long>?> = target.filterNotNull()
+    val balances: StateFlow<Map<String, Long>?> = shownTarget
         .flatMapLatest { target ->
             if (target.kids.isEmpty()) {
                 flowOf(emptyMap())
@@ -47,6 +56,7 @@ class ParentWalletsViewModel(
                 }
             }
         }
+        .let(pullRefresh::endsRefresh)
         .reportFailures("load the wallets", emptyMap(), dataErrors)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
