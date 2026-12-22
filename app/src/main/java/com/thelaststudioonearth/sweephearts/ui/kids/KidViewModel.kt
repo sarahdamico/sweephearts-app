@@ -1,5 +1,6 @@
 package com.thelaststudioonearth.sweephearts.ui.kids
 
+import com.thelaststudioonearth.sweephearts.ui.PullRefresh
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -48,19 +49,27 @@ class KidViewModel(
 
     private val target = MutableStateFlow<Target?>(null)
 
+    private val pullRefresh = PullRefresh(viewModelScope, AppGraph.container.connection::retry)
+    private val shownTarget = pullRefresh.restartOnRefresh(target.filterNotNull())
+
+    /** Whether a pull to refresh is still waiting for fresh data. */
+    val isRefreshing: StateFlow<Boolean> = pullRefresh.isRefreshing
+
+    fun refresh() = pullRefresh.refresh()
+
     /** The kid's chores, or null until they have loaded. */
-    val kidChores: StateFlow<List<HouseholdChore>?> = target.filterNotNull()
-        .flatMapLatest { chores.choresAssignedTo(it.householdId, it.kid.uid) }
+    val kidChores: StateFlow<List<HouseholdChore>?> = shownTarget
+        .flatMapLatest { pullRefresh.endsRefresh(chores.choresAssignedTo(it.householdId, it.kid.uid)) }
         .reportFailures("load your chores", emptyList(), dataErrors)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
-    val vacations: StateFlow<List<HouseholdVacation>> = target.filterNotNull()
+    val vacations: StateFlow<List<HouseholdVacation>> = shownTarget
         .flatMapLatest { vacationsRepository.vacations(it.householdId) }
         .reportFailures("load vacations", emptyList(), dataErrors)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
     /** Everything the kid sent in this household. */
-    val submissions: StateFlow<List<Submission>> = target.filterNotNull()
+    val submissions: StateFlow<List<Submission>> = shownTarget
         .flatMapLatest { submissionsRepository.forKid(it.householdId, it.kid.uid) }
         .reportFailures("load your messages", emptyList(), dataErrors)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
@@ -72,13 +81,13 @@ class KidViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
     /** The kid's wallet balance in this household, or null until it has loaded. */
-    val balance: StateFlow<Long?> = target.filterNotNull()
+    val balance: StateFlow<Long?> = shownTarget
         .flatMapLatest { walletsRepository.balance(it.householdId, it.kid.uid) }
         .reportFailures("load your wallet", 0L, dataErrors)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     /** What changed the kid's wallet, newest first. */
-    val walletEntries: StateFlow<List<WalletEntry>> = target.filterNotNull()
+    val walletEntries: StateFlow<List<WalletEntry>> = shownTarget
         .flatMapLatest { walletsRepository.entries(it.householdId, it.kid.uid) }
         .reportFailures("load your wallet", emptyList(), dataErrors)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
