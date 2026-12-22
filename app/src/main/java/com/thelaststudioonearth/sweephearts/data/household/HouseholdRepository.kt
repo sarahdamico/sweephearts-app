@@ -171,6 +171,15 @@ class HouseholdRepository(
      * parent leaving a household with kids in it.
      */
     suspend fun forget(uid: String, householdId: String, storedCurrentId: String?, householdIds: List<String>) {
+        // Check with the server first: a listener can be refused for a moment, such as just before a
+        // join is committed, and forgetting a household the person still belongs to would lose it.
+        val stillBelongs = try {
+            households.document(householdId).get(Source.SERVER).await().toHousehold()?.members?.any { it.uid == uid } == true
+        } catch (error: FirebaseFirestoreException) {
+            if (error.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) throw error
+            false
+        }
+        if (stillBelongs) return
         firestore.batch().apply { removeFromUser(uid, householdId, householdAfterLeaving(householdId, storedCurrentId, householdIds)) }.commit().await()
     }
 
@@ -203,6 +212,8 @@ class HouseholdRepository(
         val household = households.document(householdId)
         val chores = household.collection("chores").get(Source.SERVER).await()
         chores.documents.forEach { chore -> deleteAll(chore.reference.collection("history")) }
+        val wallets = household.collection("wallets").get(Source.SERVER).await()
+        wallets.documents.forEach { wallet -> deleteAll(wallet.reference.collection("entries")) }
         HOUSEHOLD_SUBCOLLECTIONS.forEach { name -> deleteAll(household.collection(name)) }
     }
 
@@ -232,10 +243,11 @@ class HouseholdRepository(
         const val INVITE_CODE_ATTEMPTS = 5
         const val MAX_BATCH_WRITES = 500
 
-        // Every collection the data model keeps under a household. Chore history is nested one level
-        // deeper and is deleted per chore first.
+        // Every collection the data model keeps under a household. Chore history and wallet entries
+        // are nested one level deeper and are deleted per chore and per wallet first.
         val HOUSEHOLD_SUBCOLLECTIONS = listOf(
             "chores", "rooms", "stores", "shoppingItems", "vacations", "cleanSweeps", "maintenance", "connectionTests",
+            "submissions", "wallets",
         )
     }
 }

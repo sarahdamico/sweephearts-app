@@ -31,7 +31,10 @@ class UserRepository(private val firestore: FirebaseFirestore = AppGraph.contain
         val registration = userDocument(uid).addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
             when {
                 error != null -> close(error)
-                snapshot != null && !snapshot.metadata.isFromCache -> trySend(snapshot.toUserProfile())
+                // A write still on its way (joining a household, say) isn't shown until the server has it,
+                // so nothing acts on a household the rules don't yet let this person see.
+                snapshot != null && !snapshot.metadata.isFromCache && !snapshot.metadata.hasPendingWrites() ->
+                    trySend(snapshot.toUserProfile())
             }
         }
         awaitClose { registration.remove() }

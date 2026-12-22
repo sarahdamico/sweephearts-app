@@ -135,6 +135,26 @@ service cloud.firestore {
       match /vacations/{vacationId} {
         allow read: if isKidIn(householdDoc(householdId).data);
       }
+
+      // A kid sends a chore assigned to them for review, as pending, and can't change it afterwards.
+      // Parents decide it under the household-wide rule above.
+      match /submissions/{submissionId} {
+        allow read: if isKidIn(householdDoc(householdId).data) && resource.data.kidUid == callerId();
+        allow create: if isKidIn(householdDoc(householdId).data)
+          && request.resource.data.keys().hasOnly(['choreId', 'choreName', 'kidUid', 'kidName', 'rewardCents', 'doneOn', 'sentAt', 'comment', 'status', 'expiresAt'])
+          && request.resource.data.kidUid == callerId()
+          && request.resource.data.status == 'pending'
+          && get(/databases/$(database)/documents/households/$(householdId)/chores/$(request.resource.data.choreId)).data.assignedTo == callerId();
+      }
+
+      // A kid sees their own wallet and what changed it; only parents change it.
+      match /wallets/{kidUid} {
+        allow read: if isKidIn(householdDoc(householdId).data) && kidUid == callerId();
+
+        match /entries/{entryId} {
+          allow read: if isKidIn(householdDoc(householdId).data) && kidUid == callerId();
+        }
+      }
     }
 
     match /invites/{code} {

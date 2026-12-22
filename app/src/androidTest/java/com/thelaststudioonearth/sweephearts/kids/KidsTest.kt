@@ -23,7 +23,7 @@ import com.thelaststudioonearth.sweephearts.harness.await
 import com.thelaststudioonearth.sweephearts.harness.isTab
 import com.thelaststudioonearth.sweephearts.harness.onTab
 import com.thelaststudioonearth.sweephearts.harness.waitFor
-import com.thelaststudioonearth.sweephearts.ui.CENTER_BUTTON_TAG
+import com.thelaststudioonearth.sweephearts.ui.CENTER_TAB_TAG
 import com.thelaststudioonearth.sweephearts.ui.household.ADD_KID_TAG
 import com.thelaststudioonearth.sweephearts.ui.household.INVITE_CODE_FIELD_TAG
 import com.thelaststudioonearth.sweephearts.ui.household.INVITE_CODE_TEXT_TAG
@@ -92,7 +92,7 @@ class KidsTest {
         compose.onNodeWithTag(KID_TO_DO_TAG).assertIsDisplayed()
         compose.onNode(isTab("Chores")).assertDoesNotExist()
         compose.onNode(isTab("Shopping")).assertDoesNotExist()
-        compose.onNodeWithTag(CENTER_BUTTON_TAG).performClick()
+        compose.onNodeWithTag(CENTER_TAB_TAG).performClick()
         compose.waitFor(hasTestTag(KID_MESSAGES_TAG))
         compose.onTab("Wallet").performClick()
         compose.waitFor(hasTestTag(KID_WALLET_TAG))

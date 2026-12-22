@@ -84,6 +84,14 @@ class DailyCleanup(
                 deleteAll(expired.documents.map { it.reference })
             }
         }
+        // Kids' sent chores and wallet entries are kept for 18 months too. Wallet balances stay.
+        val expiredSubmissions = household(householdId).collection("submissions").whereLessThan("expiresAt", nowTimestamp).get(Source.SERVER).await()
+        deleteAll(expiredSubmissions.documents.map { it.reference })
+        val wallets = household(householdId).collection("wallets").get(Source.SERVER).await().documents
+        for (wallet in wallets) {
+            val expiredEntries = wallet.reference.collection("entries").whereLessThan("expiresAt", nowTimestamp).get(Source.SERVER).await()
+            deleteAll(expiredEntries.documents.map { it.reference })
+        }
     }
 
     private suspend fun deleteAll(documents: List<DocumentReference>) {

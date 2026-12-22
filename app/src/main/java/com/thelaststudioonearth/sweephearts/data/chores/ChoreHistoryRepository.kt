@@ -5,6 +5,8 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
 import com.thelaststudioonearth.sweephearts.data.household.HouseholdMember
+import com.thelaststudioonearth.sweephearts.data.kids.SubmissionsRepository
+import com.thelaststudioonearth.sweephearts.data.kids.closeAsDoneByParent
 import com.thelaststudioonearth.sweephearts.di.AppGraph
 import kotlinx.coroutines.tasks.await
 import java.time.Clock
@@ -59,25 +61,37 @@ class ChoreHistoryRepository(
     ): RecordedAction {
         val choreDocument = chore(householdId, chore.id)
         val entry = choreDocument.collection("history").document()
-        val now = ZonedDateTime.now(clock)
-        val fields = buildMap<String, Any?> {
-            put("type", type.stored)
-            if (doneOn != null) put("doneOn", doneOn.toString())
-            put("byUid", actor.uid)
-            put("byName", actor.name)
-            put("recordedAt", FieldValue.serverTimestamp())
-            put("dueDateBefore", chore.dueDate.toString())
-            put("dueDateAfter", newDueDate?.toString())
-            put("expiresAt", Timestamp(Date.from(now.plusMonths(ChoresRepository.RETENTION_MONTHS).toInstant())))
-        }
-        val choreChange: Map<String, Any> =
-            if (newDueDate == null) mapOf("active" to false) else mapOf("dueDate" to newDueDate.toString(), "active" to true)
+        // A kid's chore waiting for review is settled by what the parent just did, so the send closes.
+        val pendingSends = SubmissionsRepository(firestore, clock).pendingFor(householdId, chore.id)
         firestore.batch().apply {
-            set(entry, fields)
-            update(choreDocument, choreChange)
+            set(entry, historyEntryFields(type, actor, chore.dueDate, newDueDate, doneOn))
+            update(choreDocument, choreChange(newDueDate))
+            pendingSends.forEach { closeAsDoneByParent(it, actor) }
         }.commit().await()
         return RecordedAction(chore.id, entry.id, chore.dueDate, summary)
     }
+
+    /** The fields of a history entry, shared by every way a chore's occurrence gets recorded. */
+    internal fun historyEntryFields(
+        type: HistoryType,
+        actor: HouseholdMember,
+        dueDateBefore: LocalDate,
+        dueDateAfter: LocalDate?,
+        doneOn: LocalDate?,
+    ): Map<String, Any?> = buildMap {
+        put("type", type.stored)
+        if (doneOn != null) put("doneOn", doneOn.toString())
+        put("byUid", actor.uid)
+        put("byName", actor.name)
+        put("recordedAt", FieldValue.serverTimestamp())
+        put("dueDateBefore", dueDateBefore.toString())
+        put("dueDateAfter", dueDateAfter?.toString())
+        put("expiresAt", Timestamp(Date.from(ZonedDateTime.now(clock).plusMonths(ChoresRepository.RETENTION_MONTHS).toInstant())))
+    }
+
+    /** The change to a chore when an occurrence moves it to [newDueDate], or retires it when that's null. */
+    internal fun choreChange(newDueDate: LocalDate?): Map<String, Any> =
+        if (newDueDate == null) mapOf("active" to false) else mapOf("dueDate" to newDueDate.toString(), "active" to true)
 
     /** The chore's history as the server has it, newest first. */
     fun history(householdId: String, choreId: String): Flow<List<HistoryEntry>> = callbackFlow {

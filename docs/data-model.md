@@ -21,6 +21,7 @@ data only to that household's members.
 | `name` | string | Display name, 1–40 characters. |
 | `householdIds` | array of string | Every household this user belongs to. |
 | `currentHouseholdId` | string or null | The household the app opens to. |
+| `kidMessagesSeenAt` | map: householdId → timestamp, or absent | Kids only: when they last opened Messages in each household. A decision after it shows the red dot. |
 | `createdAt` | timestamp | Server timestamp. |
 
 ### `households/{householdId}`
@@ -151,6 +152,36 @@ chore history on the phone, not stored.
 | `dismissedSuggestions` | array of string | `{choreId}:{kind}` for each dismissed or applied suggestion. |
 | `cardDismissedBy` | array of string | uids who dismissed the Chores-tab card. |
 
+### `households/{householdId}/submissions/{submissionId}`
+
+A chore a [kid](features/kids-mode.md) sent for review, and the parents' decision.
+
+| Field | Type | Notes |
+|---|---|---|
+| `choreId`, `choreName` | string | The chore, and its name when sent. |
+| `kidUid`, `kidName` | string | Who sent it. |
+| `rewardCents` | number | What approving pays, copied from the chore when sent. |
+| `doneOn` | string | `YYYY-MM-DD`, the day the kid sent it; approving records the chore as done that day. |
+| `sentAt` | timestamp | Server timestamp. |
+| `comment` | string or null | The kid's optional note. |
+| `status` | string | `pending`, `approved`, `denied`, or `doneByParent` (a parent completed or moved the chore first). |
+| `decidedByUid`, `decidedByName`, `decidedAt` | string, string, timestamp, or absent | The parent who decided. |
+| `decisionComment` | string or null | The parent's optional note for the kid. |
+| `expiresAt` | timestamp | `sentAt` + 18 months. The [daily cleanup](#daily-cleanup) deletes it after this. |
+
+### `households/{householdId}/wallets/{kidUid}`
+
+A kid's wallet in this household.
+
+| Field | Type | Notes |
+|---|---|---|
+| `balanceCents` | number | The balance, in whole cents. |
+
+Each change is an entry under `wallets/{kidUid}/entries/{entryId}`: `type` (`approved`, `added`, or
+`subtracted`), `deltaCents`, `balanceAfterCents`, `choreName` and `submissionId` for an approval,
+`byUid`, `byName`, `at`, and `expiresAt` (`at` + 18 months, removed by the daily cleanup; the balance
+stays).
+
 ### `invites/{code}`
 
 The document ID is the 6-character code without the dash, upper-case.
@@ -187,7 +218,10 @@ Rules live in `firestore.rules` and are tested against the Firestore emulator
 - **`households/{id}` delete:** caller is the only parent (kids may still be members), or the
   household is already gone (so a retried delete whose first attempt went through still succeeds).
 - **`households/{id}/{subcollection}/{doc}`:** read and write when the caller is a parent in the
-  parent household. Kids may read the chores assigned to them and the vacations, and may clear the
+  parent household. Kids may read the chores assigned to them, the vacations, their own
+  `submissions`, and their own `wallets/{uid}` and its entries. A kid may create a `submissions`
+  document only for a chore assigned to them, with their own `kidUid` and `status` `pending`, and
+  can't change it afterwards. Kids may also clear the
   assignee on their own chores only in the write that removes them from the household. A household's
   subcollections must be deleted *before* the household document, because these rules look up the
   parent.
@@ -208,6 +242,8 @@ The project has no billing, so there are no TTL policies or Cloud Functions
 - Deletes every chore `history` entry whose `expiresAt` has passed.
 - Deletes every deleted chore whose `expiresAt` has passed, after first deleting any history it
   still has.
+- Deletes every kid `submissions` document and wallet entry whose `expiresAt` has passed. Wallet
+  balances stay.
 - A failed run is retried the next time a member opens the app; nothing is shown to the user.
 
 ## Multi-document writes
@@ -216,6 +252,10 @@ Changes that touch more than one document go in one batch or transaction so they
 
 - Create household: the `households` document + `users/{uid}` (`householdIds`, `currentHouseholdId`).
 - Join: the caller's `members` entry (and `kids`, for a kid invite) + `users/{uid}`.
+- Approve a kid's chore (a transaction): the submission's decision + the chore's `dueDate` and a
+  `completed` history entry by the kid + the wallet's `balanceCents` + a wallet entry.
+- A parent completing, skipping, or moving a chore with a pending submission: the history entry + the
+  chore + the submission closed as `doneByParent`.
 - Leave: removing the caller's `members` entry (and `kids` entry, for a kid) + `users/{uid}` +
   setting `assignedTo` to null on their assigned chores in that household. The last parent leaving
   deletes the household instead; each kid's app then removes it from their own `users/{uid}`.

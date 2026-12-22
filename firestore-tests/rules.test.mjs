@@ -550,3 +550,65 @@ describe('kids mode', () => {
     await assertFails(setDoc(doc(dbAs(MIKE), 'households/fresh'), householdData({ [MIKE]: 'Mike' }, { kids: [MIKE] })));
   });
 });
+
+describe('kids mode: sends and wallets', () => {
+  const KID = 'kid';
+  const SIBLING = 'sibling';
+  const householdPath = `households/${HOUSEHOLD_ID}`;
+  const submissionsPath = `${householdPath}/submissions`;
+
+  function send(kidUid, choreId, extra = {}) {
+    return {
+      choreId, choreName: 'Feed the cat', kidUid, kidName: 'Kid', rewardCents: 150, doneOn: '2027-03-17',
+      sentAt: Timestamp.now(), comment: null, status: 'pending', expiresAt: Timestamp.now(), ...extra,
+    };
+  }
+
+  beforeEach(async () => {
+    await seed({
+      [householdPath]: householdData({ [SARAH]: 'Sarah', [KID]: 'Kid', [SIBLING]: 'Sibling' }, { kids: [KID, SIBLING] }),
+      [`${householdPath}/chores/cat`]: { name: 'Feed the cat', assignedTo: KID },
+      [`${householdPath}/chores/dishes`]: { name: 'Dishes', assignedTo: SIBLING },
+      [`${submissionsPath}/mine`]: send(KID, 'cat'),
+      [`${submissionsPath}/theirs`]: send(SIBLING, 'dishes', { kidName: 'Sibling' }),
+      [`${householdPath}/wallets/${KID}`]: { balanceCents: 500 },
+      [`${householdPath}/wallets/${KID}/entries/e1`]: { type: 'approved', deltaCents: 500 },
+      [`${householdPath}/wallets/${SIBLING}`]: { balanceCents: 900 },
+    });
+  });
+
+  it('lets a kid send their own chore as pending', async () => {
+    await assertSucceeds(setDoc(doc(dbAs(KID), `${submissionsPath}/new`), send(KID, 'cat')));
+  });
+
+  it("denies a kid sending someone else's chore, sending as someone else, or sending it already approved", async () => {
+    await assertFails(setDoc(doc(dbAs(KID), `${submissionsPath}/a`), send(KID, 'dishes')));
+    await assertFails(setDoc(doc(dbAs(KID), `${submissionsPath}/b`), send(SIBLING, 'dishes')));
+    await assertFails(setDoc(doc(dbAs(KID), `${submissionsPath}/c`), send(KID, 'cat', { status: 'approved' })));
+  });
+
+  it('denies a kid deciding or changing a send, even their own', async () => {
+    await assertFails(updateDoc(doc(dbAs(KID), `${submissionsPath}/mine`), { status: 'approved' }));
+    await assertFails(updateDoc(doc(dbAs(KID), `${submissionsPath}/mine`), { comment: 'edited' }));
+  });
+
+  it('lets a kid read only their own sends', async () => {
+    await assertSucceeds(getDoc(doc(dbAs(KID), `${submissionsPath}/mine`)));
+    await assertFails(getDoc(doc(dbAs(KID), `${submissionsPath}/theirs`)));
+  });
+
+  it('lets a parent decide a send', async () => {
+    await assertSucceeds(updateDoc(doc(dbAs(SARAH), `${submissionsPath}/mine`), { status: 'approved', decidedByUid: SARAH }));
+  });
+
+  it('lets a kid read only their own wallet and its entries, and never change it', async () => {
+    await assertSucceeds(getDoc(doc(dbAs(KID), `${householdPath}/wallets/${KID}`)));
+    await assertSucceeds(getDoc(doc(dbAs(KID), `${householdPath}/wallets/${KID}/entries/e1`)));
+    await assertFails(getDoc(doc(dbAs(KID), `${householdPath}/wallets/${SIBLING}`)));
+    await assertFails(updateDoc(doc(dbAs(KID), `${householdPath}/wallets/${KID}`), { balanceCents: 100000 }));
+  });
+
+  it('lets a parent change a wallet', async () => {
+    await assertSucceeds(updateDoc(doc(dbAs(SARAH), `${householdPath}/wallets/${KID}`), { balanceCents: 700 }));
+  });
+});

@@ -1,7 +1,7 @@
 # Kids mode
 
-**Status:** Being built. Roles, kid invites, the kid's app layout, the role-aware rules, paid
-chores, and the kid's To do list are built; reviews and wallets come next. Decisions marked *(proposed)* were made while
+**Status:** Being built. Everything but wallets is built: roles, kid invites, the kid's app, paid
+chores, sending chores for review, and parents' reviews. Wallets come next. Decisions marked *(proposed)* were made while
 writing the spec and can still change.
 
 ## Overview
@@ -28,10 +28,10 @@ invites (QR code, typed code, 10-minute expiry) stays as it is.
 
 ## The kid view
 
-A kid sees their own bottom bar instead of the parents' four tabs *(proposed)*: **To do** and
-**Wallet**, with the round **Messages** button (a letter icon) in the center, matching the parents'
-layout below. A red dot on the button means there's a message they haven't seen. The top bar has
-the household switcher, since a kid can belong to more than one household, and a gear for Settings.
+A kid sees their own bottom bar instead of the parents' four tabs: **To do**, **Messages** (a letter
+icon), and **Wallet**, all the same size. A red dot on Messages means there's a decision they
+haven't seen. The top bar has the household switcher, since a kid can belong to more than one
+household, and a gear for Settings.
 
 ### To do
 
@@ -52,9 +52,10 @@ subtractions, newest first.
 
 ### Messages
 
-Each decision on something the kid sent: **Approved** (with the amount added) or **Denied**, the
-chore, and the parent's comment if there is one, newest first. Opening Messages marks them all seen
-and clears the red dot. A denied chore is already back on To do as it was.
+Each decision on something the kid sent: **Approved** (with the amount added), **Denied**, or **Done
+by a parent**, the chore, who decided, and the parent's comment if there is one, newest first.
+Opening Messages marks them all seen and clears the red dot. A denied chore is already back on To do
+as it was.
 
 ### Settings for a kid
 
@@ -67,7 +68,7 @@ leaves from Settings itself, since kids don't get the household page.
 ### Assigning chores to a kid
 
 In the [Chore Maker form](chore-maker.md#create-and-edit-form), **Assigned to** lists kids alongside
-adults. Choosing a kid shows an **Amount** field (dollars and cents, required, more than zero). The
+adults. Choosing a kid shows a **Pays** field (dollars and cents, required, more than zero). The
 amount is what each approved completion pays. A kid only ever sees chores assigned to them
 specifically; Anyone chores and chores assigned to other people never appear in their view.
 
@@ -75,11 +76,12 @@ Kid chores appear on parents' [Chores tab](chores.md) like any other chore, labe
 name and amount, and parents keep every swipe action on them. A parent checking off or backdating a
 kid's chore completes it directly: it doesn't go through review and pays nothing.
 
-### The Messages button
+### The Kids tab
 
-When the household has at least one kid, the parents' bottom bar gets a round **Messages** button with
-a letter icon in its center, between **Chore Maker** and **Shopping**. Households without kids keep
-today's four tabs. A red dot on the button means at least one chore is waiting for review.
+When the household has at least one kid, the parents' bottom bar gets a **Kids** tab (a kid's face)
+in the middle, between **Chore Maker** and **Shopping**, the same size as the others. Households
+without kids keep today's four tabs. Tapping it opens a small menu: **Messages** and **Wallets**. A
+red dot on the tab, and on **Messages** in the menu, means at least one chore is waiting for review.
 
 The Messages page lists what kids sent, waiting ones first, then decided ones, newest first. Each shows
 the kid, the chore, its amount, the kid's comment, and the day it was done. On a waiting one:
@@ -100,26 +102,20 @@ send is closed as **Done by a parent**, pays nothing, and the kid sees that in M
 ### Wallets
 
 Each kid has a separate wallet in each household they belong to, holding dollars and cents. Parents
-see every kid's balance on the household page, and can **Add** or **Subtract** an amount, for example
+see every kid's balance under **Kids** > **Wallets**, and can **Add** or **Subtract** an amount, for example
 a bonus, or paying out. As the parent types the amount, the new balance shows underneath in smaller
 text ("New balance: $12.50"). A balance can't go below zero *(proposed)*. Every change is kept as a
 wallet entry: what changed it, the amount, who, and when.
 
-## Proposed data
+## Data
 
-Not part of [data-model.md](../data-model.md) until each piece is built. Roles, invites, and chore
-amounts already are.
+Everything kids mode stores is in [data-model.md](../data-model.md): the household's `kids`,
+invite `role`, chore `rewardCents`, `submissions`, `wallets`, and each kid's `kidMessagesSeenAt`.
 
-- `households/{id}/submissions/{submissionId}`: `choreId`, `kidUid`, `doneOn`, `sentAt`, `comment`,
-  `status` (`pending`, `approved`, `denied`, `doneByParent`), and the deciding parent's uid, name,
-  comment, and time. Kept for 18 months like chore history.
-- `households/{id}/wallets/{kidUid}`: `balanceCents` and `messagesSeenAt`, with an `entries`
-  subcollection of `{type: approved | added | subtracted, deltaCents, balanceAfterCents, byUid, at,
-  submissionId?}`.
-
-Approving writes the submission, the chore, its history entry, the wallet, and a wallet entry in one
-batch, so the money and the completion can't get out of step. Adding or subtracting writes the wallet
-and its entry together in a transaction, so two parents changing it at once can't lose an update.
+Approving is one transaction that checks the send is still waiting, then writes the decision, the
+chore, its history entry, the wallet, and a wallet entry, so the money and the completion can't get
+out of step and two parents can't both approve. Adding or subtracting will write the wallet and its
+entry together in a transaction too, so two parents changing it at once can't lose an update.
 
 ## Security rules
 
