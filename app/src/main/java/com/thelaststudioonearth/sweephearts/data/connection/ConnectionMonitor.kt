@@ -7,6 +7,7 @@ import android.net.NetworkCapabilities
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.transformLatest
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -61,6 +63,9 @@ class ConnectionMonitor(
             }
         }
     }.distinctUntilChanged()
+        // The wait above is real time. Running it here keeps it so whatever collects the status,
+        // including a UI test whose screen coroutines run on a slower test clock.
+        .flowOn(Dispatchers.Default)
 
     /** Starts waiting for the server again, for a Retry button. */
     fun retry() {
