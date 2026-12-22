@@ -1,5 +1,6 @@
 package com.thelaststudioonearth.sweephearts.shell
 
+import android.os.SystemClock
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -25,6 +26,7 @@ import com.thelaststudioonearth.sweephearts.harness.waitFor
 import com.thelaststudioonearth.sweephearts.harness.waitForGone
 import com.thelaststudioonearth.sweephearts.HOUSEHOLD_SWITCHER_TAG
 import com.thelaststudioonearth.sweephearts.ui.OFFLINE_BANNER_TAG
+import com.thelaststudioonearth.sweephearts.ui.onboarding.LOADING_SCREEN_TAG
 import com.thelaststudioonearth.sweephearts.ui.chores.choreCheckboxTag
 import com.thelaststudioonearth.sweephearts.ui.shopping.ADD_ITEM_BUTTON_TAG
 import com.thelaststudioonearth.sweephearts.ui.household.INVITE_CODE_FIELD_TAG
@@ -92,6 +94,26 @@ class ShellTest {
             runCatching { compose.onNodeWithText("Retry").performClick() }
         }
         compose.waitFor(isTab("Chores"))
+    }
+
+    @Test
+    fun launchingWithACachedProfileKeepsLoadingUntilTheFirstAttemptFails() {
+        signInToHome()
+        app.launch().also { compose.waitFor(isTab("Chores")) }.close()
+        app.goOffline()
+
+        app.launch()
+
+        // The profile comes back from the cache at once, which must not count as being offline.
+        compose.waitFor(hasTestTag(LOADING_SCREEN_TAG))
+        val stillLoadingUntil = SystemClock.uptimeMillis() + STILL_LOADING_MS
+        while (SystemClock.uptimeMillis() < stillLoadingUntil) {
+            compose.onNodeWithText(CANT_CONNECT).assertDoesNotExist()
+            compose.onNodeWithTag(LOADING_SCREEN_TAG).assertIsDisplayed()
+            Thread.sleep(POLL_MS)
+        }
+        compose.waitFor(hasText(CANT_CONNECT), timeoutMillis = OFFLINE_DETECTION_MS)
+        compose.onNodeWithTag(LOADING_SCREEN_TAG).assertDoesNotExist()
     }
 
     @Test
@@ -167,5 +189,10 @@ class ShellTest {
     private companion object {
         // The app waits up to 10 seconds for a first answer before calling itself offline.
         const val OFFLINE_DETECTION_MS = 20_000L
+
+        // Well inside the 10 seconds the app waits for a first answer.
+        const val STILL_LOADING_MS = 4_000L
+        const val POLL_MS = 250L
+        const val CANT_CONNECT = "Can't connect to SweepHearts"
     }
 }

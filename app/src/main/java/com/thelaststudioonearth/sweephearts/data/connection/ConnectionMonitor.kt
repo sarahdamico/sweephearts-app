@@ -7,6 +7,7 @@ import android.net.NetworkCapabilities
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.transformLatest
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -61,6 +63,9 @@ class ConnectionMonitor(
             }
         }
     }.distinctUntilChanged()
+        // The wait above is real time. Running it here keeps it so whatever collects the status,
+        // including a UI test whose screen coroutines run on a slower test clock.
+        .flowOn(Dispatchers.Default)
 
     /** Starts waiting for the server again, for a Retry button. */
     fun retry() {
@@ -95,13 +100,22 @@ class ConnectionMonitor(
         } else {
             callbackFlow {
                 trySend(ServerSync.Waiting)
+                // Firestore answers from the phone's cache before the server replies, so a cached
+                // answer only means the connection was lost once the server has answered at least once.
+                var serverHasAnswered = false
                 val registration = firestore.collection("users").document(uid)
                     .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
                         when {
                             // A failed listener says nothing about the connection; other parts of the
                             // app report the error itself.
                             error != null -> Unit
-                            snapshot != null -> trySend(if (snapshot.metadata.isFromCache) ServerSync.CacheOnly else ServerSync.Live)
+                            snapshot == null -> Unit
+                            !snapshot.metadata.isFromCache -> {
+                                serverHasAnswered = true
+                                trySend(ServerSync.Live)
+                            }
+                            serverHasAnswered -> trySend(ServerSync.CacheOnly)
+                            else -> trySend(ServerSync.Waiting)
                         }
                     }
                 awaitClose { registration.remove() }
