@@ -16,6 +16,7 @@ three headings: You, Household, and Account.
 |---|---|
 | **Your name** | Shows your name; tap to change it. Same rules as first launch. Updates your name in every household ([households-and-pairing.md](households-and-pairing.md)). |
 | **Current household** | Shows the current household's name; opens the household page (switch, start, join, add someone, members, rename, leave, test connection). |
+| **Chore Maker** | Opens the [Chore Maker](chore-maker.md). Parents only. |
 | **Vacations** | Opens the [vacations page](vacations.md#vacations-page) for the current household. |
 | **The Clean Sweep** | Opens the most recent unlocked [year-end review](clean-sweep.md#availability). Hidden when there is none. Debug builds also offer **Preview this year** before Christmas Eve, for testing. |
 | **Sign out** | Confirmation, then back to Google sign-in. |

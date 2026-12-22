@@ -33,6 +33,7 @@ import com.thelaststudioonearth.sweephearts.ui.kids.KID_TO_DO_TAG
 import com.thelaststudioonearth.sweephearts.ui.kids.KID_WALLET_TAG
 import com.thelaststudioonearth.sweephearts.ui.settings.CONFIRM_LEAVE_HOUSEHOLD_TAG
 import com.thelaststudioonearth.sweephearts.ui.settings.LEAVE_HOUSEHOLD_TAG
+import com.thelaststudioonearth.sweephearts.ui.settings.OPEN_CHORE_MAKER_TAG
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -123,6 +124,9 @@ class KidsTest {
         compose.waitFor(isTab("To do"))
 
         compose.onNodeWithTag(KID_SETTINGS_TAG).performClick()
+        compose.waitFor(hasTestTag(LEAVE_HOUSEHOLD_TAG))
+        // Kids don't make chores, so their Settings has no way into the Chore Maker.
+        compose.onNodeWithTag(OPEN_CHORE_MAKER_TAG).assertDoesNotExist()
         compose.onNodeWithTag(LEAVE_HOUSEHOLD_TAG).performScrollTo().performClick()
         compose.onNodeWithTag(CONFIRM_LEAVE_HOUSEHOLD_TAG).performClick()
 

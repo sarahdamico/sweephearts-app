@@ -29,6 +29,18 @@ fun groupChores(chores: List<HouseholdChore>, rooms: List<HouseholdRoom>): List<
     }
 }
 
+/**
+ * [groups] narrowed to the chores whose names contain [query], ignoring case and surrounding spaces.
+ * Groups left with no chores are dropped. A blank query changes nothing.
+ */
+fun searchChores(groups: List<ChoreGroup>, query: String): List<ChoreGroup> {
+    val wanted = query.trim()
+    if (wanted.isEmpty()) return groups
+    return groups
+        .map { group -> group.copy(chores = group.chores.filter { it.name.contains(wanted, ignoreCase = true) }) }
+        .filter { it.chores.isNotEmpty() }
+}
+
 /** What to show for who a chore is assigned to: "You", the member's name, or nothing for Anyone. */
 fun assigneeLabel(assignedTo: String?, viewerUid: String, memberNames: Map<String, String>): String? = when (assignedTo) {
     null -> null

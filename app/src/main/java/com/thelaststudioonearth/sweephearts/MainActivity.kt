@@ -15,7 +15,6 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Checklist
-import androidx.compose.material.icons.rounded.EditCalendar
 import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.ShoppingCart
@@ -110,11 +109,6 @@ data object ChoreRoute : TopLevelRoute {
     override val label = "Chores"
 }
 
-@Serializable
-data object ChoreMakerRoute : TopLevelRoute {
-    override val icon = Icons.Rounded.EditCalendar
-    override val label = "Chore Maker"
-}
 
 @Serializable
 data object ShoppingRoute : TopLevelRoute {
@@ -130,6 +124,9 @@ data object SettingsRoute : TopLevelRoute {
 
 @Serializable
 data object HouseholdRoute
+
+@Serializable
+data object ChoreMakerRoute
 
 @Serializable
 data class ChoreDetailsRoute(val choreId: String)
@@ -165,12 +162,6 @@ data object ParentMessagesRoute
 @Serializable
 data object ParentWalletsRoute
 
-private val TOP_LEVEL_ROUTES: List<TopLevelRoute> = listOf(
-    ChoreRoute,
-    ChoreMakerRoute,
-    ShoppingRoute,
-    SettingsRoute
-)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -301,9 +292,9 @@ private fun ParentTabs(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         bottomBar = {
-            // With kids in the household, a Kids tab sits in the middle and opens their pages.
+            // With kids in the household, a Kids tab sits after Chores and opens their pages.
             AppBottomBar(
-                leftTabs = listOf(tab(ChoreRoute), tab(ChoreMakerRoute)),
+                leftTabs = listOf(tab(ChoreRoute)),
                 rightTabs = listOf(tab(ShoppingRoute), tab(SettingsRoute)),
                 center = if (hasKids) {
                     val onKidsPage = topLevelBackStack.topLevelKey == ParentMessagesRoute || topLevelBackStack.topLevelKey == ParentWalletsRoute
@@ -356,6 +347,7 @@ private fun ParentTabs(
                         viewer = viewer,
                         householdName = households.find { it.id == currentHouseholdId }?.name.orEmpty(),
                         onOpenHousehold = { topLevelBackStack.add(HouseholdRoute) },
+                        onOpenChoreMaker = { topLevelBackStack.add(ChoreMakerRoute) },
                         onOpenVacations = { topLevelBackStack.add(VacationsRoute) },
                         onOpenCleanSweep = cleanSweepYear?.let { year -> { topLevelBackStack.add(CleanSweepRoute(year)) } },
                         // Lets a debug build open this year's review before Christmas Eve, for testing.
@@ -569,8 +561,15 @@ class TopLevelBackStack<T : Any>(startKey: T) {
             addAll(topLevelStacks.flatMap { it.value })
         }
 
+    /**
+     * Shows the tab [key] where it was left. Choosing the tab that is already showing goes back to
+     * its first page instead, the way most apps treat a second tap on a tab.
+     */
     fun addTopLevel(key: T) {
-        if (topLevelStacks[key] == null) {
+        val stack = topLevelStacks[key]
+        if (key == topLevelKey && stack != null) {
+            while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        } else if (stack == null) {
             topLevelStacks[key] = mutableStateListOf(key)
         } else {
             topLevelStacks.apply {

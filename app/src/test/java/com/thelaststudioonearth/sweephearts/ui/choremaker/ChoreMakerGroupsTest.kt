@@ -60,6 +60,31 @@ class ChoreMakerGroupsTest {
     }
 
     @Test
+    fun searchKeepsMatchingChoresIgnoringCaseAndDropsGroupsWithoutMatches() {
+        val groups = groupChores(
+            listOf(chore("Wipe counters", "kitchen"), chore("Dishes", "kitchen"), chore("Wipe mirror", "bathroom"), chore("Mop", "garage")),
+            listOf(kitchen, bathroom, garage),
+        )
+        val found = searchChores(groups, "  wipe ")
+        assertEquals(listOf("bathroom", "Kitchen"), found.map { it.title })
+        assertEquals(listOf("Wipe mirror"), found[0].chores.map { it.name })
+        assertEquals(listOf("Wipe counters"), found[1].chores.map { it.name })
+    }
+
+    @Test
+    fun searchMatchesFinishedAndNoRoomChoresToo() {
+        val groups = groupChores(listOf(chore("Clean gutters", active = false), chore("Clean car")), emptyList())
+        assertEquals(listOf("No room", "Finished"), searchChores(groups, "clean").map { it.title })
+    }
+
+    @Test
+    fun aBlankSearchChangesNothingAndANoMatchSearchFindsNothing() {
+        val groups = groupChores(listOf(chore("Dishes", "kitchen")), listOf(kitchen, garage))
+        assertEquals(groups, searchChores(groups, "   "))
+        assertEquals(emptyList<ChoreGroup>(), searchChores(groups, "vacuum"))
+    }
+
+    @Test
     fun assigneeLabelsFollowTheChoresTabRule() {
         val names = mapOf("sarah" to "Sarah", "mike" to "Mike")
         assertEquals("You", assigneeLabel("sarah", "sarah", names))

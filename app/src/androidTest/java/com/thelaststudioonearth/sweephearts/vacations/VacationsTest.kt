@@ -20,6 +20,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.Source
 import com.thelaststudioonearth.sweephearts.MainActivity
 import com.thelaststudioonearth.sweephearts.harness.FailureDiagnostics
+import com.thelaststudioonearth.sweephearts.harness.openChoreMaker
 import com.thelaststudioonearth.sweephearts.harness.SweepHeartsTestRule
 import com.thelaststudioonearth.sweephearts.harness.TestUser
 import com.thelaststudioonearth.sweephearts.harness.press
@@ -173,7 +174,7 @@ class VacationsTest {
     @Test
     fun aNewAskChoreInsideAnUpcomingVacationAsksAndMovesItsFirstDueDate() {
         launchWith { seedVacation("beach", "Beach trip", start, end) }
-        compose.onTab("Chore Maker").performClick()
+        compose.openChoreMaker()
         compose.waitFor(hasText("New chore"))
         compose.onNodeWithText("New chore").performClick()
         compose.onNodeWithTag(CHORE_NAME_FIELD_TAG).performTextReplacement("Gutters")

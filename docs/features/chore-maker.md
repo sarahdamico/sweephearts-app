@@ -5,17 +5,22 @@
 ## Overview
 
 Where chores and rooms are set up: create, edit, and delete chores, organize them by room, and review
-or correct each chore's history. Doing chores happens on the [Chores tab](chores.md).
+or correct each chore's history. Parents open it from [Settings](settings.md); kids have no way in.
+Doing chores happens on the [Chores tab](chores.md).
 
 ## List
 
 - Chores of the current household, grouped under collapsible room headings.
 - Rooms in alphabetical order, then **No room** for chores without one, then a **Finished** group for
-  retired one-time chores (completed or skipped). Finished starts collapsed.
+  retired one-time chores (completed or skipped). Every group starts collapsed, and stays as you left
+  it when you open a chore and come back.
 - Chores alphabetical within each group. Each row shows the chore name, a short schedule summary
   (e.g. "Every 2 weeks: Mon, Thu"), the next due date, and the assignee (same rule as the Chores tab:
   **You**, the member's name, or nothing for Anyone).
-- Top of the screen: **New chore** and **New room** buttons.
+- Top of the screen: the **Chore Maker** title, **New room** and **New chore** buttons, and a
+  **Search chores** box. Typing narrows the list to chores whose names contain the text, ignoring
+  case, and opens every group with a match. "No chores match" shows when nothing does. Clearing the
+  box brings back the collapsed groups.
 - Tapping a chore opens its [details](#chore-details).
 
 ## Create and edit form
