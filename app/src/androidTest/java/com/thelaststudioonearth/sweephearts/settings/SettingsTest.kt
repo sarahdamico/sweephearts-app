@@ -45,8 +45,10 @@ class SettingsTest {
         signInToHome()
         openSettings()
 
+        // Measured without scrolling, so every position comes from the same scroll offset. The page
+        // is a plain scrolling column, so items below the fold are laid out and have positions too.
         val tops = listOf("Your name", "Household", "Current household", "Vacations", "Account", "Sign out", "Delete account").map {
-            compose.onNodeWithText(it).performScrollTo().fetchSemanticsNode().boundsInRoot.top
+            compose.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top
         }
         assertEquals(tops.sorted(), tops)
         compose.onNodeWithText("Sarah").assertIsDisplayed()
