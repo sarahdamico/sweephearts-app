@@ -36,6 +36,7 @@ import com.thelaststudioonearth.sweephearts.data.chores.HouseholdChore
 import com.thelaststudioonearth.sweephearts.data.chores.HouseholdRoom
 import com.thelaststudioonearth.sweephearts.data.chores.VacationRule
 import com.thelaststudioonearth.sweephearts.data.household.HouseholdMember
+import com.thelaststudioonearth.sweephearts.data.household.MemberRole
 import com.thelaststudioonearth.sweephearts.data.vacations.HouseholdVacation
 import com.thelaststudioonearth.sweephearts.data.vacations.vacationsCovering
 import com.thelaststudioonearth.sweephearts.schedule.Schedule
@@ -53,6 +54,7 @@ const val ROOM_PICKER_TAG = "roomPicker"
 const val ASSIGNEE_PICKER_TAG = "assigneePicker"
 const val REPEAT_PICKER_TAG = "repeatPicker"
 const val VACATION_PICKER_TAG = "vacationPicker"
+const val CHORE_AMOUNT_FIELD_TAG = "choreAmountField"
 const val INTERVAL_DAYS_FIELD_TAG = "intervalDaysField"
 const val INTERVAL_WEEKS_FIELD_TAG = "intervalWeeksField"
 const val DAY_OF_MONTH_PICKER_TAG = "dayOfMonthPicker"
@@ -69,6 +71,7 @@ private const val NEW_ROOM_OPTION = "+ New room"
 private const val NO_ROOM_OPTION = "No room"
 private const val ANYONE_OPTION = "Anyone"
 private const val LAST_DAY_OPTION = "Last day"
+private const val MAX_AMOUNT_LENGTH = 7
 private const val CHOOSE_OPTION = "Choose"
 
 /** The Chore Maker's create and edit form, shown full screen. */
@@ -85,7 +88,12 @@ fun ChoreEditorDialog(
     onSave: (form: ChoreForm, vacationAnswers: Map<String, VacationChoice>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var form by remember(existing?.id) { mutableStateOf(existing?.let(ChoreForm::editing) ?: ChoreForm.new(today)) }
+    var form by remember(existing?.id) {
+        mutableStateOf(
+            existing?.let { chore -> ChoreForm.editing(chore, assigneeIsKid = members.any { it.uid == chore.assignedTo && it.role == MemberRole.Kid }) }
+                ?: ChoreForm.new(today),
+        )
+    }
     val vacationAnswers = remember(existing?.id) {
         mutableStateMapOf<String, VacationChoice>().apply {
             existing?.let { chore -> vacations.forEach { vacation -> vacation.choices[chore.id]?.let { put(vacation.id, it) } } }
@@ -130,7 +138,22 @@ fun ChoreEditorDialog(
                     selected = memberOptions.find { it.second == form.assignedTo }?.first ?: ANYONE_OPTION,
                     options = listOf(ANYONE_OPTION) + memberOptions.map { it.first },
                     tag = ASSIGNEE_PICKER_TAG,
-                ) { choice -> form = form.copy(assignedTo = memberOptions.find { it.first == choice }?.second) }
+                ) { choice ->
+                    val uid = memberOptions.find { it.first == choice }?.second
+                    val isKid = members.any { it.uid == uid && it.role == MemberRole.Kid }
+                    form = form.copy(assignedTo = uid, assigneeIsKid = isKid, amount = if (isKid) form.amount else "")
+                }
+                if (form.assigneeIsKid) {
+                    OutlinedTextField(
+                        value = form.amount,
+                        onValueChange = { form = form.copy(amount = it.filter { char -> char.isDigit() || char == '.' }.take(MAX_AMOUNT_LENGTH)) },
+                        label = { Text("Pays (dollars)") },
+                        prefix = { Text("$") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth().testTag(CHORE_AMOUNT_FIELD_TAG),
+                    )
+                }
 
                 ChoicePicker(
                     label = "Repeat",

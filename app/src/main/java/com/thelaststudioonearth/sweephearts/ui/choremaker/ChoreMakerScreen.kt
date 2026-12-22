@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.thelaststudioonearth.sweephearts.data.Money
 import com.thelaststudioonearth.sweephearts.data.chores.HouseholdChore
 import com.thelaststudioonearth.sweephearts.data.chores.HouseholdRoom
 import com.thelaststudioonearth.sweephearts.ui.LocalCanWrite
@@ -207,6 +208,7 @@ private fun ChoreRow(chore: HouseholdChore, assignee: String?, today: LocalDate,
             ChoreMakerText.scheduleSummary(chore.schedule),
             if (chore.active) ChoreMakerText.dueDate(chore.dueDate, today) else null,
             assignee,
+            chore.rewardCents?.let(Money::format),
         )
         Text(details.joinToString(" | "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

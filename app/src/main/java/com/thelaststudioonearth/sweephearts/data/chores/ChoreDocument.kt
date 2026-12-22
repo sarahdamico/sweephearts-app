@@ -57,6 +57,7 @@ object ChoreDocument {
             dueDate = dueDate,
             active = fields["active"] as? Boolean ?: true,
             vacationRule = VacationRule.fromStored(fields["vacationRule"] as? String),
+            rewardCents = (fields["rewardCents"] as? Number)?.toLong(),
         )
     }
 
@@ -68,6 +69,7 @@ object ChoreDocument {
         "schedule" to encodeSchedule(draft.schedule),
         "dueDate" to draft.dueDate.toString(),
         "vacationRule" to draft.vacationRule.stored,
+        "rewardCents" to draft.rewardCents,
     )
 
     private fun parseDate(value: String?): LocalDate? = try {

@@ -15,6 +15,8 @@ data class HouseholdChore(
     /** False once a one-time chore is completed or skipped. */
     val active: Boolean,
     val vacationRule: VacationRule,
+    /** What an approved completion pays the kid it's assigned to; null for anyone else's chore. */
+    val rewardCents: Long? = null,
 )
 
 /** What the Chore Maker form produces: everything about a chore that a person chooses. */
@@ -25,6 +27,8 @@ data class ChoreDraft(
     val schedule: Schedule,
     val dueDate: LocalDate,
     val vacationRule: VacationRule,
+    /** Set only when [assignedTo] is a kid. */
+    val rewardCents: Long? = null,
 )
 
 data class HouseholdRoom(val id: String, val name: String)

@@ -24,7 +24,7 @@ or correct each chore's history. Doing chores happens on the [Chores tab](chores
 |---|---|
 | **Name** | Required, 1–60 characters. |
 | **Room** | Optional. Pick an existing room, or **+ New room** to create one without leaving the form. |
-| **Assigned to** | **Anyone** (default) or one household member. |
+| **Assigned to** | **Anyone** (default) or one household member. Choosing a [kid](kids-mode.md) adds a required **Pays** amount, in dollars and cents. |
 | **Repeat** | One of the schedules below. |
 | **During vacations** | **Before**, **After**, **Before and after**, or **Ask** (default). See [vacations.md](vacations.md). If an upcoming vacation covers one of this chore's occurrences, the form also asks what to do for that vacation. |
 | **Due date** | Labelled "First due" when creating, "Next due" when editing. Pre-filled with the first date the schedule allows on or after today; editable. When editing, changing the schedule refreshes the suggestion, but the user can override it. |
