@@ -20,6 +20,19 @@ service cloud.firestore {
       return name is string && name.size() >= 1 && name.size() <= 40;
     }
 
+    // Kids are listed by uid in the household's `kids`; every other member is a parent.
+    function kidsOf(householdData) {
+      return householdData.get('kids', []);
+    }
+
+    function isParentIn(householdData) {
+      return signedIn() && callerId() in householdData.members && !(callerId() in kidsOf(householdData));
+    }
+
+    function isKidIn(householdData) {
+      return signedIn() && callerId() in householdData.members && callerId() in kidsOf(householdData);
+    }
+
     match /users/{userId} {
       allow read, write: if signedIn() && callerId() == userId;
     }
@@ -37,28 +50,41 @@ service cloud.firestore {
         return request.resource.data.members.diff(resource.data.members);
       }
 
-      // A member may rename the household, edit or remove their own member entry, and start, take
-      // over, or end the shopping trip. A trip they set must name them as the shopper.
+      // A member may edit or remove their own member entry. A parent may also rename the household
+      // and start, take over, or end the shopping trip; a trip they set must name them as the shopper.
+      // Roles never change: the kids list only shrinks when a kid leaves, by removing themselves.
       function isAllowedMemberUpdate() {
         let trip = request.resource.data.get('shoppingTrip', null);
         let tripIsUnchangedOrOwnedByCaller = !changedFields().hasAny(['shoppingTrip'])
           || trip == null
           || trip.byUid == callerId();
+        let kidsBefore = kidsOf(resource.data);
+        let kidsAfter = kidsOf(request.resource.data);
+        let callerLeaves = !(callerId() in request.resource.data.members);
+        let kidLeavesTheList = callerLeaves
+          && callerId() in kidsBefore
+          && kidsAfter.toSet() == kidsBefore.toSet().difference([callerId()].toSet());
         return isMember(resource.data)
-          && changedFields().hasOnly(['name', 'members', 'shoppingTrip'])
+          && changedFields().hasOnly(['name', 'members', 'shoppingTrip', 'kids'])
           && memberChanges().affectedKeys().hasOnly([callerId()])
           && isNameOfValidLength(request.resource.data.name)
-          && tripIsUnchangedOrOwnedByCaller;
+          && tripIsUnchangedOrOwnedByCaller
+          && (kidsAfter == kidsBefore || kidLeavesTheList)
+          && (isParentIn(resource.data) || !changedFields().hasAny(['name', 'shoppingTrip']));
       }
 
       // A non-member may add exactly their own member entry, and only by naming an unexpired invite
-      // for this household.
+      // for this household. They join with the invite's role: a kid invite adds them to the kids list.
       function isJoinWithValidInvite() {
         let entry = request.resource.data.members[callerId()];
         let invite = get(/databases/$(database)/documents/invites/$(entry.inviteCode));
+        let kidsBefore = kidsOf(resource.data).toSet();
+        let kidsAfter = kidsOf(request.resource.data).toSet();
+        let joinsAsKid = invite.data.get('role', 'parent') == 'kid';
         return signedIn()
           && !(callerId() in resource.data.members)
-          && changedFields().hasOnly(['members'])
+          && changedFields().hasOnly(['members', 'kids'])
+          && (joinsAsKid ? kidsAfter == kidsBefore.union([callerId()].toSet()) : kidsAfter == kidsBefore)
           && memberChanges().addedKeys().hasOnly([callerId()])
           && memberChanges().changedKeys().size() == 0
           && memberChanges().removedKeys().size() == 0
@@ -75,21 +101,39 @@ service cloud.firestore {
         && !('inviteCode' in request.resource.data.members[callerId()])
         && isNameOfValidLength(request.resource.data.name)
         && request.resource.data.createdBy == callerId()
-        && request.resource.data.get('shoppingTrip', null) == null;
+        && request.resource.data.get('shoppingTrip', null) == null
+        && kidsOf(request.resource.data).size() == 0;
 
       allow update: if isAllowedMemberUpdate() || isJoinWithValidInvite();
 
-      // Deleting a household that's already gone changes nothing. Allowing it lets a delete succeed
-      // when the client retries after the first attempt went through but its reply was lost.
+      // The only parent left may delete the household, even with kids still in it. Deleting a
+      // household that's already gone changes nothing; allowing it lets a delete succeed when the
+      // client retries after the first attempt went through but its reply was lost.
       allow delete: if (signedIn() && resource == null)
-        || (isMember(resource.data) && resource.data.members.keys().hasOnly([callerId()]));
+        || (isParentIn(resource.data)
+          && resource.data.members.keys().removeAll(kidsOf(resource.data)).hasOnly([callerId()]));
 
-      // Everything stored under a household belongs to its members. The leading collection segment
+      // Everything stored under a household belongs to its parents. The leading collection segment
       // matters: a bare recursive wildcard would also match the household document itself and
       // bypass the rules above.
       match /{subcollection}/{document=**} {
-        allow read, write: if signedIn()
-          && callerId() in householdDoc(householdId).data.members;
+        allow read, write: if isParentIn(householdDoc(householdId).data);
+      }
+
+      // Kids see only the chores assigned to them. When a kid leaves, the same batch that removes
+      // them unassigns those chores, so the leaver may clear the assignee on their own way out.
+      match /chores/{choreId} {
+        allow read: if isKidIn(householdDoc(householdId).data) && resource.data.assignedTo == callerId();
+        allow update: if isKidIn(householdDoc(householdId).data)
+          && resource.data.assignedTo == callerId()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignedTo'])
+          && request.resource.data.assignedTo == null
+          && !(callerId() in getAfter(/databases/$(database)/documents/households/$(householdId)).data.members);
+      }
+
+      // Vacations move kids' chores too, so kids can see when they are.
+      match /vacations/{vacationId} {
+        allow read: if isKidIn(householdDoc(householdId).data);
       }
     }
 
@@ -106,12 +150,14 @@ service cloud.firestore {
       allow get: if signedIn();
       allow list: if false;
 
+      // Only parents invite, and an invite says whether it adds a parent or a kid.
       allow create: if signedIn()
         && code.matches('^[2-9A-HJKMNP-Z]{6}$')
-        && request.resource.data.keys().hasOnly(['householdId', 'createdBy', 'expiresAt'])
+        && request.resource.data.keys().hasOnly(['householdId', 'createdBy', 'expiresAt', 'role'])
+        && request.resource.data.get('role', 'parent') in ['parent', 'kid']
         && request.resource.data.createdBy == callerId()
         && expiresWithinAllowedWindow()
-        && callerId() in householdDoc(request.resource.data.householdId).data.members;
+        && isParentIn(householdDoc(request.resource.data.householdId).data);
 
       allow update: if false;
 

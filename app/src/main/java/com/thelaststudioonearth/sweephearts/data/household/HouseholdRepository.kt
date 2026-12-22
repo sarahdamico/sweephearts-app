@@ -69,8 +69,11 @@ class HouseholdRepository(
         return household.id
     }
 
-    /** Creates an invite to [householdId] lasting [InviteCode.LIFETIME] and returns its code. */
-    suspend fun createInvite(householdId: String, createdBy: String): Invite {
+    /**
+     * Creates an invite to [householdId] lasting [InviteCode.LIFETIME] and returns its code. Whoever
+     * joins with it gets [role].
+     */
+    suspend fun createInvite(householdId: String, createdBy: String, role: MemberRole = MemberRole.Parent): Invite {
         repeat(INVITE_CODE_ATTEMPTS) {
             val code = InviteCode.generate()
             val expiresAt = InviteCode.expiresAt(clock.instant())
@@ -80,9 +83,10 @@ class HouseholdRepository(
                         "householdId" to householdId,
                         "createdBy" to createdBy,
                         "expiresAt" to Timestamp(Date.from(expiresAt)),
+                        "role" to role.stored,
                     ),
                 ).await()
-                return Invite(code, expiresAt)
+                return Invite(code, expiresAt, role)
             } catch (error: FirebaseFirestoreException) {
                 // The rules forbid overwriting an invite, so a code another household is still
                 // using comes back as denied. Pick another code and try again.
@@ -107,12 +111,14 @@ class HouseholdRepository(
             switchTo(member.uid, householdId)
             return JoinResult.AlreadyMember(householdId)
         }
+        val role = MemberRole.fromStored(invite.getString("role"))
         firestore.batch().apply {
-            update(
-                households.document(householdId),
-                FieldPath.of("members", member.uid),
-                mapOf("name" to member.name, "joinedAt" to FieldValue.serverTimestamp(), "inviteCode" to code),
-            )
+            val entry = mapOf("name" to member.name, "joinedAt" to FieldValue.serverTimestamp(), "inviteCode" to code)
+            if (role == MemberRole.Kid) {
+                update(households.document(householdId), FieldPath.of("members", member.uid), entry, FieldPath.of("kids"), FieldValue.arrayUnion(member.uid))
+            } else {
+                update(households.document(householdId), FieldPath.of("members", member.uid), entry)
+            }
             addToUser(member.uid, householdId)
         }.commit().await()
         return JoinResult.Joined(householdId)
@@ -128,15 +134,19 @@ class HouseholdRepository(
 
     /**
      * Removes [uid] from [householdId]. Chores assigned to them become unassigned. When they are the
-     * last member, everything stored under the household is deleted, and then the household itself.
+     * last parent, everything stored under the household is deleted, and then the household itself,
+     * even if kids are still in it; their apps notice it's gone and forget it.
      */
     suspend fun leave(uid: String, householdId: String, storedCurrentId: String?, householdIds: List<String>) {
         val household = households.document(householdId)
-        val snapshot = household.get(Source.SERVER).await()
-        val isLastMember = snapshot.toHousehold()?.members?.map { it.uid } == listOf(uid)
+        val current = household.get(Source.SERVER).await().toHousehold()
         val nextCurrent = householdAfterLeaving(householdId, storedCurrentId, householdIds)
 
-        if (isLastMember) {
+        if (current == null) {
+            forget(uid, householdId, storedCurrentId, householdIds)
+            return
+        }
+        if (current.isOnlyParent(uid)) {
             deleteEverythingUnder(householdId)
             firestore.batch().apply {
                 delete(household)
@@ -145,11 +155,23 @@ class HouseholdRepository(
         } else {
             val assignedChores = household.collection("chores").whereEqualTo("assignedTo", uid).get(Source.SERVER).await()
             firestore.batch().apply {
-                update(household, FieldPath.of("members", uid), FieldValue.delete())
+                if (current.roleOf(uid) == MemberRole.Kid) {
+                    update(household, FieldPath.of("members", uid), FieldValue.delete(), FieldPath.of("kids"), FieldValue.arrayRemove(uid))
+                } else {
+                    update(household, FieldPath.of("members", uid), FieldValue.delete())
+                }
                 assignedChores.documents.forEach { update(it.reference, "assignedTo", null) }
                 removeFromUser(uid, householdId, nextCurrent)
             }.commit().await()
         }
+    }
+
+    /**
+     * Drops [householdId] from [uid]'s own list after it was deleted by someone else, such as the last
+     * parent leaving a household with kids in it.
+     */
+    suspend fun forget(uid: String, householdId: String, storedCurrentId: String?, householdIds: List<String>) {
+        firestore.batch().apply { removeFromUser(uid, householdId, householdAfterLeaving(householdId, storedCurrentId, householdIds)) }.commit().await()
     }
 
     /** Writes then reads back a document in the household from the server, and returns how long it took. */
@@ -193,9 +215,10 @@ class HouseholdRepository(
 
     private fun DocumentSnapshot.toHousehold(): Household? {
         if (!exists()) return null
+        val kids = (get("kids") as? List<*>).orEmpty().filterIsInstance<String>().toSet()
         @Suppress("UNCHECKED_CAST")
         val members = (get("members") as? Map<String, Map<String, Any?>>).orEmpty()
-            .map { (uid, entry) -> HouseholdMember(uid, entry["name"] as? String ?: "") }
+            .map { (uid, entry) -> HouseholdMember(uid, entry["name"] as? String ?: "", if (uid in kids) MemberRole.Kid else MemberRole.Parent) }
             .sortedBy { it.name.lowercase() }
         @Suppress("UNCHECKED_CAST")
         val trip = (get("shoppingTrip") as? Map<String, Any?>)?.let { fields ->
@@ -217,4 +240,4 @@ class HouseholdRepository(
     }
 }
 
-data class Invite(val code: String, val expiresAt: Instant)
+data class Invite(val code: String, val expiresAt: Instant, val role: MemberRole = MemberRole.Parent)

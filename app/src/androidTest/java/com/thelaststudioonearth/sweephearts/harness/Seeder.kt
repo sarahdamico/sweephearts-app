@@ -59,8 +59,9 @@ class Seeder(private val clock: Clock) {
      * A household whose members are [members] (user ID to display name). The first member is recorded
      * as the creator. Unless [withUserDocuments] is false, each member also gets a user document that
      * lists only this household and makes it current; seed users in several households with [user].
+     * Members whose IDs are in [kids] are kids; everyone else is a parent.
      */
-    fun household(id: String, name: String, members: Map<String, String>, withUserDocuments: Boolean = true) {
+    fun household(id: String, name: String, members: Map<String, String>, withUserDocuments: Boolean = true, kids: List<String> = emptyList()) {
         require(members.isNotEmpty()) { "A household needs at least one member." }
         val now = clock.instant()
         document(
@@ -71,14 +72,14 @@ class Seeder(private val clock: Clock) {
                 "createdAt" to now,
                 "createdBy" to members.keys.first(),
                 "shoppingTrip" to null,
-            ),
+            ) + (if (kids.isEmpty()) emptyMap() else mapOf("kids" to kids)),
         )
         if (withUserDocuments) members.forEach { (uid, memberName) -> user(uid, memberName, householdIds = listOf(id)) }
     }
 
-    /** An invite to [householdId] that expires at [expiresAt]. */
-    fun invite(code: String, householdId: String, createdBy: String, expiresAt: Instant) {
-        document("invites/$code", mapOf("householdId" to householdId, "createdBy" to createdBy, "expiresAt" to expiresAt))
+    /** An invite to [householdId] that expires at [expiresAt], for someone joining as [role] (`parent` or `kid`). */
+    fun invite(code: String, householdId: String, createdBy: String, expiresAt: Instant, role: String = "parent") {
+        document("invites/$code", mapOf("householdId" to householdId, "createdBy" to createdBy, "expiresAt" to expiresAt, "role" to role))
     }
 
     /** A daily chore in [householdId], due today, assigned to [assignedTo] (null for Anyone). */

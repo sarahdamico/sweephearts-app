@@ -49,6 +49,8 @@ const val CONFIRM_DELETE_ACCOUNT_TAG = "confirmDeleteAccount"
 const val SETTINGS_NAME_FIELD_TAG = "settingsNameField"
 const val CHANGE_NAME_TAG = "changeName"
 const val APP_VERSION_TAG = "appVersion"
+const val LEAVE_HOUSEHOLD_TAG = "leaveHousehold"
+const val CONFIRM_LEAVE_HOUSEHOLD_TAG = "confirmLeaveHousehold"
 
 data class RenameUiState(val isSaving: Boolean = false, val errorMessage: String? = null)
 
@@ -84,12 +86,15 @@ class SettingsViewModel(private val users: UserRepository = UserRepository()) : 
     }
 }
 
-/** Personal and account settings, and the way to the household's own pages. */
+/**
+ * Personal and account settings, and the way to the household's own pages. A kid gets no household
+ * page, so [onOpenHousehold] is null for them and [onLeaveHousehold] offers leaving here instead.
+ */
 @Composable
 fun SettingsScreen(
     viewer: HouseholdViewer,
     householdName: String,
-    onOpenHousehold: () -> Unit,
+    onOpenHousehold: (() -> Unit)?,
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit,
     isDeletingAccount: Boolean,
@@ -97,8 +102,10 @@ fun SettingsScreen(
     onOpenVacations: (() -> Unit)? = null,
     onOpenCleanSweep: (() -> Unit)? = null,
     onPreviewCleanSweep: (() -> Unit)? = null,
+    onLeaveHousehold: (() -> Unit)? = null,
     viewModel: SettingsViewModel = viewModel(),
 ) {
+    var confirmingLeave by remember { mutableStateOf(false) }
     val canWrite = LocalCanWrite.current
     val rename by viewModel.rename.collectAsStateWithLifecycle()
     var editingName by remember { mutableStateOf(false) }
@@ -115,7 +122,12 @@ fun SettingsScreen(
         }
         HorizontalDivider()
         SettingRow(title = "Household", value = householdName) {
-            TextButton(onClick = onOpenHousehold) { Text("Open household") }
+            when {
+                onOpenHousehold != null -> TextButton(onClick = onOpenHousehold) { Text("Open household") }
+                onLeaveHousehold != null -> TextButton(onClick = { confirmingLeave = true }, enabled = canWrite, modifier = Modifier.testTag(LEAVE_HOUSEHOLD_TAG)) {
+                    Text("Leave household")
+                }
+            }
         }
         if (onOpenVacations != null) {
             HorizontalDivider()
@@ -165,6 +177,17 @@ fun SettingsScreen(
                 TextButton(onClick = { viewModel.rename(viewer, name) { editingName = false } }, enabled = !rename.isSaving) { Text("Save") }
             },
             dismissButton = { TextButton(onClick = { editingName = false }) { Text("Cancel") } },
+        )
+    }
+    if (confirmingLeave && onLeaveHousehold != null) {
+        AlertDialog(
+            onDismissRequest = { confirmingLeave = false },
+            title = { Text("Leave $householdName?") },
+            text = { Text("You'll need a new invite to come back, and your wallet here goes away.") },
+            confirmButton = {
+                TextButton(onClick = { confirmingLeave = false; onLeaveHousehold() }, modifier = Modifier.testTag(CONFIRM_LEAVE_HOUSEHOLD_TAG)) { Text("Leave") }
+            },
+            dismissButton = { TextButton(onClick = { confirmingLeave = false }) { Text("Cancel") } },
         )
     }
     if (confirmingSignOut) {

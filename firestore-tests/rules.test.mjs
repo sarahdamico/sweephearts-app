@@ -18,6 +18,7 @@ import {
   setDoc,
   setLogLevel,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore';
 
 const SARAH = 'sarah';
@@ -430,5 +431,122 @@ describe('invites', () => {
   it('lets members delete an invite, and denies everyone else', async () => {
     await assertFails(deleteDoc(doc(dbAs(STRANGER), `invites/${VALID_CODE}`)));
     await assertSucceeds(deleteDoc(doc(dbAs(SARAH), `invites/${VALID_CODE}`)));
+  });
+});
+
+describe('kids mode', () => {
+  const KID = 'kid';
+  const SIBLING = 'sibling';
+  const householdPath = `households/${HOUSEHOLD_ID}`;
+  const choresPath = `${householdPath}/chores`;
+
+  function familyHousehold(extra = {}) {
+    return householdData({ [SARAH]: 'Sarah', [KID]: 'Kid', [SIBLING]: 'Sibling' }, { kids: [KID, SIBLING], ...extra });
+  }
+
+  function chore(assignedTo) {
+    return { name: 'Feed the cat', assignedTo, schedule: { type: 'everyXDays', intervalDays: 1 }, dueDate: '2027-03-17', active: true };
+  }
+
+  beforeEach(async () => {
+    await seed({
+      [householdPath]: familyHousehold(),
+      [`${choresPath}/cat`]: chore(KID),
+      [`${choresPath}/dishes`]: chore(SIBLING),
+      [`${choresPath}/trash`]: chore(null),
+      [`${householdPath}/vacations/beach`]: { name: 'Beach', startDate: '2027-07-07', endDate: '2027-07-13' },
+      [`${householdPath}/stores/costco`]: { name: 'Costco' },
+      [`invites/${VALID_CODE}`]: { householdId: HOUSEHOLD_ID, createdBy: SARAH, expiresAt: minutesFromNow(5), role: 'kid' },
+      'invites/ADULT2': { householdId: HOUSEHOLD_ID, createdBy: SARAH, expiresAt: minutesFromNow(5), role: 'parent' },
+    });
+  });
+
+  it('lets a kid read the household and the chores assigned to them', async () => {
+    await assertSucceeds(getDoc(doc(dbAs(KID), householdPath)));
+    await assertSucceeds(getDoc(doc(dbAs(KID), `${choresPath}/cat`)));
+  });
+
+  it("denies a kid other people's chores, Anyone chores, and a list of every chore", async () => {
+    await assertFails(getDoc(doc(dbAs(KID), `${choresPath}/dishes`)));
+    await assertFails(getDoc(doc(dbAs(KID), `${choresPath}/trash`)));
+    await assertFails(getDocs(collection(dbAs(KID), choresPath)));
+  });
+
+  it('lets a kid read vacations but nothing else under the household', async () => {
+    await assertSucceeds(getDoc(doc(dbAs(KID), `${householdPath}/vacations/beach`)));
+    await assertFails(getDoc(doc(dbAs(KID), `${householdPath}/stores/costco`)));
+    await assertFails(setDoc(doc(dbAs(KID), `${householdPath}/vacations/ski`), { name: 'Ski' }));
+  });
+
+  it('denies a kid editing even their own chore while they stay', async () => {
+    await assertFails(updateDoc(doc(dbAs(KID), `${choresPath}/cat`), { dueDate: '2027-03-20' }));
+    await assertFails(updateDoc(doc(dbAs(KID), `${choresPath}/cat`), { assignedTo: null }));
+  });
+
+  it('lets a kid unassign their chores in the same batch that removes them', async () => {
+    const db = dbAs(KID);
+    const batch = writeBatch(db);
+    batch.update(doc(db, householdPath), { [`members.${KID}`]: deleteField(), kids: [SIBLING] });
+    batch.update(doc(db, `${choresPath}/cat`), { assignedTo: null });
+    await assertSucceeds(batch.commit());
+  });
+
+  it('lets a kid rename themselves but not the household', async () => {
+    await assertSucceeds(updateDoc(doc(dbAs(KID), householdPath), { [`members.${KID}.name`]: 'Kiddo' }));
+    await assertFails(updateDoc(doc(dbAs(KID), householdPath), { name: 'Kid house' }));
+  });
+
+  it('denies a kid starting a shopping trip', async () => {
+    await assertFails(updateDoc(doc(dbAs(KID), householdPath), { shoppingTrip: { byUid: KID, byName: 'Kid', startedAt: Timestamp.now() } }));
+  });
+
+  it('never lets anyone change a role', async () => {
+    await assertFails(updateDoc(doc(dbAs(KID), householdPath), { kids: [SIBLING] }));
+    await assertFails(updateDoc(doc(dbAs(SARAH), householdPath), { kids: [KID, SIBLING, SARAH] }));
+    await assertFails(updateDoc(doc(dbAs(SARAH), householdPath), { kids: [KID] }));
+  });
+
+  it('denies a kid creating an invite', async () => {
+    const invite = { householdId: HOUSEHOLD_ID, createdBy: KID, expiresAt: minutesFromNow(10), role: 'kid' };
+    await assertFails(setDoc(doc(dbAs(KID), 'invites/KDNVT2'), invite));
+  });
+
+  it('lets a parent create a kid invite but not an invite with any other role', async () => {
+    const invite = (role) => ({ householdId: HOUSEHOLD_ID, createdBy: SARAH, expiresAt: minutesFromNow(10), role });
+    await assertSucceeds(setDoc(doc(dbAs(SARAH), 'invites/KDNVT2'), invite('kid')));
+    await assertFails(setDoc(doc(dbAs(SARAH), 'invites/KDNVT3'), invite('admin')));
+  });
+
+  it('joins with a kid invite only by joining the kids list', async () => {
+    const joinAs = (userId, code, kids) => updateDoc(doc(dbAs(userId), householdPath), {
+      [`members.${userId}`]: memberEntry('New kid', { inviteCode: code }),
+      kids,
+    });
+    await assertFails(joinAs(STRANGER, VALID_CODE, [KID, SIBLING]));
+    await assertSucceeds(joinAs(STRANGER, VALID_CODE, [KID, SIBLING, STRANGER]));
+  });
+
+  it("denies joining the kids list with an adult's invite", async () => {
+    await assertFails(updateDoc(doc(dbAs(STRANGER), householdPath), {
+      [`members.${STRANGER}`]: memberEntry('New person', { inviteCode: 'ADULT2' }),
+      kids: [KID, SIBLING, STRANGER],
+    }));
+  });
+
+  it('lets the only parent delete a household that still has kids', async () => {
+    await assertSucceeds(deleteDoc(doc(dbAs(SARAH), householdPath)));
+  });
+
+  it('denies a kid deleting the household', async () => {
+    await assertFails(deleteDoc(doc(dbAs(KID), householdPath)));
+  });
+
+  it('denies deleting while another parent remains', async () => {
+    await seed({ [householdPath]: householdData({ [SARAH]: 'Sarah', [MIKE]: 'Mike', [KID]: 'Kid' }, { kids: [KID] }) });
+    await assertFails(deleteDoc(doc(dbAs(SARAH), householdPath)));
+  });
+
+  it('denies creating a household that already lists kids', async () => {
+    await assertFails(setDoc(doc(dbAs(MIKE), 'households/fresh'), householdData({ [MIKE]: 'Mike' }, { kids: [MIKE] })));
   });
 });

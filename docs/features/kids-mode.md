@@ -1,7 +1,8 @@
 # Kids mode
 
-**Status:** Specified, not yet built. Decisions marked *(proposed)* were made while writing the spec
-and can still change.
+**Status:** Being built. Roles, kid invites, the kid's app layout, and the role-aware rules are
+built; paid chores, reviews, and wallets come next. Decisions marked *(proposed)* were made while
+writing the spec and can still change.
 
 ## Overview
 
@@ -29,7 +30,8 @@ invites (QR code, typed code, 10-minute expiry) stays as it is.
 
 A kid sees their own bottom bar instead of the parents' four tabs *(proposed)*: **To do** and
 **Wallet**, with the round **Messages** button (a letter icon) in the center, matching the parents'
-layout below. A red dot on the button means there's a message they haven't seen.
+layout below. A red dot on the button means there's a message they haven't seen. The top bar has
+the household switcher, since a kid can belong to more than one household, and a gear for Settings.
 
 ### To do
 
@@ -55,7 +57,8 @@ and clears the red dot. A denied chore is already back on To do as it was.
 ### Settings for a kid
 
 Kids keep the parts of Settings that are about them: change their name, sign out, leave the
-household, and delete their account. These work exactly as they do for parents.
+household, and delete their account. These work exactly as they do for parents, except that a kid
+leaves from Settings itself, since kids don't get the household page.
 
 ## The parent view
 
@@ -102,11 +105,8 @@ wallet entry: what changed it, the amount, who, and when.
 
 ## Proposed data
 
-Not part of [data-model.md](../data-model.md) until this is built.
+Not part of [data-model.md](../data-model.md) until each piece is built. Roles and invites already are.
 
-- `households/{id}.members.{uid}.role`: `parent` or `kid`. A missing role means parent, so existing
-  households need no migration.
-- `invites/{code}.role`: the role the joiner gets.
 - `chores/{choreId}.rewardCents`: number, set only when `assignedTo` is a kid. Money is stored in whole
   cents to avoid rounding.
 - `households/{id}/submissions/{submissionId}`: `choreId`, `kidUid`, `doneOn`, `sentAt`, `comment`,
@@ -137,9 +137,8 @@ Every one of these needs an emulator test in `firestore-tests/`, like the existi
 
 - [Vacations](vacations.md) move kid chores like any others.
 - [The Clean Sweep](clean-sweep.md) counts kid chores like any others.
-- When a kid leaves or deletes their account, their wallet and its entries are deleted with them.
-
-## Still open
-
-1. **The last parent leaving:** if the only parent leaves a household that still has kids, should that
-   be blocked, or should it delete the household like the last member leaving does today?
+- When a kid leaves or deletes their account, their wallet and its entries are deleted with them,
+  and the chores assigned to them become unassigned.
+- When the last parent leaves, the household is deleted with everything in it, even if kids are still
+  in it. Each kid's app notices the household is gone and takes it off their list, so they land on
+  another household or on start-or-join.
