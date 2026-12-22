@@ -14,7 +14,7 @@ enum class RepeatKind(val label: String) {
     Once("One-time"),
     EveryXDays("Every X days"),
     DaysOfWeek("Days of the week"),
-    DayOfMonth("Day of the month"),
+    DayOfMonth("Days of the month"),
     DayOfYear("Day of the year"),
 }
 
@@ -31,8 +31,10 @@ data class ChoreForm(
     val intervalDays: String = "1",
     val weekdays: Set<DayOfWeek> = emptySet(),
     val intervalWeeks: String = "1",
-    /** 1-31, or [Schedule.DayOfMonth.LAST_DAY]. */
-    val dayOfMonth: Int = 1,
+    /** The days of the month picked, 1-31. */
+    val daysOfMonth: Set<Int> = emptySet(),
+    /** Whether the month's last day is picked too. */
+    val lastDayOfMonth: Boolean = false,
     val yearMonth: Month = Month.JANUARY,
     val yearDay: Int = 1,
     val vacationRule: VacationRule = VacationRule.Ask,
@@ -49,7 +51,7 @@ data class ChoreForm(
             RepeatKind.Once -> Schedule.Once
             RepeatKind.EveryXDays -> Schedule.EveryXDays(checkNotNull(intervalDays.trim().toIntOrNull()))
             RepeatKind.DaysOfWeek -> Schedule.DaysOfWeek(weekdays, checkNotNull(intervalWeeks.trim().toIntOrNull()))
-            RepeatKind.DayOfMonth -> Schedule.DayOfMonth(dayOfMonth)
+            RepeatKind.DayOfMonth -> Schedule.DayOfMonth(daysOfMonth, lastDayOfMonth)
             RepeatKind.DayOfYear -> Schedule.DayOfYear(yearMonth, yearDay)
         }
     }.getOrNull()
@@ -74,6 +76,7 @@ data class ChoreForm(
             repeat == RepeatKind.DaysOfWeek && weekdays.isEmpty() -> "Pick at least one day of the week."
             repeat == RepeatKind.DaysOfWeek && intervalWeeks.trim().toIntOrNull()?.takeIf { it >= 1 } == null ->
                 "Repeat every 1 week or more."
+            repeat == RepeatKind.DayOfMonth && daysOfMonth.isEmpty() && !lastDayOfMonth -> "Pick at least one day of the month."
             schedule() == null -> "Check the repeat settings."
             assigneeIsKid && (Money.parseCents(amount) ?: 0L) <= 0L ->
                 "Enter what the chore pays, from ${Money.format(1)} to ${Money.format(Money.MAX_CENTS)}."
@@ -121,7 +124,7 @@ data class ChoreForm(
                     weekdays = schedule.daysOfWeek,
                     intervalWeeks = schedule.intervalWeeks.toString(),
                 )
-                is Schedule.DayOfMonth -> base.copy(repeat = RepeatKind.DayOfMonth, dayOfMonth = schedule.dayOfMonth)
+                is Schedule.DayOfMonth -> base.copy(repeat = RepeatKind.DayOfMonth, daysOfMonth = schedule.days, lastDayOfMonth = schedule.lastDay)
                 is Schedule.DayOfYear -> base.copy(repeat = RepeatKind.DayOfYear, yearMonth = schedule.month, yearDay = schedule.dayOfMonth)
             }
         }

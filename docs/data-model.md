@@ -76,7 +76,9 @@ Dates are calendar dates as `YYYY-MM-DD` strings in the phone's local time zone,
 | `schedule.intervalDays` | number | `everyXDays` only. ≥ 1. |
 | `schedule.daysOfWeek` | array of number | `daysOfWeek` only. ISO weekdays, 1 = Monday … 7 = Sunday. |
 | `schedule.intervalWeeks` | number | `daysOfWeek` only. ≥ 1; 1 = every week. |
-| `schedule.dayOfMonth` | number | `dayOfMonth`: 1–31, or 0 for the last day of the month. `dayOfYear`: 1–31. |
+| `schedule.daysOfMonth` | array of number | `dayOfMonth`: the days picked, 1–31, ascending. Can be empty when `lastDay` is true. |
+| `schedule.lastDay` | boolean | `dayOfMonth`: whether the month's last day is picked too. |
+| `schedule.dayOfMonth` | number | `dayOfYear`: 1–31. `dayOfMonth`: written alongside `daysOfMonth` only when the schedule is one day (1–31, or 0 for the last day), for older versions of the app. A chore with only this field was saved before several days were allowed and reads as that one day. |
 | `schedule.month` | number | `dayOfYear` only. 1–12. |
 | `dueDate` | string | Next due date. For `once`, the date it's due. |
 | `active` | boolean | False once a `once` chore is completed or skipped. Only active chores appear on the Chores tab. |

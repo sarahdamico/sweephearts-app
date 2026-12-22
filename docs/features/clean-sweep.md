@@ -59,7 +59,7 @@ Thresholds are starting values to tune; they live together in the code as named 
 
 When a days-of-the-week chore is scheduled on several days, **Different day** swaps out the scheduled
 day it is least often done on. **Different date** that would pass the 31st moves the chore to the last
-day of the month.
+day of the month; it's only offered for a one-day monthly schedule.
 
 Converting an interval to a schedule: Every X days takes the median directly. Days of the week
 becomes every *round(median / 7)* weeks (at least 1) on the same weekdays. Day of the month and day

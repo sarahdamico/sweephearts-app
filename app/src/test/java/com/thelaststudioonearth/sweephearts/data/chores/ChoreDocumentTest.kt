@@ -16,6 +16,8 @@ class ChoreDocumentTest {
         Schedule.DaysOfWeek(setOf(DayOfWeek.THURSDAY, DayOfWeek.MONDAY), intervalWeeks = 2),
         Schedule.DayOfMonth(15),
         Schedule.DayOfMonth(Schedule.DayOfMonth.LAST_DAY),
+        Schedule.DayOfMonth(setOf(10, 20), lastDay = true),
+        Schedule.DayOfMonth(setOf(1, 15)),
         Schedule.DayOfYear(Month.FEBRUARY, 29),
     )
 
@@ -36,6 +38,37 @@ class ChoreDocumentTest {
             mapOf("type" to "dayOfYear", "month" to 3, "dayOfMonth" to 15),
             ChoreDocument.encodeSchedule(Schedule.DayOfYear(Month.MARCH, 15)),
         )
+    }
+
+    @Test
+    fun severalDaysOfTheMonthAreStoredAsAListWithTheLastDayFlag() {
+        assertEquals(
+            mapOf("type" to "dayOfMonth", "daysOfMonth" to listOf(10, 20), "lastDay" to true),
+            ChoreDocument.encodeSchedule(Schedule.DayOfMonth(setOf(20, 10), lastDay = true)),
+        )
+    }
+
+    @Test
+    fun aOneDayScheduleAlsoKeepsTheOneDayFieldForOlderVersionsOfTheApp() {
+        assertEquals(
+            mapOf("type" to "dayOfMonth", "daysOfMonth" to listOf(15), "lastDay" to false, "dayOfMonth" to 15),
+            ChoreDocument.encodeSchedule(Schedule.DayOfMonth(15)),
+        )
+        assertEquals(
+            mapOf("type" to "dayOfMonth", "daysOfMonth" to emptyList<Int>(), "lastDay" to true, "dayOfMonth" to 0),
+            ChoreDocument.encodeSchedule(Schedule.DayOfMonth(Schedule.DayOfMonth.LAST_DAY)),
+        )
+    }
+
+    @Test
+    fun aDayOfTheMonthSavedBeforeSeveralDaysWereAllowedStillReads() {
+        assertEquals(Schedule.DayOfMonth(15), ChoreDocument.decodeSchedule(mapOf("type" to "dayOfMonth", "dayOfMonth" to 15L)))
+        assertEquals(Schedule.DayOfMonth(setOf(), lastDay = true), ChoreDocument.decodeSchedule(mapOf("type" to "dayOfMonth", "dayOfMonth" to 0L)))
+        assertEquals(
+            Schedule.DayOfMonth(setOf(10, 20), lastDay = true),
+            ChoreDocument.decodeSchedule(mapOf("type" to "dayOfMonth", "daysOfMonth" to listOf(10L, 20L), "lastDay" to true)),
+        )
+        assertNull(ChoreDocument.decodeSchedule(mapOf("type" to "dayOfMonth", "daysOfMonth" to emptyList<Long>(), "lastDay" to false)))
     }
 
     @Test

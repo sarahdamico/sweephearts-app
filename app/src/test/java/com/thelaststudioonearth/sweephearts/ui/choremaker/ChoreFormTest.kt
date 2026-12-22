@@ -30,15 +30,27 @@ class ChoreFormTest {
             .withSchedule(today) { it.copy(repeat = RepeatKind.DaysOfWeek, weekdays = setOf(DayOfWeek.FRIDAY)) }
         assertEquals(LocalDate.of(2027, 3, 19), form.dueDate)
 
-        val monthly = form.withSchedule(today) { it.copy(repeat = RepeatKind.DayOfMonth, dayOfMonth = 1) }
+        val monthly = form.withSchedule(today) { it.copy(repeat = RepeatKind.DayOfMonth, daysOfMonth = setOf(1)) }
         assertEquals(LocalDate.of(2027, 4, 1), monthly.dueDate)
+    }
+
+    @Test
+    fun daysOfTheMonthNeedAtLeastOneDayAndKeepEveryPick() {
+        val today = LocalDate.of(2027, 3, 11)
+        val empty = ChoreForm.new(today).copy(name = "Water plants").withSchedule(today) { it.copy(repeat = RepeatKind.DayOfMonth) }
+        assertEquals("Pick at least one day of the month.", empty.problem())
+
+        val picked = empty.withSchedule(today) { it.copy(daysOfMonth = setOf(10, 20), lastDayOfMonth = true) }
+        assertNull(picked.problem())
+        assertEquals(Schedule.DayOfMonth(setOf(10, 20), lastDay = true), picked.toDraft()?.schedule)
+        assertEquals(LocalDate.of(2027, 3, 20), picked.dueDate)
     }
 
     @Test
     fun aChosenDueDateSurvivesScheduleChanges() {
         val chosen = LocalDate.of(2027, 4, 12)
         val form = ChoreForm.new(today).withChosenDueDate(chosen)
-            .withSchedule(today) { it.copy(repeat = RepeatKind.DayOfMonth, dayOfMonth = 1) }
+            .withSchedule(today) { it.copy(repeat = RepeatKind.DayOfMonth, daysOfMonth = setOf(1)) }
         assertEquals(chosen, form.dueDate)
     }
 
@@ -91,6 +103,7 @@ class ChoreFormTest {
             Schedule.EveryXDays(4),
             Schedule.DaysOfWeek(setOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY), 3),
             Schedule.DayOfMonth(Schedule.DayOfMonth.LAST_DAY),
+            Schedule.DayOfMonth(setOf(10, 20), lastDay = true),
             Schedule.DayOfYear(Month.FEBRUARY, 29),
         )
         for (schedule in schedules) {
