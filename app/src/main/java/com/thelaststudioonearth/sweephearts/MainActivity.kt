@@ -92,6 +92,8 @@ import com.thelaststudioonearth.sweephearts.ui.onboarding.SessionViewModel
 import com.thelaststudioonearth.sweephearts.ui.onboarding.SignInScreen
 import com.thelaststudioonearth.sweephearts.ui.settings.SettingsScreen
 import com.thelaststudioonearth.sweephearts.ui.shopping.ShoppingScreen
+import androidx.compose.foundation.layout.safeDrawingPadding
+import com.thelaststudioonearth.sweephearts.ui.shopping.ShoppingViewModel
 import com.thelaststudioonearth.sweephearts.ui.theme.SweepHeartsTheme
 import com.thelaststudioonearth.sweephearts.ui.history.HistoryScreen
 import com.thelaststudioonearth.sweephearts.ui.vacations.VacationSetupScreen
@@ -296,6 +298,22 @@ private fun ParentTabs(
     val reviewsWaiting by parentMessages.hasWaiting.collectAsStateWithLifecycle()
     fun tab(route: TopLevelRoute) =
         BottomBarTab(route.label, route.icon, selected = topLevelBackStack.topLevelKey == route) { topLevelBackStack.addTopLevel(route) }
+
+    // While you're the one shopping, shopping mode takes the whole screen, tabs and all. The tabs'
+    // places are kept, so finishing the trip returns to them as they were.
+    val shopping: ShoppingViewModel = viewModel()
+    LaunchedEffect(currentHouseholdId) { shopping.show(currentHouseholdId) }
+    val trip by shopping.trip.collectAsStateWithLifecycle()
+    if (trip?.byUid == viewer.uid) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            if (!isOnline) OfflineBanner()
+            DataErrorBanner(AppGraph.container.dataErrors)
+            CompositionLocalProvider(LocalCanWrite provides isOnline) {
+                ShoppingScreen(viewer, currentHouseholdId, shopping)
+            }
+        }
+        return
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),

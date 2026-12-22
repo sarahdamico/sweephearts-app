@@ -7,7 +7,6 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -38,6 +37,12 @@ import com.thelaststudioonearth.sweephearts.ui.shopping.storeMenuTag
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.isPopup
+import com.thelaststudioonearth.sweephearts.harness.waitForGone
+import com.thelaststudioonearth.sweephearts.ui.shopping.STORE_FILTER_TAG
+import com.thelaststudioonearth.sweephearts.ui.shopping.ADD_STORE_TAG
+import com.thelaststudioonearth.sweephearts.ui.shopping.CONFIRM_ADD_ITEM_TAG
+import com.thelaststudioonearth.sweephearts.ui.shopping.STORE_NAME_FIELD_TAG
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,7 +60,7 @@ class ShoppingListsTest {
     val diagnostics = FailureDiagnostics(compose)
 
     @Test
-    fun chipsListStoresAlphabeticallyAndAStoreChipAddsAnyStore() {
+    fun theStoreDropdownListsStoresAlphabeticallyAndAStoreShowsItsItemsAndAnyStores() {
         start {
             store("costco", "Costco")
             store("aldi", "Aldi")
@@ -63,29 +68,52 @@ class ShoppingListsTest {
             item("chips", "Chips", "aldi", 1.0)
             item("soap", "Soap", null, 1.0)
         }
-
-        val chipLefts = listOf("All", "Aldi", "Costco").map { compose.onNode(hasText(it) and isFilterChip()).fetchSemanticsNode().boundsInRoot.left }
-        assertEquals(chipLefts.sorted(), chipLefts)
+        compose.onNode(hasTestTag(STORE_FILTER_TAG) and hasText("All stores")).assertIsDisplayed()
         expectItems("Milk", "Chips", "Soap")
 
-        compose.onNode(hasText("Costco") and isFilterChip()).performClick()
+        compose.onNodeWithTag(STORE_FILTER_TAG).performClick()
+        val menuTops = listOf("All stores", "Aldi", "Costco", "Add store").map {
+            compose.onNode(hasText(it) and hasAnyAncestor(isPopup())).fetchSemanticsNode().boundsInRoot.top
+        }
+        assertEquals(menuTops.sorted(), menuTops)
+        compose.onNode(hasText("Costco") and hasAnyAncestor(isPopup())).performClick()
 
+        compose.waitFor(hasTestTag(STORE_FILTER_TAG) and hasText("Costco"))
         expectItems("Milk", "Soap")
         compose.onNodeWithTag(shoppingItemTag("Chips")).assertDoesNotExist()
         compose.onNodeWithTag(storeGroupTag("Aldi")).assertDoesNotExist()
     }
 
     @Test
-    fun theAddBoxDefaultsToTheSelectedStoreAndNewItemsGoToTheBottom() {
+    fun aStoreIsAddedFromTheStoreDropdown() {
+        start { item("soap", "Soap", null, 1.0) }
+
+        compose.onNodeWithTag(STORE_FILTER_TAG).performClick()
+        compose.onNodeWithTag(ADD_STORE_TAG).performClick()
+        compose.onNodeWithTag(STORE_NAME_FIELD_TAG).performTextReplacement("Target")
+        compose.onNodeWithText("Save store").performClick()
+
+        compose.waitFor(hasTestTag(storeGroupTag("Target")))
+        compose.pickOption(STORE_FILTER_TAG, "Target")
+        compose.waitFor(hasTestTag(STORE_FILTER_TAG) and hasText("Target"))
+    }
+
+    @Test
+    fun addingAnItemOpensADialogWhoseStoreStartsAsTheFilteredStoreAndItGoesToTheBottom() {
         start {
             store("costco", "Costco")
             item("milk", "Milk", "costco", 1024.0)
         }
+        compose.onNodeWithTag(ADD_ITEM_BUTTON_TAG).performClick()
         compose.onNodeWithTag(ADD_ITEM_STORE_PICKER_TAG).assertTextEquals("Store", "Any store")
+        compose.onNodeWithText("Cancel").performClick()
 
-        compose.onNode(hasText("Costco") and isFilterChip()).performClick()
+        compose.pickOption(STORE_FILTER_TAG, "Costco")
+        compose.onNodeWithTag(ADD_ITEM_BUTTON_TAG).performClick()
         compose.onNodeWithTag(ADD_ITEM_STORE_PICKER_TAG).assertTextEquals("Store", "Costco")
-        addItem("Eggs")
+        compose.onNodeWithTag(ADD_ITEM_FIELD_TAG).performTextReplacement("Eggs")
+        compose.onNodeWithTag(CONFIRM_ADD_ITEM_TAG).performClick()
+        compose.waitForGone(hasTestTag(ADD_ITEM_FIELD_TAG))
 
         compose.waitFor(hasTestTag(shoppingItemTag("Eggs")))
         assertTrue(topOf("Milk") < topOf("Eggs"))
@@ -101,13 +129,13 @@ class ShoppingListsTest {
             store("costco", "Costco")
             item("milk", "Milk", "costco", 1.0)
         }
-        compose.onNode(hasText("Costco") and isFilterChip()).performClick()
+        compose.pickOption(STORE_FILTER_TAG, "Costco")
 
         addItem("  milk ")
         compose.onNodeWithTag(shoppingItemTag("Milk")).assertIsSelected()
         assertEquals(1, items().size)
 
-        compose.onNode(hasText("All") and isFilterChip()).performClick()
+        compose.pickOption(STORE_FILTER_TAG, "All stores")
         addItem("milk")
         compose.waitFor(hasTestTag(shoppingItemTag("milk")))
         assertEquals(2, items().size)
@@ -192,15 +220,14 @@ class ShoppingListsTest {
         app.launch()
         compose.waitFor(isTab("Shopping"))
         compose.onTab("Shopping").performClick()
-        compose.waitFor(hasTestTag(ADD_ITEM_FIELD_TAG))
+        compose.waitFor(hasTestTag(ADD_ITEM_BUTTON_TAG))
     }
 
-    // Filter chips are selectable; this tells a chip apart from a store heading with the same name.
-    private fun isFilterChip() = isSelectable()
-
     private fun addItem(name: String) {
-        compose.onNodeWithTag(ADD_ITEM_FIELD_TAG).performTextReplacement(name)
         compose.onNodeWithTag(ADD_ITEM_BUTTON_TAG).performClick()
+        compose.onNodeWithTag(ADD_ITEM_FIELD_TAG).performTextReplacement(name)
+        compose.onNodeWithTag(CONFIRM_ADD_ITEM_TAG).performClick()
+        compose.waitForGone(hasTestTag(ADD_ITEM_FIELD_TAG))
     }
 
     private fun expectItems(vararg names: String) = names.forEach { compose.waitFor(hasTestTag(shoppingItemTag(it))) }
