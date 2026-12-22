@@ -63,11 +63,11 @@ class ChoreDetailsTest {
 
         compose.waitForInList(hasTestTag(historyEntryTag(4)))
         val expected = listOf(
-            "Made due now by Mike | Mar 18 -> Mar 17",
-            "Pushed by Mike | Mar 16 -> Mar 18",
-            "Skipped by Mike | Mar 15",
-            "Done by Mike | Mar 12 (backdated, recorded Mar 17)",
-            "Done by Mike | Mar 10 (backdated, recorded Mar 17)",
+            "Made due now by Mike | Mar 18, 2027 -> Mar 17, 2027",
+            "Pushed by Mike | Mar 16, 2027 -> Mar 18, 2027",
+            "Skipped by Mike | Mar 15, 2027",
+            "Done by Mike | Mar 12, 2027 (backdated, recorded Mar 17, 2027)",
+            "Done by Mike | Mar 10, 2027 (backdated, recorded Mar 17, 2027)",
         )
         expected.forEachIndexed { index, text ->
             compose.waitForInList(hasTestTag(historyEntryTag(index)) and hasAnyDescendant(hasText(text))).assertIsDisplayed()

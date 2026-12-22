@@ -49,13 +49,14 @@ How each schedule picks the next due date is on the [Chores tab page](chores.md#
 ## Chore details
 
 Opened by tapping a chore. Shows the name, room, assignee, schedule, and next due date, with **Edit**
-and **Delete** buttons, then the chore's history, newest first. Each entry reads like:
+and **Delete** buttons, then the chore's history, newest first. History reaches back more than a
+year, so every date shows its year. Each entry reads like:
 
-- "Done by Sarah | Dec 20 (backdated, recorded Dec 21)"
-- "Skipped by Mike | Dec 18"
-- "Pushed by Sarah | Dec 21 -> Dec 24"
-- "Made due now by Mike | Dec 30 -> Dec 22"
-- "Moved for Beach trip | Jul 9 -> Jul 14"
+- "Done by Sarah | Dec 20, 2026 (backdated, recorded Dec 21, 2026)"
+- "Skipped by Mike | Dec 18, 2026"
+- "Pushed by Sarah | Dec 21, 2026 -> Dec 24, 2026"
+- "Made due now by Mike | Dec 30, 2026 -> Dec 22, 2026"
+- "Moved for a vacation | Jul 9, 2027 -> Jul 14, 2027"
 
 Each entry has a delete action behind a confirmation. Deleting follows the
 [history rules](chores.md#history): removing the most recent entry restores the chore to how it was.
