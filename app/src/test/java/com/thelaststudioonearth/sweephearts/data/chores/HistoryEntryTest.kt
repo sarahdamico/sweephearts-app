@@ -18,19 +18,19 @@ class HistoryEntryTest {
 
     @Test
     fun describesEachKindOfEntry() {
-        assertEquals("Done by Sarah | Dec 21", text(HistoryType.Completed, doneOn = LocalDate.of(2026, 12, 21)))
-        assertEquals("Done by Sarah | Dec 20 (backdated, recorded Dec 21)", text(HistoryType.Completed, doneOn = LocalDate.of(2026, 12, 20)))
-        assertEquals("Skipped by Sarah | Dec 18", text(HistoryType.Skipped, before = LocalDate.of(2026, 12, 18), after = LocalDate.of(2026, 12, 25)))
-        assertEquals("Pushed by Sarah | Dec 21 -> Dec 24", text(HistoryType.Pushed, before = LocalDate.of(2026, 12, 21), after = LocalDate.of(2026, 12, 24)))
-        assertEquals("Made due now by Sarah | Dec 30 -> Dec 22", text(HistoryType.DueNow, before = LocalDate.of(2026, 12, 30), after = LocalDate.of(2026, 12, 22)))
-        assertEquals("Moved for a vacation | Jul 9 -> Jul 14", text(HistoryType.VacationMove, before = LocalDate.of(2027, 7, 9), after = LocalDate.of(2027, 7, 14)))
+        assertEquals("Done by Sarah | Dec 21, 2026", text(HistoryType.Completed, doneOn = LocalDate.of(2026, 12, 21)))
+        assertEquals("Done by Sarah | Dec 20, 2026 (backdated, recorded Dec 21, 2026)", text(HistoryType.Completed, doneOn = LocalDate.of(2026, 12, 20)))
+        assertEquals("Skipped by Sarah | Dec 18, 2026", text(HistoryType.Skipped, before = LocalDate.of(2026, 12, 18), after = LocalDate.of(2026, 12, 25)))
+        assertEquals("Pushed by Sarah | Dec 21, 2026 -> Dec 24, 2026", text(HistoryType.Pushed, before = LocalDate.of(2026, 12, 21), after = LocalDate.of(2026, 12, 24)))
+        assertEquals("Made due now by Sarah | Dec 30, 2026 -> Dec 22, 2026", text(HistoryType.DueNow, before = LocalDate.of(2026, 12, 30), after = LocalDate.of(2026, 12, 22)))
+        assertEquals("Moved for a vacation | Jul 9, 2027 -> Jul 14, 2027", text(HistoryType.VacationMove, before = LocalDate.of(2027, 7, 9), after = LocalDate.of(2027, 7, 14)))
     }
 
     @Test
     fun theRecordedDayUsesThePhonesZone() {
         // 03:00 UTC on Dec 22 is still Dec 21 in New York, so this isn't a backdated completion.
         val entry = entry(HistoryType.Completed, doneOn = LocalDate.of(2026, 12, 21), recordedAt = Instant.parse("2026-12-22T03:00:00Z"))
-        assertEquals("Done by Sarah | Dec 21", ChoreMakerText.historyEntry(entry, zone))
+        assertEquals("Done by Sarah | Dec 21, 2026", ChoreMakerText.historyEntry(entry, zone))
     }
 
     @Test

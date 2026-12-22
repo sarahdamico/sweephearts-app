@@ -12,7 +12,8 @@ got done, on which days, and by whom. Kids don't have this tab.
 - The tab opens on this week. Arrows on either side of the title page back through earlier weeks;
   the forward arrow stops at this week.
 - The title says **This week**, **Last week**, or **Week of Mar 1**, with the dates underneath
-  ("Mar 15 to 21").
+  ("Mar 15 to 21"). Weeks outside this year add the year ("Week of Mar 2, 2026", "Mar 2 to 8, 2026"),
+  and a week across New Year names both years ("Dec 28, 2026 to Jan 3, 2027").
 - A completion counts on the day it was done, so a backdated one lands in the week it was backdated
   to. Everything else counts on the day it was recorded.
 

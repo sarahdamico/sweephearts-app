@@ -42,19 +42,20 @@ object ChoreMakerText {
     }
 
     /**
-     * One history entry as the details page lists it, such as "Done by Sarah | Dec 20 (backdated,
-     * recorded Dec 21)" or "Pushed by Sarah | Dec 21 -> Dec 24".
+     * One history entry as the details page lists it, such as "Done by Sarah | Dec 20, 2026
+     * (backdated, recorded Dec 21, 2026)" or "Pushed by Sarah | Dec 21, 2026 -> Dec 24, 2026". History
+     * reaches back more than a year, so every date says its year.
      */
     fun historyEntry(entry: HistoryEntry, zone: ZoneId): String {
         val recordedOn = entry.recordedAt.atZone(zone).toLocalDate()
-        val move = "${shortDate(entry.dueDateBefore)} -> ${entry.dueDateAfter?.let(::shortDate) ?: "retired"}"
+        val move = "${dateWithYear(entry.dueDateBefore)} -> ${entry.dueDateAfter?.let(::dateWithYear) ?: "retired"}"
         return when (entry.type) {
             HistoryType.Completed -> {
                 val doneOn = entry.doneOn ?: recordedOn
-                val backdated = if (doneOn != recordedOn) " (backdated, recorded ${shortDate(recordedOn)})" else ""
-                "Done by ${entry.byName} | ${shortDate(doneOn)}$backdated"
+                val backdated = if (doneOn != recordedOn) " (backdated, recorded ${dateWithYear(recordedOn)})" else ""
+                "Done by ${entry.byName} | ${dateWithYear(doneOn)}$backdated"
             }
-            HistoryType.Skipped -> "Skipped by ${entry.byName} | ${shortDate(entry.dueDateBefore)}"
+            HistoryType.Skipped -> "Skipped by ${entry.byName} | ${dateWithYear(entry.dueDateBefore)}"
             HistoryType.Pushed -> "Pushed by ${entry.byName} | $move"
             HistoryType.DueNow -> "Made due now by ${entry.byName} | $move"
             HistoryType.VacationMove -> "Moved for a vacation | $move"
@@ -63,6 +64,9 @@ object ChoreMakerText {
 
     /** "Apr 12". */
     fun shortDate(date: LocalDate): String = "${monthName(date.month)} ${date.dayOfMonth}"
+
+    /** "Apr 12, 2027". */
+    fun dateWithYear(date: LocalDate): String = "${shortDate(date)}, ${date.year}"
 
     fun weekdayName(day: DayOfWeek): String = day.getDisplayName(TextStyle.SHORT, locale)
 

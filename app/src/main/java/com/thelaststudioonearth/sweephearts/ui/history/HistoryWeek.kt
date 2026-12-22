@@ -66,21 +66,28 @@ fun summarizeWeek(activity: List<ChoreActivity>, weekStart: LocalDate, zone: Zon
     )
 }
 
-/** "This week", "Last week", or "Week of Mar 1" for an older week. */
+/** "This week", "Last week", or "Week of Mar 1" for an older week, with its year when that isn't [today]'s. */
 fun weekTitle(weekStart: LocalDate, today: LocalDate): String {
     val thisWeek = weekStartOf(today)
     return when (weekStart) {
         thisWeek -> "This week"
         thisWeek.minusWeeks(1) -> "Last week"
-        else -> "Week of ${ChoreMakerText.shortDate(weekStart)}"
+        else -> "Week of ${ChoreMakerText.shortDate(weekStart)}" + if (weekStart.year != today.year) ", ${weekStart.year}" else ""
     }
 }
 
-/** The week's dates: "Mar 15 to 21", or "Feb 28 to Mar 6" across a month. */
-fun weekDates(weekStart: LocalDate): String {
+/**
+ * The week's dates: "Mar 15 to 21", or "Feb 28 to Mar 6" across a month. The year is added when the
+ * week isn't in [today]'s year ("Mar 1 to 7, 2025"), and on both ends when the week spans two years
+ * ("Dec 29, 2025 to Jan 4, 2026").
+ */
+fun weekDates(weekStart: LocalDate, today: LocalDate): String {
     val weekEnd = weekStart.plusDays(DAYS_IN_WEEK - 1)
+    val spansTwoYears = weekStart.year != weekEnd.year
+    val start = ChoreMakerText.shortDate(weekStart) + if (spansTwoYears) ", ${weekStart.year}" else ""
     val end = if (weekEnd.month == weekStart.month) weekEnd.dayOfMonth.toString() else ChoreMakerText.shortDate(weekEnd)
-    return "${ChoreMakerText.shortDate(weekStart)} to $end"
+    val endYear = if (spansTwoYears || weekEnd.year != today.year) ", ${weekEnd.year}" else ""
+    return "$start to $end$endYear"
 }
 
 /** What an entry says happened: "Done", "Skipped", "Pushed to Sat, Mar 20", and so on. */

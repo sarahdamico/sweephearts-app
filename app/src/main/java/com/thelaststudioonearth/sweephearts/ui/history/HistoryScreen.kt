@@ -90,7 +90,7 @@ fun HistoryScreen(householdId: String, viewModel: HistoryViewModel = viewModel()
     Column(Modifier.fillMaxSize()) {
         WeekNavigator(
             title = weekTitle(ui.weekStart, today),
-            dates = weekDates(ui.weekStart),
+            dates = weekDates(ui.weekStart, today),
             canGoNext = !isThisWeek,
             onPrevious = viewModel::previousWeek,
             onNext = viewModel::nextWeek,

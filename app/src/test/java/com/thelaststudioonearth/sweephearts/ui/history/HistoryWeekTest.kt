@@ -90,12 +90,19 @@ class HistoryWeekTest {
         assertEquals("This week", weekTitle(monday, today))
         assertEquals("Last week", weekTitle(monday.minusWeeks(1), today))
         assertEquals("Week of Mar 1", weekTitle(monday.minusWeeks(2), today))
+        assertEquals("Week of Mar 2, 2026", weekTitle(LocalDate.of(2026, 3, 2), today))
     }
 
     @Test
     fun weekDatesNameTheMonthOnceUnlessTheWeekCrossesIntoTheNext() {
-        assertEquals("Mar 15 to 21", weekDates(monday))
-        assertEquals("Mar 29 to Apr 4", weekDates(LocalDate.of(2027, 3, 29)))
+        assertEquals("Mar 15 to 21", weekDates(monday, today))
+        assertEquals("Mar 29 to Apr 4", weekDates(LocalDate.of(2027, 3, 29), today))
+    }
+
+    @Test
+    fun weekDatesSayTheYearOutsideThisYearAndOnBothEndsAcrossNewYear() {
+        assertEquals("Mar 2 to 8, 2026", weekDates(LocalDate.of(2026, 3, 2), today))
+        assertEquals("Dec 28, 2026 to Jan 3, 2027", weekDates(LocalDate.of(2026, 12, 28), today))
     }
 
     @Test
