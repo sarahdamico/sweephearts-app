@@ -10,6 +10,7 @@ import com.thelaststudioonearth.sweephearts.data.household.HouseholdRepository
 import com.thelaststudioonearth.sweephearts.data.household.Invite
 import com.thelaststudioonearth.sweephearts.data.household.InviteCode
 import com.thelaststudioonearth.sweephearts.data.household.JoinResult
+import com.thelaststudioonearth.sweephearts.data.household.MemberRole
 import com.thelaststudioonearth.sweephearts.data.reportFailures
 import com.thelaststudioonearth.sweephearts.data.user.DisplayName
 import com.thelaststudioonearth.sweephearts.di.AppGraph
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -52,12 +54,27 @@ class HouseholdViewModel(
 
     private val shownHouseholdIds = MutableStateFlow<List<String>>(emptyList())
 
-    /** Every household the viewer belongs to, in the order of their list, once each has loaded. */
-    val households: StateFlow<List<Household>> = shownHouseholdIds
+    // Each listed household as the server has it, null for one that no longer exists or that the
+    // viewer can no longer see. One set of listeners feeds both views below.
+    private val listed: StateFlow<List<Pair<String, Household?>>?> = shownHouseholdIds
         .flatMapLatest { ids ->
-            if (ids.isEmpty()) flowOf(emptyList()) else combine(ids.map(repository::household)) { it.filterNotNull() }
+            if (ids.isEmpty()) {
+                flowOf(emptyList())
+            } else {
+                combine(ids.map { id -> repository.household(id).map { id to it } }) { it.toList() }
+            }
         }
         .reportFailures("load your households", emptyList(), dataErrors)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    /** Every household the viewer belongs to, in the order of their list, once each has loaded. */
+    val households: StateFlow<List<Household>> = listed
+        .map { pairs -> pairs.orEmpty().mapNotNull { it.second } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    /** Households still on the viewer's list that are gone, such as one the last parent deleted. */
+    val goneHouseholdIds: StateFlow<List<String>> = listed
+        .map { pairs -> pairs.orEmpty().filter { it.second == null }.map { it.first } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
     private val progress = MutableStateFlow(HouseholdUiState())
@@ -79,10 +96,10 @@ class HouseholdViewModel(
         }
     }
 
-    fun createInvite(householdId: String, viewer: HouseholdViewer) {
+    fun createInvite(householdId: String, viewer: HouseholdViewer, role: MemberRole = MemberRole.Parent) {
         progress.update { it.copy(invite = null) }
         run("create an invite") {
-            val invite = repository.createInvite(householdId, viewer.uid)
+            val invite = repository.createInvite(householdId, viewer.uid, role)
             progress.update { it.copy(invite = invite) }
         }
     }
@@ -118,6 +135,19 @@ class HouseholdViewModel(
     fun leave(householdId: String, viewer: HouseholdViewer, onLeft: () -> Unit) = run("leave the household") {
         repository.leave(viewer.uid, householdId, viewer.currentHouseholdId, viewer.householdIds)
         onLeft()
+    }
+
+    /** Takes a household that's gone off the viewer's list. Quiet unless it fails, since nothing else is shown. */
+    fun forget(householdId: String, viewer: HouseholdViewer) {
+        viewModelScope.launch {
+            try {
+                repository.forget(viewer.uid, householdId, viewer.currentHouseholdId, viewer.householdIds)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                dataErrors.report("update your households", error)
+            }
+        }
     }
 
     fun testConnection(householdId: String, viewer: HouseholdViewer) {

@@ -36,6 +36,7 @@ data only to that household's members.
 | `members.{uid}.inviteCode` | string or absent | The invite used to join; absent for the creator. Security rules check it. |
 | `createdAt` | timestamp | |
 | `createdBy` | string | uid. Informational only; grants nothing. |
+| `kids` | array of string or absent | uids of the members who are [kids](features/kids-mode.md#roles); every other member is a parent. Set when a kid joins and shrinks only when a kid leaves. |
 | `shoppingTrip` | map or null | The active [shopping trip](features/shopping.md#shopping-trips); null when nobody is shopping. |
 | `shoppingTrip.byUid` | string | The shopper. Starting a trip requires `shoppingTrip` to be null; **Take over** replaces it. |
 | `shoppingTrip.byName` | string | For the "Sarah is shopping" banner. |
@@ -158,6 +159,7 @@ The document ID is the 6-character code without the dash, upper-case.
 | `householdId` | string | |
 | `createdBy` | string | uid |
 | `expiresAt` | timestamp | Creation time + 10 minutes. |
+| `role` | string or absent | `parent` or `kid`: what whoever joins with it becomes. Absent means `parent`. |
 
 Expired invites are never deleted. The rules reject them, and the app can't find them to delete
 them because invites can't be listed. Each is a few bytes.
@@ -169,19 +171,27 @@ Rules live in `firestore.rules` and are tested against the Firestore emulator
 
 - **Everything requires sign-in.**
 - **`users/{uid}`:** read and write only when `request.auth.uid == uid`.
+- **Parents and kids:** a member listed in `kids` is a kid; any other member is a parent. Nobody's
+  role ever changes.
 - **`households/{id}` read:** caller is a key in `members`.
-- **`households/{id}` create:** `members` contains exactly the caller, with no `inviteCode`.
-- **`households/{id}` update by a member:** may change `name` and `shoppingTrip`, may change their
-  own `members` entry (rename), and may remove their own entry (leave). May not touch anyone else's
-  entry. A `shoppingTrip` that is set must have `byUid` equal to the caller.
+- **`households/{id}` create:** `members` contains exactly the caller, with no `inviteCode`, and
+  `kids` is empty or absent.
+- **`households/{id}` update by a member:** may change their own `members` entry (rename) and remove
+  it (leave); a kid who leaves removes themselves from `kids` in the same write, and `kids` changes no
+  other way. A parent may also change `name` and `shoppingTrip`. May not touch anyone else's entry. A
+  `shoppingTrip` that is set must have `byUid` equal to the caller.
 - **`households/{id}` update by a non-member (joining):** may only add their own `members` entry,
-  whose `inviteCode` names an invite for this household with `expiresAt` in the future.
-- **`households/{id}` delete:** caller is the only member, or the household is already gone (so a
-  retried delete whose first attempt went through still succeeds).
-- **`households/{id}/{subcollection}/{doc}`:** read and write when the caller is a member of the
-  parent household. A household's subcollections must be deleted *before* the household document,
-  because these rules look up the parent.
-- **`invites/{code}`:** create only by a member of `householdId`, with a code from the invite
+  whose `inviteCode` names an invite for this household with `expiresAt` in the future. Joining with
+  a kid invite must add them to `kids`; joining with any other invite must leave `kids` alone.
+- **`households/{id}` delete:** caller is the only parent (kids may still be members), or the
+  household is already gone (so a retried delete whose first attempt went through still succeeds).
+- **`households/{id}/{subcollection}/{doc}`:** read and write when the caller is a parent in the
+  parent household. Kids may read the chores assigned to them and the vacations, and may clear the
+  assignee on their own chores only in the write that removes them from the household. A household's
+  subcollections must be deleted *before* the household document, because these rules look up the
+  parent.
+- **`invites/{code}`:** create only by a parent in `householdId`, with `role` absent, `parent`, or
+  `kid`, with a code from the invite
   alphabet and `expiresAt` in the future but no more than 11 minutes after `request.time` (10 minutes
   plus a minute of slack for the phone's clock). Any signed-in user may `get` one by ID. `list` is denied, so
   codes can't be enumerated. No updates. Delete by members of the household.
@@ -191,7 +201,7 @@ Rules live in `firestore.rules` and are tested against the Firestore emulator
 The project has no billing, so there are no TTL policies or Cloud Functions
 ([ADR 0003](adr/0003-stay-on-the-free-spark-plan.md)). Instead the app removes expired data itself:
 
-- Runs at most once per household per day, when a member opens the app. The date of the last run is
+- Runs at most once per household per day, when a parent opens the app. The date of the last run is
   `households/{householdId}/maintenance/cleanup.lastRunOn` (`YYYY-MM-DD`); the run claims the day by
   setting it first, in a transaction, so two phones opening at once don't both run it.
 - Deletes every chore `history` entry whose `expiresAt` has passed.
@@ -204,9 +214,10 @@ The project has no billing, so there are no TTL policies or Cloud Functions
 Changes that touch more than one document go in one batch or transaction so they can't half-apply:
 
 - Create household: the `households` document + `users/{uid}` (`householdIds`, `currentHouseholdId`).
-- Join: the caller's `members` entry + `users/{uid}`.
-- Leave: removing the caller's `members` entry + `users/{uid}` + setting `assignedTo` to null on
-  their assigned chores in that household.
+- Join: the caller's `members` entry (and `kids`, for a kid invite) + `users/{uid}`.
+- Leave: removing the caller's `members` entry (and `kids` entry, for a kid) + `users/{uid}` +
+  setting `assignedTo` to null on their assigned chores in that household. The last parent leaving
+  deletes the household instead; each kid's app then removes it from their own `users/{uid}`.
 - Rename yourself: `users/{uid}.name` + `members.{uid}.name` in every household (one batch; nobody
   belongs to anywhere near Firestore's 500-write batch limit of households).
 - Complete, skip, push, or make due now: the new `history` entry + the chore's `dueDate` / `active`.

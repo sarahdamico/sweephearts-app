@@ -10,15 +10,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.EditCalendar
+import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material.icons.rounded.Task
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -27,45 +32,54 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
-import com.thelaststudioonearth.sweephearts.data.DataErrors
+import com.thelaststudioonearth.sweephearts.data.cleansweep.CleanSweepCalendar
 import com.thelaststudioonearth.sweephearts.data.connection.ConnectionStatus
+import com.thelaststudioonearth.sweephearts.data.DataErrors
 import com.thelaststudioonearth.sweephearts.data.household.Household
 import com.thelaststudioonearth.sweephearts.data.household.HouseholdRepository
+import com.thelaststudioonearth.sweephearts.data.household.MemberRole
 import com.thelaststudioonearth.sweephearts.data.household.resolveCurrentHousehold
-import com.thelaststudioonearth.sweephearts.data.cleansweep.CleanSweepCalendar
 import com.thelaststudioonearth.sweephearts.data.maintenance.DailyCleanup
 import com.thelaststudioonearth.sweephearts.di.AppGraph
+import com.thelaststudioonearth.sweephearts.ui.AppBottomBar
+import com.thelaststudioonearth.sweephearts.ui.BottomBarTab
 import com.thelaststudioonearth.sweephearts.ui.CantConnectScreen
-import com.thelaststudioonearth.sweephearts.ui.DataErrorBanner
-import com.thelaststudioonearth.sweephearts.ui.LocalAppClock
-import com.thelaststudioonearth.sweephearts.ui.LocalCanWrite
-import com.thelaststudioonearth.sweephearts.ui.OfflineBanner
+import com.thelaststudioonearth.sweephearts.ui.CenterButton
 import com.thelaststudioonearth.sweephearts.ui.choremaker.ChoreDetailsScreen
-import com.thelaststudioonearth.sweephearts.ui.cleansweep.CleanSweepScreen
 import com.thelaststudioonearth.sweephearts.ui.choremaker.ChoreMakerScreen
 import com.thelaststudioonearth.sweephearts.ui.chores.ChoresScreen
+import com.thelaststudioonearth.sweephearts.ui.cleansweep.CleanSweepScreen
+import com.thelaststudioonearth.sweephearts.ui.DataErrorBanner
 import com.thelaststudioonearth.sweephearts.ui.household.HouseholdScreen
-import com.thelaststudioonearth.sweephearts.ui.household.HouseholdViewModel
 import com.thelaststudioonearth.sweephearts.ui.household.HouseholdViewer
+import com.thelaststudioonearth.sweephearts.ui.household.HouseholdViewModel
 import com.thelaststudioonearth.sweephearts.ui.household.JoinHouseholdScreen
 import com.thelaststudioonearth.sweephearts.ui.household.NewHouseholdScreen
 import com.thelaststudioonearth.sweephearts.ui.household.StartOrJoinScreen
+import com.thelaststudioonearth.sweephearts.ui.kids.KidMessagesScreen
+import com.thelaststudioonearth.sweephearts.ui.kids.KidToDoScreen
+import com.thelaststudioonearth.sweephearts.ui.kids.KidWalletScreen
+import com.thelaststudioonearth.sweephearts.ui.LocalAppClock
+import com.thelaststudioonearth.sweephearts.ui.LocalCanWrite
+import com.thelaststudioonearth.sweephearts.ui.OfflineBanner
 import com.thelaststudioonearth.sweephearts.ui.onboarding.LoadingScreen
 import com.thelaststudioonearth.sweephearts.ui.onboarding.NameScreen
 import com.thelaststudioonearth.sweephearts.ui.onboarding.SessionState
@@ -130,6 +144,15 @@ data class VacationSetupRoute(val vacationId: String? = null)
 
 @Serializable
 data class CleanSweepRoute(val year: Int)
+
+@Serializable
+data object KidToDoRoute
+
+@Serializable
+data object KidWalletRoute
+
+@Serializable
+data object KidMessagesRoute
 
 private val TOP_LEVEL_ROUTES: List<TopLevelRoute> = listOf(
     ChoreRoute,
@@ -219,14 +242,44 @@ private fun NoHouseholdFlow(viewer: HouseholdViewer, dataErrors: DataErrors, hou
     }
 }
 
+/**
+ * The signed-in app for the current household: the parents' tabs, or the kid's simpler ones. It waits
+ * for the household to load, so a kid never sees the parents' tabs first.
+ */
 @Composable
 private fun MainTabs(viewer: HouseholdViewer, currentHouseholdId: String, dataErrors: DataErrors, isOnline: Boolean) {
-    val topLevelBackStack = remember { TopLevelBackStack<Any>(ChoreRoute) }
-    // Expired history and deleted chores are removed by the app itself, at most once a day.
-    LaunchedEffect(currentHouseholdId) { DailyCleanup().runIfDue(currentHouseholdId) }
     val householdViewModel: HouseholdViewModel = viewModel()
     LaunchedEffect(viewer.householdIds) { householdViewModel.showHouseholds(viewer.householdIds) }
     val households by householdViewModel.households.collectAsStateWithLifecycle()
+    val goneHouseholdIds by householdViewModel.goneHouseholdIds.collectAsStateWithLifecycle()
+    // A household can be deleted by someone else, such as the last parent leaving while kids remain.
+    // Only this person can edit their own list, so their app takes it off.
+    LaunchedEffect(goneHouseholdIds) { goneHouseholdIds.forEach { householdViewModel.forget(it, viewer) } }
+
+    // The current household can briefly be one that isn't loaded, such as while a join is written
+    // and then refused, so the last known role keeps the same tabs, and their place, until it settles.
+    var lastKnownRole by remember { mutableStateOf<MemberRole?>(null) }
+    val role = households.find { it.id == currentHouseholdId }?.roleOf(viewer.uid) ?: lastKnownRole
+    SideEffect { if (role != null) lastKnownRole = role }
+    when (role) {
+        null -> LoadingScreen(dataErrors)
+        MemberRole.Kid -> KidTabs(viewer, currentHouseholdId, households, householdViewModel, dataErrors, isOnline)
+        MemberRole.Parent -> ParentTabs(viewer, currentHouseholdId, households, householdViewModel, dataErrors, isOnline)
+    }
+}
+
+@Composable
+private fun ParentTabs(
+    viewer: HouseholdViewer,
+    currentHouseholdId: String,
+    households: List<Household>,
+    householdViewModel: HouseholdViewModel,
+    dataErrors: DataErrors,
+    isOnline: Boolean,
+) {
+    val topLevelBackStack = remember { TopLevelBackStack<Any>(ChoreRoute) }
+    // Expired history and deleted chores are removed by the app itself, at most once a day.
+    LaunchedEffect(currentHouseholdId) { DailyCleanup().runIfDue(currentHouseholdId) }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -363,12 +416,13 @@ private fun HouseholdPage(
     val ui by householdViewModel.ui.collectAsStateWithLifecycle()
     HouseholdScreen(
         household = households.find { it.id == currentHouseholdId },
+        viewerUid = viewer.uid,
         otherHouseholds = households.filter { it.id != currentHouseholdId },
         state = ui,
         dataErrors = dataErrors,
-        onAddMember = { householdViewModel.createInvite(currentHouseholdId, viewer) },
+        onAddMember = { role -> householdViewModel.createInvite(currentHouseholdId, viewer, role) },
         onDismissInvite = householdViewModel::dismissInvite,
-        onNewInvite = { householdViewModel.createInvite(currentHouseholdId, viewer) },
+        onNewInvite = { role -> householdViewModel.createInvite(currentHouseholdId, viewer, role) },
         onJoin = { householdViewModel.clearMessages(); onNavigate(JoinHouseholdRoute) },
         onStartNew = { householdViewModel.clearMessages(); onNavigate(NewHouseholdRoute) },
         onSwitch = { householdViewModel.switchTo(it, viewer) },
@@ -377,6 +431,78 @@ private fun HouseholdPage(
         onTestConnection = { householdViewModel.testConnection(currentHouseholdId, viewer) },
     )
 }
+
+/**
+ * A kid's app (docs/features/kids-mode.md): To do and Wallet, the round Messages button between them,
+ * and Settings behind a gear in the top bar.
+ */
+@Composable
+private fun KidTabs(
+    viewer: HouseholdViewer,
+    currentHouseholdId: String,
+    households: List<Household>,
+    householdViewModel: HouseholdViewModel,
+    dataErrors: DataErrors,
+    isOnline: Boolean,
+) {
+    val backStack = remember { TopLevelBackStack<Any>(KidToDoRoute) }
+    fun tab(label: String, icon: ImageVector, route: Any) =
+        BottomBarTab(label, icon, selected = backStack.topLevelKey == route) { backStack.addTopLevel(route) }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        bottomBar = {
+            AppBottomBar(
+                leftTabs = listOf(tab("To do", Icons.Rounded.Checklist, KidToDoRoute)),
+                rightTabs = listOf(tab("Wallet", Icons.Rounded.AccountBalanceWallet, KidWalletRoute)),
+                center = CenterButton("Messages", Icons.Rounded.Mail, showsDot = false) { backStack.addTopLevel(KidMessagesRoute) },
+            )
+        },
+    ) { innerPadding ->
+        Column(Modifier.fillMaxSize().padding(innerPadding)) {
+            if (!isOnline) OfflineBanner()
+            DataErrorBanner(AppGraph.container.dataErrors)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    HouseholdSwitcherBar(households, currentHouseholdId, enabled = isOnline, onSwitch = { householdViewModel.switchTo(it, viewer) })
+                }
+                IconButton(onClick = { backStack.add(SettingsRoute) }, modifier = Modifier.testTag(KID_SETTINGS_TAG)) {
+                    Icon(Icons.Rounded.Settings, contentDescription = "Settings")
+                }
+            }
+            CompositionLocalProvider(LocalCanWrite provides isOnline) {
+                NavDisplay(
+                    backStack = backStack.backStack,
+                    onBack = { backStack.removeLast() },
+                    entryProvider = entryProvider {
+                        entry<KidToDoRoute> { KidToDoScreen() }
+                        entry<KidWalletRoute> { KidWalletScreen() }
+                        entry<KidMessagesRoute> { KidMessagesScreen() }
+                        entry<SettingsRoute> {
+                            val sessionViewModel: SessionViewModel = viewModel()
+                            val account by sessionViewModel.account.collectAsStateWithLifecycle()
+                            val householdUi by householdViewModel.ui.collectAsStateWithLifecycle()
+                            val activity = LocalActivity.current
+                            SettingsScreen(
+                                viewer = viewer,
+                                householdName = households.find { it.id == currentHouseholdId }?.name.orEmpty(),
+                                onOpenHousehold = null,
+                                onLeaveHousehold = { householdViewModel.leave(currentHouseholdId, viewer) {} },
+                                onSignOut = { activity?.let(sessionViewModel::signOut) },
+                                onDeleteAccount = { activity?.let(sessionViewModel::deleteAccount) },
+                                isDeletingAccount = account.isDeleting,
+                                accountErrorMessage = account.errorMessage ?: householdUi.errorMessage,
+                            )
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+const val KID_SETTINGS_TAG = "kidSettings"
 
 /** The current household's name, which opens a menu to switch to another household. */
 @Composable

@@ -38,13 +38,13 @@ Reached from Settings. Everything here applies to the current household unless n
 
 | Action | Behavior |
 |---|---|
-| **Add to household** | Creates an invite and shows its QR code plus the typed code (e.g. `K7P-29X`) and a countdown. |
+| **Add to household** | Asks whether you're adding an adult or a [kid](kids-mode.md), then creates an invite for that role and shows its QR code plus the typed code (e.g. `K7P-29X`) and a countdown. Kids are marked "(kid)" in the member list. |
 | **Join household** | Same scan / enter-code flow as first launch. Joining switches you to that household. |
 | **Switch household** | Lists every household you belong to; picking one makes it current. |
 | **Start a new household** | Same as first launch; the new household becomes current. |
 | **Members** | Lists members by display name. Duplicate names are allowed. |
 | **Rename household** | Any member can rename. Same validation as creation. |
-| **Leave household** | Removes you. If you are the last member, warn first: leaving deletes the household and all its data. |
+| **Leave household** | Removes you. If you are the last member, or the only parent, warn first: leaving deletes the household and all its data, for any kids too. |
 | **Test connection** | Writes then reads back a document in this household, reading from the server, and shows success or the error plus round-trip time. |
 
 **Change your name** lives on the main Settings page and updates your name in every household you

@@ -46,6 +46,7 @@ import com.thelaststudioonearth.sweephearts.data.DataErrors
 import com.thelaststudioonearth.sweephearts.data.household.Household
 import com.thelaststudioonearth.sweephearts.data.household.Invite
 import com.thelaststudioonearth.sweephearts.data.household.InviteCode
+import com.thelaststudioonearth.sweephearts.data.household.MemberRole
 import com.thelaststudioonearth.sweephearts.ui.DataErrorBanner
 import com.thelaststudioonearth.sweephearts.ui.LocalAppClock
 import com.thelaststudioonearth.sweephearts.ui.LocalCanWrite
@@ -58,6 +59,10 @@ const val HOUSEHOLD_TITLE_TAG = "householdTitle"
 const val INVITE_CODE_FIELD_TAG = "inviteCodeField"
 const val INVITE_CODE_TEXT_TAG = "inviteCodeText"
 const val INVITE_COUNTDOWN_TAG = "inviteCountdown"
+const val ADD_ADULT_TAG = "addAdult"
+const val ADD_KID_TAG = "addKid"
+
+fun memberRowTag(name: String) = "member:$name"
 
 /** For someone who belongs to no household yet. */
 @Composable
@@ -148,12 +153,13 @@ fun JoinHouseholdScreen(state: HouseholdUiState, dataErrors: DataErrors, onJoin:
 @Composable
 fun HouseholdScreen(
     household: Household?,
+    viewerUid: String,
     otherHouseholds: List<Household>,
     state: HouseholdUiState,
     dataErrors: DataErrors,
-    onAddMember: () -> Unit,
+    onAddMember: (MemberRole) -> Unit,
     onDismissInvite: () -> Unit,
-    onNewInvite: () -> Unit,
+    onNewInvite: (MemberRole) -> Unit,
     onJoin: () -> Unit,
     onStartNew: () -> Unit,
     onSwitch: (String) -> Unit,
@@ -163,6 +169,7 @@ fun HouseholdScreen(
 ) {
     var showRename by remember { mutableStateOf(false) }
     var showLeave by remember { mutableStateOf(false) }
+    var choosingRole by remember { mutableStateOf(false) }
     val canWrite = LocalCanWrite.current
     // A successful rename changes the name, which closes the dialog; a rejected name leaves it open.
     LaunchedEffect(household?.name) { showRename = false }
@@ -182,8 +189,14 @@ fun HouseholdScreen(
             state.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
             Text("Members", style = MaterialTheme.typography.titleMedium)
-            household.members.forEach { member -> Text(member.name, style = MaterialTheme.typography.bodyLarge) }
-            Button(onClick = onAddMember, enabled = !state.isWorking && canWrite, modifier = Modifier.fillMaxWidth()) {
+            household.members.forEach { member ->
+                Text(
+                    if (member.role == MemberRole.Kid) "${member.name} (kid)" else member.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.testTag(memberRowTag(member.name)),
+                )
+            }
+            Button(onClick = { choosingRole = true }, enabled = !state.isWorking && canWrite, modifier = Modifier.fillMaxWidth()) {
                 Text("Add to household")
             }
 
@@ -215,26 +228,40 @@ fun HouseholdScreen(
         }
     }
 
-    state.invite?.let { invite -> InviteDialog(invite, onNewInvite = onNewInvite, onDismiss = onDismissInvite) }
+    if (choosingRole) {
+        AlertDialog(
+            onDismissRequest = { choosingRole = false },
+            title = { Text("Who are you adding?") },
+            text = { Text("Kids get a simpler app: their own paid chores and a wallet. This can't be changed later.") },
+            confirmButton = {
+                TextButton(onClick = { choosingRole = false; onAddMember(MemberRole.Kid) }, modifier = Modifier.testTag(ADD_KID_TAG)) { Text("A kid") }
+            },
+            dismissButton = {
+                TextButton(onClick = { choosingRole = false; onAddMember(MemberRole.Parent) }, modifier = Modifier.testTag(ADD_ADULT_TAG)) { Text("An adult") }
+            },
+        )
+    }
+    state.invite?.let { invite -> InviteDialog(invite, onNewInvite = { onNewInvite(invite.role) }, onDismiss = onDismissInvite) }
     if (showRename) {
         RenameDialog(household.name, state.errorMessage, onRename = onRename, onDismiss = { showRename = false })
     }
     if (showLeave) {
-        val isLastMember = household.members.size <= 1
+        val deletesHousehold = household.isOnlyParent(viewerUid)
         AlertDialog(
             onDismissRequest = { showLeave = false },
             title = { Text("Leave ${household.name}?") },
             text = {
                 Text(
-                    if (isLastMember) {
-                        "You're the last member, so leaving deletes ${household.name} and all of its chores and lists."
-                    } else {
-                        "You'll need a new invite to come back."
+                    when {
+                        !deletesHousehold -> "You'll need a new invite to come back."
+                        household.hasKids ->
+                            "You're the only parent, so leaving deletes ${household.name} and all of its chores and lists, for the kids too."
+                        else -> "You're the last member, so leaving deletes ${household.name} and all of its chores and lists."
                     },
                 )
             },
             confirmButton = {
-                TextButton(onClick = { showLeave = false; onLeave() }) { Text(if (isLastMember) "Leave and delete" else "Leave") }
+                TextButton(onClick = { showLeave = false; onLeave() }) { Text(if (deletesHousehold) "Leave and delete" else "Leave") }
             },
             dismissButton = { TextButton(onClick = { showLeave = false }) { Text("Cancel") } },
         )
@@ -254,7 +281,7 @@ private fun InviteDialog(invite: Invite, onNewInvite: () -> Unit, onDismiss: () 
     val isExpired = remaining.isNegative || remaining.isZero
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add to household") },
+        title = { Text(if (invite.role == MemberRole.Kid) "Add a kid" else "Add an adult") },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                 QrCode(InviteCode.qrPayload(invite.code), Modifier.widthIn(max = 240.dp).fillMaxWidth())

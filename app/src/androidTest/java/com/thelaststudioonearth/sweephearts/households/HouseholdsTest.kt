@@ -29,6 +29,7 @@ import com.thelaststudioonearth.sweephearts.harness.isTab
 import com.thelaststudioonearth.sweephearts.harness.onTab
 import com.thelaststudioonearth.sweephearts.harness.waitFor
 import com.thelaststudioonearth.sweephearts.harness.waitForGone
+import com.thelaststudioonearth.sweephearts.ui.household.ADD_ADULT_TAG
 import com.thelaststudioonearth.sweephearts.ui.household.HOUSEHOLD_NAME_FIELD_TAG
 import com.thelaststudioonearth.sweephearts.ui.household.HOUSEHOLD_TITLE_TAG
 import com.thelaststudioonearth.sweephearts.ui.household.HouseholdViewModel
@@ -97,6 +98,7 @@ class HouseholdsTest {
         openHouseholdPage()
 
         compose.onNodeWithText("Add to household").performScrollTo().performClick()
+        compose.onNodeWithTag(ADD_ADULT_TAG).performClick()
 
         compose.waitFor(hasTestTag(INVITE_CODE_TEXT_TAG))
         val shownCode = textOf(INVITE_CODE_TEXT_TAG)
@@ -104,6 +106,7 @@ class HouseholdsTest {
         assertEquals("Expires in 10:00", textOf(INVITE_COUNTDOWN_TAG))
         val invite = read(app.firestore, "invites/${shownCode.replace("-", "")}")
         assertEquals("home", invite.getString("householdId"))
+        assertEquals("parent", invite.getString("role"))
         assertEquals(sarah, invite.getString("createdBy"))
         assertEquals(app.clock.instant() + Duration.ofMinutes(10), invite.getTimestamp("expiresAt")?.toDate()?.toInstant())
     }
