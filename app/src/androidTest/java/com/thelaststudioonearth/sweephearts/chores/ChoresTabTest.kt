@@ -9,6 +9,9 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.firebase.firestore.Source
 import com.thelaststudioonearth.sweephearts.harness.FailureDiagnostics
@@ -18,12 +21,21 @@ import com.thelaststudioonearth.sweephearts.harness.assertInListOrder
 import com.thelaststudioonearth.sweephearts.harness.waitForInList
 import com.thelaststudioonearth.sweephearts.harness.await
 import com.thelaststudioonearth.sweephearts.harness.isTab
-import com.thelaststudioonearth.sweephearts.harness.pickFilter
+import com.thelaststudioonearth.sweephearts.harness.markChoreDone
+import com.thelaststudioonearth.sweephearts.harness.pickPeople
+import com.thelaststudioonearth.sweephearts.harness.pickTimeFrame
 import com.thelaststudioonearth.sweephearts.harness.waitFor
 import com.thelaststudioonearth.sweephearts.harness.waitForGone
 import com.thelaststudioonearth.sweephearts.ui.chores.UNDO_BAR_TAG
 import com.thelaststudioonearth.sweephearts.ui.chores.choreCardTag
-import com.thelaststudioonearth.sweephearts.ui.chores.choreCheckboxTag
+import com.thelaststudioonearth.sweephearts.ui.chores.ALL_DONE_TAG
+import com.thelaststudioonearth.sweephearts.ui.chores.ALL_DONE_TEXT
+import com.thelaststudioonearth.sweephearts.ui.chores.ChoreSwipeAction
+import com.thelaststudioonearth.sweephearts.ui.chores.PEOPLE_FILTER_TAG
+import com.thelaststudioonearth.sweephearts.ui.chores.TIME_FRAME_FILTER_TAG
+import com.thelaststudioonearth.sweephearts.ui.chores.choreDoneTag
+import com.thelaststudioonearth.sweephearts.ui.chores.choreRoomTag
+import com.thelaststudioonearth.sweephearts.ui.chores.swipeActionTag
 import com.thelaststudioonearth.sweephearts.ui.chores.sectionHeaderTag
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -63,13 +75,13 @@ class ChoresTabTest {
 
         expectShown("Overdue chore", "Today chore")
         expectHidden("Tomorrow chore", "Soon chore", "Later chore")
-        compose.pickFilter("Today & Tomorrow")
+        compose.pickTimeFrame("Today & tomorrow")
         expectShown("Overdue chore", "Today chore", "Tomorrow chore")
         expectHidden("Soon chore", "Later chore")
-        compose.pickFilter("Next 7 days")
+        compose.pickTimeFrame("Next 7 days")
         expectShown("Overdue chore", "Today chore", "Tomorrow chore", "Soon chore")
         expectHidden("Later chore")
-        compose.pickFilter("All")
+        compose.pickTimeFrame("All dates")
         expectShown("Later chore")
         compose.waitForInList(hasTestTag(choreCardTag("Overdue chore")) and hasAnyDescendant(hasText("due Tue"))).assertIsDisplayed()
     }
@@ -82,7 +94,7 @@ class ChoresTabTest {
             seedChore("c", "Mop", today.minusDays(2))
             seedChore("d", "Laundry", today.plusDays(3))
         }
-        compose.pickFilter("All")
+        compose.pickTimeFrame("All dates")
 
         compose.waitForInList(hasTestTag(sectionHeaderTag("Sat, Mar 20")))
         compose.assertInListOrder(
@@ -107,7 +119,7 @@ class ChoresTabTest {
         expectShown("My chore", "Anyone chore")
         expectHidden("Mike chore")
         compose.waitFor(hasTestTag(choreCardTag("My chore")) and hasAnyDescendant(hasText("You")))
-        compose.pickFilter("All chores")
+        compose.pickPeople("Everyone")
         compose.waitFor(hasTestTag(choreCardTag("Mike chore")) and hasAnyDescendant(hasText("Mike")))
         compose.onNode(hasTestTag(choreCardTag("Anyone chore")) and hasAnyDescendant(hasText("Anyone"))).assertDoesNotExist()
     }
@@ -118,7 +130,7 @@ class ChoresTabTest {
             seedChore("mow", "Mow lawn", today, schedule = mapOf("type" to "daysOfWeek", "daysOfWeek" to listOf(3, 6), "intervalWeeks" to 1))
         }
 
-        compose.onNodeWithTag(choreCheckboxTag("Mow lawn")).performClick()
+        compose.markChoreDone("Mow lawn")
 
         compose.waitForGone(hasTestTag(choreCardTag("Mow lawn")))
         await(app.firestore.waitForPendingWrites())
@@ -140,7 +152,7 @@ class ChoresTabTest {
     fun undoRestoresTheChoreAndRemovesTheEntry() {
         startWith { seedChore("dishes", "Dishes", today) }
 
-        compose.onNodeWithTag(choreCheckboxTag("Dishes")).performClick()
+        compose.markChoreDone("Dishes")
         compose.waitFor(hasTestTag(UNDO_BAR_TAG))
         compose.onNodeWithText("Undo").performClick()
 
@@ -154,7 +166,7 @@ class ChoresTabTest {
     fun theUndoOfferGoesAwayAfterFiveSeconds() {
         startWith { seedChore("dishes", "Dishes", today) }
 
-        compose.onNodeWithTag(choreCheckboxTag("Dishes")).performClick()
+        compose.markChoreDone("Dishes")
         compose.waitFor(hasTestTag(UNDO_BAR_TAG))
         val shownAt = Instant.now()
 
@@ -169,7 +181,7 @@ class ChoresTabTest {
         }
 
         compose.waitFor(hasTestTag(choreCardTag("Mow lawn")) and hasAnyDescendant(hasText("due Feb 24")))
-        compose.onNodeWithTag(choreCheckboxTag("Mow lawn")).performClick()
+        compose.markChoreDone("Mow lawn")
 
         compose.waitForGone(hasTestTag(choreCardTag("Mow lawn")))
         await(app.firestore.waitForPendingWrites())
@@ -183,20 +195,66 @@ class ChoresTabTest {
             seedChore("retired", "Retired chore", today, active = false)
             seedChore("deleted", "Deleted chore", today, deleted = true)
         }
-        compose.pickFilter("All")
+        compose.pickTimeFrame("All dates")
 
         expectShown("Visible chore")
         expectHidden("Retired chore", "Deleted chore")
     }
 
     @Test
-    fun offlineTheCheckboxesAreDisabled() {
+    fun eachCardShowsItsRoomSoSameNamedChoresCanBeToldApart() {
+        startWith {
+            app.seed.document("households/home/rooms/upstairs", mapOf("name" to "Upstairs bath"))
+            app.seed.document("households/home/rooms/downstairs", mapOf("name" to "Downstairs bath"))
+            seedChore("toilet1", "Clean toilet", today, roomId = "upstairs")
+            seedChore("toilet2", "Clean toilet", today, roomId = "downstairs")
+            seedChore("trash", "Trash", today)
+        }
+
+        compose.waitForInList(hasTestTag(choreRoomTag("Clean toilet")) and hasAnyDescendant(hasText("Upstairs bath"))).assertIsDisplayed()
+        compose.waitForInList(hasTestTag(choreRoomTag("Clean toilet")) and hasAnyDescendant(hasText("Downstairs bath"))).assertIsDisplayed()
+        compose.waitForInList(hasTestTag(choreCardTag("Trash")))
+        compose.onNodeWithTag(choreRoomTag("Trash")).assertDoesNotExist()
+    }
+
+    @Test
+    fun withNothingToDoTheTabSaysAllDone() {
+        startWith { seedChore("later", "Later chore", today.plusDays(3)) }
+
+        compose.waitFor(hasTestTag(ALL_DONE_TAG))
+        compose.onNodeWithText(ALL_DONE_TEXT).assertIsDisplayed()
+
+        compose.pickTimeFrame("Next 7 days")
+        compose.waitForInList(hasTestTag(choreCardTag("Later chore")))
+        compose.onNodeWithTag(ALL_DONE_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun theFiltersAreDropdownsThatShowTheirChoice() {
+        startWith { seedChore("dishes", "Dishes", today) }
+
+        // Each pill is one tappable node, so its text belongs to the pill itself.
+        compose.onNode(hasTestTag(TIME_FRAME_FILTER_TAG) and hasText("Today")).assertIsDisplayed()
+        compose.onNode(hasTestTag(PEOPLE_FILTER_TAG) and hasText("Mine")).assertIsDisplayed()
+
+        compose.pickTimeFrame("All dates")
+        compose.pickPeople("Everyone")
+
+        compose.waitFor(hasTestTag(TIME_FRAME_FILTER_TAG) and hasText("All dates"))
+        compose.waitFor(hasTestTag(PEOPLE_FILTER_TAG) and hasText("Everyone"))
+    }
+
+    @Test
+    fun offlineAChoreCantBeSwipedOpen() {
         startWith { seedChore("dishes", "Dishes", today) }
 
         app.goOffline()
 
         compose.waitFor(hasText("Not connected. Changes are paused."), timeoutMillis = 20_000)
-        compose.onNodeWithTag(choreCheckboxTag("Dishes")).assertIsNotEnabled()
+        compose.waitForInList(hasTestTag(choreCardTag("Dishes"))).performTouchInput { swipeLeft() }
+        compose.onNodeWithTag(choreDoneTag("Dishes")).assertDoesNotExist()
+        compose.onNodeWithTag(choreCardTag("Dishes")).performTouchInput { swipeRight() }
+        compose.onNodeWithTag(swipeActionTag("Dishes", ChoreSwipeAction.Skip)).assertDoesNotExist()
         assertFalse(await(app.firestore.collection("households/home/chores/dishes/history").get()).documents.isNotEmpty())
     }
 
@@ -212,7 +270,7 @@ class ChoresTabTest {
     private fun launchToChores() {
         app.launch()
         compose.waitFor(isTab("Chores"))
-        compose.waitFor(hasText("Today & Tomorrow"))
+        compose.waitFor(hasTestTag(TIME_FRAME_FILTER_TAG))
     }
 
     private fun expectShown(vararg names: String) = names.forEach { compose.waitForInList(hasTestTag(choreCardTag(it))) }
@@ -224,13 +282,14 @@ class ChoresTabTest {
         name: String,
         dueDate: LocalDate,
         assignedTo: String? = null,
+        roomId: String? = null,
         schedule: Map<String, Any> = daily,
         active: Boolean = true,
         deleted: Boolean = false,
     ) {
         val fields = mutableMapOf<String, Any?>(
             "name" to name,
-            "roomId" to null,
+            "roomId" to roomId,
             "assignedTo" to assignedTo,
             "schedule" to schedule,
             "dueDate" to dueDate.toString(),

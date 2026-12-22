@@ -21,6 +21,7 @@ import com.thelaststudioonearth.sweephearts.harness.onTab
 import com.thelaststudioonearth.sweephearts.harness.waitFor
 import com.thelaststudioonearth.sweephearts.harness.waitForGone
 import com.thelaststudioonearth.sweephearts.ui.chores.CLEAN_SWEEP_CARD_TAG
+import com.thelaststudioonearth.sweephearts.ui.chores.TIME_FRAME_FILTER_TAG
 import com.thelaststudioonearth.sweephearts.ui.chores.DISMISS_CLEAN_SWEEP_CARD_TAG
 import com.thelaststudioonearth.sweephearts.ui.chores.OPEN_CLEAN_SWEEP_TAG
 import com.thelaststudioonearth.sweephearts.ui.cleansweep.CONFIRM_APPLY_SUGGESTION_TAG
@@ -53,7 +54,7 @@ class CleanSweepTest {
     fun theDayBeforeChristmasEveThereIsNoCardAndNoSettingsEntry() {
         launchOn(christmasEve.minusDays(1))
 
-        compose.waitFor(hasText("Today & Tomorrow"))
+        compose.waitFor(hasTestTag(TIME_FRAME_FILTER_TAG))
         compose.onNodeWithTag(CLEAN_SWEEP_CARD_TAG).assertDoesNotExist()
         openSettings()
         compose.onNodeWithText("Open The Clean Sweep").assertDoesNotExist()
@@ -122,7 +123,7 @@ class CleanSweepTest {
     fun inFebruaryTheCardIsGoneButSettingsStillOpensLastYearsReview() {
         launchOn(LocalDate.of(2028, 2, 1)) { seedWipeBaseboardsYear() }
 
-        compose.waitFor(hasText("Today & Tomorrow"))
+        compose.waitFor(hasTestTag(TIME_FRAME_FILTER_TAG))
         compose.onNodeWithTag(CLEAN_SWEEP_CARD_TAG).assertDoesNotExist()
         openSettings()
         compose.onNodeWithText("Open The Clean Sweep").performScrollTo().performClick()
