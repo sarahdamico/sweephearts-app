@@ -4,6 +4,7 @@ import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
+import com.google.firebase.firestore.Source
 import com.thelaststudioonearth.sweephearts.data.household.HouseholdMember
 import com.thelaststudioonearth.sweephearts.data.kids.SubmissionsRepository
 import com.thelaststudioonearth.sweephearts.data.kids.closeAsDoneByParent
@@ -108,6 +109,12 @@ class ChoreHistoryRepository(
             }
         awaitClose { registration.remove() }
     }
+
+    /** The chore's whole history, read once from the server, for deciding what deleting an entry does. */
+    suspend fun entries(householdId: String, choreId: String): List<HistoryEntry> =
+        chore(householdId, choreId).collection("history").get(Source.SERVER).await().documents.mapNotNull { entry ->
+            HistoryEntry.decode(entry.id, entry.data.orEmpty(), entry.getTimestamp("recordedAt")?.toDate()?.toInstant())
+        }
 
     /**
      * Deletes [entry]. When [restoreChore] is true (the entry was the most recent), the chore is put

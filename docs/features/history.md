@@ -28,6 +28,14 @@ got done, on which days, and by whom. Kids don't have this tab.
 
 A week with nothing recorded shows the counts at zero and "Nothing recorded this week."
 
+## Deleting
+
+Swiping an activity card left uncovers a red **Delete**, the way a chore card uncovers Done on the
+[Chores tab](chores.md#actions). Delete asks to confirm, then works like deleting from the chore's
+[details page](chore-maker.md#chore-details): deleting a chore's most recent entry puts the chore back
+to the due date it had before; deleting an older one only removes the record. Offline, cards don't
+swipe open.
+
 ## Loading
 
 The week is read once from the server when the tab opens, and again on each change of week. Pulling
@@ -39,4 +47,4 @@ Deleted chores' history still counts. History expires after 18 months, like the
 
 ## Data
 
-History entries are defined in [data-model.md](../data-model.md); this tab only reads them.
+History entries are defined in [data-model.md](../data-model.md).

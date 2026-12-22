@@ -1,5 +1,14 @@
 package com.thelaststudioonearth.sweephearts.ui.history
 
+import com.thelaststudioonearth.sweephearts.ui.design.SwipeRevealCard
+import com.thelaststudioonearth.sweephearts.ui.design.RevealedButton
+import com.thelaststudioonearth.sweephearts.ui.LocalCanWrite
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -75,6 +84,10 @@ fun historyDayTag(date: LocalDate) = "historyDay:$date"
 
 fun historyItemTag(choreName: String) = "historyItem:$choreName"
 
+fun historyDeleteTag(choreName: String) = "historyDelete:$choreName"
+
+const val CONFIRM_DELETE_HISTORY_TAG = "confirmDeleteHistory"
+
 /**
  * The household's chore activity a week at a time: counts, a chart by day, who did what, and every
  * entry. It's read once when the tab opens, so pulling down reloads it.
@@ -86,6 +99,7 @@ fun HistoryScreen(householdId: String, viewModel: HistoryViewModel = viewModel()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val today = viewModel.today()
     val isThisWeek = ui.weekStart == weekStartOf(today)
+    var deleting by remember { mutableStateOf<ChoreActivity?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         WeekNavigator(
@@ -107,8 +121,27 @@ fun HistoryScreen(householdId: String, viewModel: HistoryViewModel = viewModel()
                 isRefreshing = ui.isRefreshing,
                 onRefresh = viewModel::refresh,
                 modifier = Modifier.fillMaxSize().testTag(HISTORY_LIST_TAG),
-            ) { WeekDashboard(summary, today) }
+            ) { WeekDashboard(summary, today, onDelete = { deleting = it }) }
         }
+    }
+
+    deleting?.let { activity ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Delete this entry?") },
+            text = {
+                Text(
+                    "${activity.choreName}: ${activityLabel(activity, today)}. If it's the chore's latest entry, the chore " +
+                        "goes back to the due date it had before.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { deleting = null; viewModel.delete(activity) }, modifier = Modifier.testTag(CONFIRM_DELETE_HISTORY_TAG)) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
+        )
     }
 }
 
@@ -129,7 +162,7 @@ private fun WeekNavigator(title: String, dates: String, canGoNext: Boolean, onPr
 }
 
 @Composable
-private fun WeekDashboard(summary: WeekSummary, today: LocalDate) {
+private fun WeekDashboard(summary: WeekSummary, today: LocalDate, onDelete: (ChoreActivity) -> Unit) {
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
@@ -169,7 +202,7 @@ private fun WeekDashboard(summary: WeekSummary, today: LocalDate) {
             item(key = "day:${day.date}") {
                 SectionLabel(dayHeading(day.date, today), Modifier.padding(top = 8.dp).testTag(historyDayTag(day.date)))
             }
-            items(day.items, key = { "${it.choreId}:${it.entry.id}" }) { activity -> ActivityCard(activity, today) }
+            items(day.items, key = { "${it.choreId}:${it.entry.id}" }) { activity -> ActivityCard(activity, today) { onDelete(activity) } }
         }
     }
 }
@@ -242,8 +275,15 @@ private fun QuietWeek() {
 }
 
 @Composable
-private fun ActivityCard(activity: ChoreActivity, today: LocalDate) {
-    SweepCard(Modifier.semantics(mergeDescendants = true) {}.testTag(historyItemTag(activity.choreName)), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
+/** One history entry. Swiping it left uncovers Delete, the way a chore card uncovers Done. */
+private fun ActivityCard(activity: ChoreActivity, today: LocalDate, onDelete: () -> Unit) {
+    SwipeRevealCard(
+        endButton = RevealedButton("Delete", Icons.Rounded.Delete, Tone.Red, historyDeleteTag(activity.choreName), onDelete),
+        enabled = LocalCanWrite.current,
+        modifier = Modifier.semantics(mergeDescendants = true) {}.testTag(historyItemTag(activity.choreName)),
+        resetKey = "${activity.choreId}:${activity.entry.id}",
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+    ) {
         Text(activity.choreName, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(6.dp))
         PillRow {

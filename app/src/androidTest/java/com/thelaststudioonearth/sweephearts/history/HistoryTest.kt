@@ -32,6 +32,17 @@ import com.thelaststudioonearth.sweephearts.ui.history.dayBarTag
 import com.thelaststudioonearth.sweephearts.ui.history.historyDayTag
 import com.thelaststudioonearth.sweephearts.ui.history.historyItemTag
 import com.thelaststudioonearth.sweephearts.ui.history.personBadgeTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.swipeLeft
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.Source
+import com.thelaststudioonearth.sweephearts.harness.await
+import com.thelaststudioonearth.sweephearts.harness.waitForGone
+import com.thelaststudioonearth.sweephearts.ui.history.CONFIRM_DELETE_HISTORY_TAG
+import com.thelaststudioonearth.sweephearts.ui.history.historyDeleteTag
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -136,6 +147,68 @@ class HistoryTest {
 
         compose.waitFor(hasTestTag(DONE_COUNT_TAG) and hasText("2"))
         compose.waitForInList(hasTestTag(personBadgeTag("Mike")))
+    }
+
+    @Test
+    fun swipingLeftDeletesAChoresLatestEntryAndPutsTheChoreBack() {
+        start {
+            seedChore("mop", "Mop")
+            seedEntry("mop", "m1", "completed", by = "Sarah", on = today)
+        }
+        compose.waitFor(hasTestTag(DONE_COUNT_TAG) and hasText("1"))
+
+        compose.waitForInList(hasTestTag(historyItemTag("Mop"))).performTouchInput { swipeLeft() }
+        compose.waitFor(hasTestTag(historyDeleteTag("Mop")))
+        compose.onNodeWithTag(historyDeleteTag("Mop")).performClick()
+        compose.onNodeWithTag(CONFIRM_DELETE_HISTORY_TAG).performClick()
+
+        compose.waitFor(hasTestTag(DONE_COUNT_TAG) and hasText("0"))
+        compose.onNodeWithTag(historyItemTag("Mop")).assertDoesNotExist()
+        assertFalse(app.seed.documentExists("households/home/chores/mop/history/m1"))
+        // It was the chore's latest entry, so the chore is due again on the day it was done.
+        assertEquals(today.toString(), chore("mop").getString("dueDate"))
+    }
+
+    @Test
+    fun deletingAnOlderEntryLeavesTheChoresDueDateAlone() {
+        start {
+            seedChore("dishes", "Dishes")
+            seedEntry("dishes", "d1", "completed", by = "Mike", on = monday)
+            seedEntry("dishes", "d2", "completed", by = "Sarah", on = today)
+        }
+
+        compose.waitForInList(hasTestTag(historyItemTag("Dishes")) and hasText("Mike")).performTouchInput { swipeLeft() }
+        compose.waitFor(hasTestTag(historyDeleteTag("Dishes")))
+        compose.onNodeWithTag(historyDeleteTag("Dishes")).performClick()
+        compose.onNodeWithTag(CONFIRM_DELETE_HISTORY_TAG).performClick()
+
+        compose.waitForGone(hasTestTag(historyItemTag("Dishes")) and hasText("Mike"))
+        assertFalse(app.seed.documentExists("households/home/chores/dishes/history/d1"))
+        assertTrue(app.seed.documentExists("households/home/chores/dishes/history/d2"))
+        assertEquals(today.plusDays(1).toString(), chore("dishes").getString("dueDate"))
+    }
+
+    @Test
+    fun cancellingKeepsTheEntryAndOfflineNothingSwipesOpen() {
+        start {
+            seedChore("mop", "Mop")
+            seedEntry("mop", "m1", "completed", by = "Sarah", on = today)
+        }
+        compose.waitForInList(hasTestTag(historyItemTag("Mop"))).performTouchInput { swipeLeft() }
+        compose.waitFor(hasTestTag(historyDeleteTag("Mop")))
+        compose.onNodeWithTag(historyDeleteTag("Mop")).performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        assertTrue(app.seed.documentExists("households/home/chores/mop/history/m1"))
+
+        app.goOffline()
+        compose.waitFor(hasText("Not connected. Changes are paused."), timeoutMillis = 20_000)
+        compose.onNodeWithTag(historyItemTag("Mop")).performTouchInput { swipeLeft() }
+        compose.onNodeWithTag(historyDeleteTag("Mop")).assertDoesNotExist()
+    }
+
+    private fun chore(id: String): DocumentSnapshot {
+        await(app.firestore.waitForPendingWrites())
+        return await(app.firestore.document("households/home/chores/$id").get(Source.SERVER))
     }
 
     private fun start(seed: () -> Unit) {

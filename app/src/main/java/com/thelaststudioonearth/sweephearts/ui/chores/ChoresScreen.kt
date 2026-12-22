@@ -1,8 +1,6 @@
 package com.thelaststudioonearth.sweephearts.ui.chores
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,25 +39,20 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -75,12 +67,12 @@ import com.thelaststudioonearth.sweephearts.ui.design.FilterDropdown
 import com.thelaststudioonearth.sweephearts.ui.design.Pill
 import com.thelaststudioonearth.sweephearts.ui.design.PillRow
 import com.thelaststudioonearth.sweephearts.ui.design.SectionLabel
+import com.thelaststudioonearth.sweephearts.ui.design.RevealedButton
+import com.thelaststudioonearth.sweephearts.ui.design.SwipeRevealCard
 import com.thelaststudioonearth.sweephearts.ui.design.SweepCard
 import com.thelaststudioonearth.sweephearts.ui.household.HouseholdViewer
 import com.thelaststudioonearth.sweephearts.ui.theme.Tone
 import java.time.LocalDate
-import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
 const val UNDO_BAR_TAG = "undoBar"
 const val VACATION_BANNER_TAG = "vacationBanner"
@@ -271,66 +263,18 @@ private fun ChoreCard(
     onAction: (ChoreSwipeAction) -> Unit,
 ) {
     val actions = swipeActionsFor(chore, today)
-    val density = LocalDensity.current
-    val actionsWidth = with(density) { (SWIPE_ACTION_WIDTH * actions.size).toPx() }
-    val doneWidth = with(density) { DONE_WIDTH.toPx() }
-    val offset = remember(chore.id) { Animatable(0f) }
-    val scope = rememberCoroutineScope()
-    val close: () -> Unit = { scope.launch { offset.animateTo(0f) } }
-    val runAction: (ChoreSwipeAction) -> Unit = { action -> close(); onAction(action) }
-    val markDone: () -> Unit = { close(); onDone() }
-
-    Box(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).testTag(choreCardTag(chore.name))) {
-        // The buttons exist only while the card is pulled aside, so a tap on a closed card can't
-        // reach a hidden button underneath it.
-        if (offset.value > 0f) {
-            Row(Modifier.matchParentSize(), verticalAlignment = Alignment.CenterVertically) {
-                actions.forEach { action -> SwipeActionButton(chore.name, action, canWrite) { runAction(action) } }
-            }
-        }
-        if (offset.value < 0f) {
-            Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
-                Surface(
-                    onClick = markDone,
-                    enabled = canWrite,
-                    color = Tone.Green,
-                    contentColor = Color.White,
-                    modifier = Modifier.width(DONE_WIDTH).fillMaxHeight().testTag(choreDoneTag(chore.name)),
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Icon(Icons.Rounded.Check, contentDescription = null)
-                        Text(DONE_LABEL, style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-            }
-        }
-        SweepCard(
-            Modifier
-                .offset { IntOffset(offset.value.roundToInt(), 0) }
-                .pointerInput(canWrite, actionsWidth, doneWidth) {
-                    if (!canWrite) return@pointerInput
-                    detectHorizontalDragGestures(
-                        onDragEnd = {
-                            val settleAt = when {
-                                offset.value > actionsWidth / 2 -> actionsWidth
-                                offset.value < -doneWidth / 2 -> -doneWidth
-                                else -> 0f
-                            }
-                            scope.launch { offset.animateTo(settleAt) }
-                        },
-                    ) { change, dragAmount ->
-                        change.consume()
-                        scope.launch { offset.snapTo((offset.value + dragAmount).coerceIn(-doneWidth, actionsWidth)) }
-                    }
-                }
-                .semantics {
-                    if (canWrite) {
-                        customActions = listOf(CustomAccessibilityAction(DONE_LABEL) { markDone(); true }) +
-                            actions.map { action -> CustomAccessibilityAction(action.label) { runAction(action); true } }
-                    }
-                },
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = CARD_VERTICAL_PADDING),
-        ) {
+    SwipeRevealCard(
+        endButton = RevealedButton(DONE_LABEL, Icons.Rounded.Check, Tone.Green, choreDoneTag(chore.name), onDone),
+        enabled = canWrite,
+        modifier = Modifier.testTag(choreCardTag(chore.name)),
+        resetKey = chore.id,
+        startActionsWidth = SWIPE_ACTION_WIDTH * actions.size,
+        startActions = { close ->
+            actions.forEach { action -> SwipeActionButton(chore.name, action, canWrite) { close(); onAction(action) } }
+        },
+        otherActions = actions.map { action -> action.label to { onAction(action) } },
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = CARD_VERTICAL_PADDING),
+    ) {
             // The actions behind the card are as tall as their icon and label, so a card with only a
             // name stays at least that tall, with the name centered, rather than cutting them off.
             Column(Modifier.heightIn(min = swipeActionHeight()), verticalArrangement = Arrangement.Center) {
@@ -346,7 +290,6 @@ private fun ChoreCard(
                     }
                 }
             }
-        }
     }
 }
 
@@ -391,4 +334,3 @@ private fun swipeActionHeight(): Dp {
     val labelLine = with(LocalDensity.current) { MaterialTheme.typography.labelSmall.lineHeight.toDp() }
     return SWIPE_ICON_SIZE + SWIPE_LABEL_GAP + labelLine
 }
-private val DONE_WIDTH = 88.dp
