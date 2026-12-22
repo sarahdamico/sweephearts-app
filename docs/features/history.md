@@ -1,0 +1,41 @@
+# History tab
+
+**Status:** Built.
+
+## Overview
+
+The household's chore activity, one Monday-to-Sunday week at a time, for parents. It shows how much
+got done, on which days, and by whom. Kids don't have this tab.
+
+## Week
+
+- The tab opens on this week. Arrows on either side of the title page back through earlier weeks;
+  the forward arrow stops at this week.
+- The title says **This week**, **Last week**, or **Week of Mar 1**, with the dates underneath
+  ("Mar 15 to 21").
+- A completion counts on the day it was done, so a backdated one lands in the week it was backdated
+  to. Everything else counts on the day it was recorded.
+
+## Dashboard
+
+| Part | What it shows |
+|---|---|
+| Counts | **Done**, **Skipped**, and **Moved** (pushes, due-now changes, and vacation moves) for the week. |
+| Done each day | A bar per day, Monday first, on one baseline. Only the busiest day is labeled with its number; each bar tells screen readers its day and count. |
+| Who did what | A badge per person with how many chores they did, most first. |
+| Activity | Each day with anything recorded, newest first, under its heading ("Today", "Yesterday", "Mon, Mar 15"). Each entry is a card with the chore name and badges for what happened ("Done", "Skipped", "Pushed to Sat, Mar 20"), who did it, and the chore's room. |
+
+A week with nothing recorded shows the counts at zero and "Nothing recorded this week."
+
+## Loading
+
+The week is read once from the server when the tab opens, and again on each change of week. Pulling
+down on the dashboard reloads the week on show, which picks up anything recorded on other phones
+since. A failed load says so, with **Try again**.
+
+Deleted chores' history still counts. History expires after 18 months, like the
+[Chores tab's history](chores.md#history).
+
+## Data
+
+History entries are defined in [data-model.md](../data-model.md); this tab only reads them.

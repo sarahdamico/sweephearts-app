@@ -62,7 +62,7 @@ class ShellTest {
 
         compose.waitFor(isTab("Chores"))
         compose.onTab("Chores").assertIsSelected()
-        val lefts = listOf("Chores", "Shopping", "Settings")
+        val lefts = listOf("Chores", "History", "Shopping", "Settings")
             .map { compose.onTab(it).fetchSemanticsNode().boundsInRoot.left }
         assertEquals(lefts.sorted(), lefts)
         // The Chore Maker lives in Settings now.
@@ -87,14 +87,14 @@ class ShellTest {
     }
 
     @Test
-    fun withKidsTheKidsTabSitsBetweenChoresAndShopping() {
+    fun withKidsTheKidsTabSitsBetweenChoresAndHistory() {
         val alex = app.otherMember(TestUser.ALEX)
         val sarah = app.signInAs(TestUser.SARAH)
         app.seed.household("home", "Home", mapOf(sarah to "Sarah", alex.uid to "Alex"), kids = listOf(alex.uid))
         app.launch()
 
         compose.waitFor(isTab("Kids"))
-        val lefts = listOf("Chores", "Kids", "Shopping", "Settings")
+        val lefts = listOf("Chores", "Kids", "History", "Shopping", "Settings")
             .map { compose.onTab(it).fetchSemanticsNode().boundsInRoot.left }
         assertEquals(lefts.sorted(), lefts)
     }

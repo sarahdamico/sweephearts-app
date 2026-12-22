@@ -7,6 +7,7 @@
 | [data-model.md](data-model.md) | Firestore collections, fields, and what the security rules enforce |
 | [features/chore-maker.md](features/chore-maker.md) | Chore Maker: room groups, create/edit form, schedules, chore details and history, deleting chores and rooms |
 | [features/chores.md](features/chores.md) | The Chores tab: filters, layout, swipe actions (backdate / push / skip / due now), next due date, history rules |
+| [features/history.md](features/history.md) | The History tab: a week dashboard of counts, done by day, who did what, and each day's activity |
 | [features/settings.md](features/settings.md) | The Settings tab: your name, household entry point, sign out, delete account |
 | [features/shopping.md](features/shopping.md) | The Shopping tab: store lists, store chips, manual ordering, duplicates, shopping trips and the one-shopper lock |
 | [features/vacations.md](features/vacations.md) | Vacations: per-chore vacation rules, setting up a vacation, how chores move, vacation days |
@@ -20,4 +21,3 @@
 Ideas for later, not yet specified:
 
 - Chore reminders as push notifications (needs Cloud Functions on the Blaze plan).
-- A household-wide "recent activity" feed.

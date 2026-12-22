@@ -79,6 +79,7 @@ import com.thelaststudioonearth.sweephearts.ui.kids.ParentWalletsScreen
 import com.thelaststudioonearth.sweephearts.ui.kids.ParentMessagesScreen
 import com.thelaststudioonearth.sweephearts.ui.kids.KidViewModel
 import androidx.compose.material.icons.rounded.Face
+import androidx.compose.material.icons.rounded.Insights
 import com.thelaststudioonearth.sweephearts.ui.kids.KidToDoScreen
 import com.thelaststudioonearth.sweephearts.ui.kids.KidWalletScreen
 import com.thelaststudioonearth.sweephearts.ui.LocalAppClock
@@ -92,6 +93,7 @@ import com.thelaststudioonearth.sweephearts.ui.onboarding.SignInScreen
 import com.thelaststudioonearth.sweephearts.ui.settings.SettingsScreen
 import com.thelaststudioonearth.sweephearts.ui.shopping.ShoppingScreen
 import com.thelaststudioonearth.sweephearts.ui.theme.SweepHeartsTheme
+import com.thelaststudioonearth.sweephearts.ui.history.HistoryScreen
 import com.thelaststudioonearth.sweephearts.ui.vacations.VacationSetupScreen
 import com.thelaststudioonearth.sweephearts.ui.vacations.VacationsScreen
 import kotlinx.serialization.Serializable
@@ -109,6 +111,12 @@ data object ChoreRoute : TopLevelRoute {
     override val label = "Chores"
 }
 
+
+@Serializable
+data object HistoryRoute : TopLevelRoute {
+    override val icon = Icons.Rounded.Insights
+    override val label = "History"
+}
 
 @Serializable
 data object ShoppingRoute : TopLevelRoute {
@@ -295,7 +303,7 @@ private fun ParentTabs(
             // With kids in the household, a Kids tab sits after Chores and opens their pages.
             AppBottomBar(
                 leftTabs = listOf(tab(ChoreRoute)),
-                rightTabs = listOf(tab(ShoppingRoute), tab(SettingsRoute)),
+                rightTabs = listOf(tab(HistoryRoute), tab(ShoppingRoute), tab(SettingsRoute)),
                 center = if (hasKids) {
                     val onKidsPage = topLevelBackStack.topLevelKey == ParentMessagesRoute || topLevelBackStack.topLevelKey == ParentWalletsRoute
                     BottomBarTab("Kids", Icons.Rounded.Face, selected = onKidsPage, showsDot = reviewsWaiting) {}
@@ -333,6 +341,9 @@ private fun ParentTabs(
                 }
                 entry<ChoreMakerRoute> {
                     ChoreMakerScreen(viewer, currentHouseholdId, onOpenChore = { topLevelBackStack.add(ChoreDetailsRoute(it)) })
+                }
+                entry<HistoryRoute> {
+                    HistoryScreen(currentHouseholdId)
                 }
                 entry<ShoppingRoute> {
                     ShoppingScreen(viewer, currentHouseholdId)
