@@ -42,6 +42,8 @@ Run from the repo root (`gradlew.bat` on Windows):
 - `./gradlew assembleDebug`: build the debug APK.
 - `./gradlew testDebugUnitTest`: JVM unit tests.
 - `./gradlew installDebug`: install on the connected device or running emulator.
+- `./gradlew assembleBeta`: the release build signed with the debug key, for phone testing.
+  `BuildConfig.DEBUG` is false in it, so debug-only UI is hidden.
 - `npm run test:rules`: Firestore security rules tests on the emulator. Needs `npm install` once,
   and Java 25 as `JAVA_HOME`. Any change to `firestore.rules` needs an allowed and a denied case here.
 - `npm run test:ui`: end-to-end UI tests on a running Android emulator, against the Firebase

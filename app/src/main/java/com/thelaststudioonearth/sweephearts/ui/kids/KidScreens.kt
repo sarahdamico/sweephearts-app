@@ -2,6 +2,7 @@ package com.thelaststudioonearth.sweephearts.ui.kids
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,6 +45,9 @@ import com.thelaststudioonearth.sweephearts.data.kids.WalletEntryType
 import com.thelaststudioonearth.sweephearts.data.kids.previewBalance
 import com.thelaststudioonearth.sweephearts.ui.LocalCanWrite
 import com.thelaststudioonearth.sweephearts.ui.choremaker.ChoreMakerText
+import com.thelaststudioonearth.sweephearts.ui.design.Pill
+import com.thelaststudioonearth.sweephearts.ui.design.SweepCard
+import com.thelaststudioonearth.sweephearts.ui.theme.Tone
 import com.thelaststudioonearth.sweephearts.ui.household.HouseholdViewer
 
 const val KID_TO_DO_TAG = "kidToDo"
@@ -91,7 +95,6 @@ fun KidToDoScreen(viewer: HouseholdViewer, householdId: String, viewModel: KidVi
     var sending by remember { mutableStateOf<HouseholdChore?>(null) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag(KID_TO_DO_TAG), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("To do", style = MaterialTheme.typography.headlineSmall)
         val loaded = chores
         val vacation = vacations.firstOrNull { today in it }
         when {
@@ -101,24 +104,24 @@ fun KidToDoScreen(viewer: HouseholdViewer, householdId: String, viewModel: KidVi
                 val rows = kidToDo(loaded, submissions, today)
                 if (rows.isEmpty()) Text("Nothing to do right now.", style = MaterialTheme.typography.bodyLarge)
                 rows.forEach { row ->
-                    Row(
-                        Modifier.fillMaxWidth().alpha(if (row.isPending) PENDING_ALPHA else 1f).semantics(mergeDescendants = true) {}
-                            .testTag(kidChoreTag(row.chore.name)),
-                        verticalAlignment = Alignment.CenterVertically,
+                    SweepCard(
+                        Modifier.alpha(if (row.isPending) PENDING_ALPHA else 1f).semantics(mergeDescendants = true) {}.testTag(kidChoreTag(row.chore.name)),
+                        contentPadding = PaddingValues(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                     ) {
-                        Checkbox(
-                            checked = row.isPending,
-                            onCheckedChange = { viewModel.clearSendError(); sending = row.chore },
-                            enabled = canWrite && !row.isPending,
-                            modifier = Modifier.testTag(kidChoreCheckboxTag(row.chore.name)),
-                        )
-                        Column(Modifier.weight(1f)) {
-                            Text(row.chore.name, style = MaterialTheme.typography.bodyLarge)
-                            if (row.isPending) Text("Pending", style = MaterialTheme.typography.bodySmall)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = row.isPending,
+                                onCheckedChange = { viewModel.clearSendError(); sending = row.chore },
+                                enabled = canWrite && !row.isPending,
+                                modifier = Modifier.testTag(kidChoreCheckboxTag(row.chore.name)),
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(row.chore.name, style = MaterialTheme.typography.bodyLarge)
+                                if (row.isPending) Text("Pending", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            row.chore.rewardCents?.let { Pill(Money.format(it), tone = Tone.Green) }
                         }
-                        row.chore.rewardCents?.let { Text(Money.format(it), style = MaterialTheme.typography.bodyLarge) }
                     }
-                    HorizontalDivider()
                 }
             }
         }
@@ -159,7 +162,6 @@ fun KidWalletScreen(viewer: HouseholdViewer, householdId: String, viewModel: Kid
     val balance by viewModel.balance.collectAsStateWithLifecycle()
     val entries by viewModel.walletEntries.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag(KID_WALLET_TAG), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Wallet", style = MaterialTheme.typography.headlineSmall)
         val loaded = balance
         if (loaded == null) {
             CircularProgressIndicator()
@@ -167,11 +169,12 @@ fun KidWalletScreen(viewer: HouseholdViewer, householdId: String, viewModel: Kid
             Text(Money.format(loaded), style = MaterialTheme.typography.displaySmall, modifier = Modifier.testTag(WALLET_BALANCE_TAG))
             if (entries.isEmpty()) Text("What you earn for chores shows up here.", style = MaterialTheme.typography.bodyLarge)
             entries.forEach { entry ->
-                Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.testTag(walletEntryTag(entry.id)), verticalAlignment = Alignment.CenterVertically) {
-                    Text(walletEntryText(entry), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    Text(signed(entry.deltaCents), style = MaterialTheme.typography.bodyLarge)
+                SweepCard(Modifier.semantics(mergeDescendants = true) {}.testTag(walletEntryTag(entry.id)), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(walletEntryText(entry), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        Pill(signed(entry.deltaCents), tone = if (entry.deltaCents < 0) Tone.Red else Tone.Green)
+                    }
                 }
-                HorizontalDivider()
             }
         }
     }
@@ -265,7 +268,6 @@ fun KidMessagesScreen(viewer: HouseholdViewer, householdId: String, viewModel: K
     // Looking at the page is what clears the red dot, including for decisions that arrive while it's open.
     LaunchedEffect(messages.firstOrNull()?.id) { viewModel.markMessagesSeen() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag(KID_MESSAGES_TAG), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Messages", style = MaterialTheme.typography.headlineSmall)
         if (messages.isEmpty()) Text("When a parent approves or denies a chore you did, it shows up here.", style = MaterialTheme.typography.bodyLarge)
         messages.forEach { message ->
             Card(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.testTag(messageTag(message.choreName))) {

@@ -194,7 +194,8 @@ private fun VacationSetupForm(viewer: HouseholdViewer, editing: HouseholdVacatio
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
-            label = { Text("Name, like Beach trip") },
+            label = { Text("Name") },
+            placeholder = { Text("Beach trip") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag(VACATION_NAME_FIELD_TAG),
         )

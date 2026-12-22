@@ -3,6 +3,8 @@ package com.thelaststudioonearth.sweephearts.ui.settings
 import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,7 +39,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.thelaststudioonearth.sweephearts.data.user.DisplayName
 import com.thelaststudioonearth.sweephearts.data.user.UserRepository
 import com.thelaststudioonearth.sweephearts.ui.LocalCanWrite
+import com.thelaststudioonearth.sweephearts.ui.design.SectionLabel
+import com.thelaststudioonearth.sweephearts.ui.design.SweepCard
 import com.thelaststudioonearth.sweephearts.ui.household.HouseholdViewer
+import com.thelaststudioonearth.sweephearts.ui.onboarding.AppIcon
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -49,6 +54,10 @@ const val CONFIRM_DELETE_ACCOUNT_TAG = "confirmDeleteAccount"
 const val SETTINGS_NAME_FIELD_TAG = "settingsNameField"
 const val CHANGE_NAME_TAG = "changeName"
 const val APP_VERSION_TAG = "appVersion"
+const val ABOUT_TAG = "about"
+
+/** The studio that makes SweepHearts, as the About dialog names it. */
+const val STUDIO_NAME = "thelaststudioonearth"
 const val LEAVE_HOUSEHOLD_TAG = "leaveHousehold"
 const val CONFIRM_LEAVE_HOUSEHOLD_TAG = "confirmLeaveHousehold"
 
@@ -112,49 +121,76 @@ fun SettingsScreen(
     var confirmingSignOut by remember { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Settings", style = MaterialTheme.typography.headlineSmall)
+    var showingAbout by remember { mutableStateOf(false) }
 
-        SettingRow(title = "Your name", value = viewer.name) {
-            TextButton(onClick = { viewModel.clearRenameError(); editingName = true }, enabled = canWrite, modifier = Modifier.testTag(CHANGE_NAME_TAG)) {
-                Text("Change")
-            }
-        }
-        HorizontalDivider()
-        SettingRow(title = "Household", value = householdName) {
-            when {
-                onOpenHousehold != null -> TextButton(onClick = onOpenHousehold) { Text("Open household") }
-                onLeaveHousehold != null -> TextButton(onClick = { confirmingLeave = true }, enabled = canWrite, modifier = Modifier.testTag(LEAVE_HOUSEHOLD_TAG)) {
-                    Text("Leave household")
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel("You")
+        SweepCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+            SettingRow(title = "Your name", value = viewer.name) {
+                TextButton(onClick = { viewModel.clearRenameError(); editingName = true }, enabled = canWrite, modifier = Modifier.testTag(CHANGE_NAME_TAG)) {
+                    Text("Change")
                 }
             }
         }
-        if (onOpenVacations != null) {
-            HorizontalDivider()
-            SettingRow(title = "Vacations", value = null) { TextButton(onClick = onOpenVacations) { Text("Open vacations") } }
-        }
-        if (onOpenCleanSweep != null) {
-            HorizontalDivider()
-            SettingRow(title = "The Clean Sweep", value = null) { TextButton(onClick = onOpenCleanSweep) { Text("Open The Clean Sweep") } }
-        }
-        if (onPreviewCleanSweep != null) {
-            HorizontalDivider()
-            SettingRow(title = "The Clean Sweep (debug build)", value = null) {
-                TextButton(onClick = onPreviewCleanSweep) { Text("Preview this year") }
+
+        SectionLabel("Household")
+        SweepCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+            SettingRow(title = "Current household", value = householdName) {
+                when {
+                    onOpenHousehold != null -> TextButton(onClick = onOpenHousehold) { Text("Open household") }
+                    onLeaveHousehold != null -> TextButton(onClick = { confirmingLeave = true }, enabled = canWrite, modifier = Modifier.testTag(LEAVE_HOUSEHOLD_TAG)) {
+                        Text("Leave household")
+                    }
+                }
+            }
+            if (onOpenVacations != null) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingRow(title = "Vacations", value = null) { TextButton(onClick = onOpenVacations) { Text("Open vacations") } }
+            }
+            if (onOpenCleanSweep != null) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingRow(title = "The Clean Sweep", value = null) { TextButton(onClick = onOpenCleanSweep) { Text("Open The Clean Sweep") } }
+            }
+            if (onPreviewCleanSweep != null) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingRow(title = "The Clean Sweep (debug build)", value = null) {
+                    TextButton(onClick = onPreviewCleanSweep) { Text("Preview this year") }
+                }
             }
         }
-        HorizontalDivider()
-        Text("Account", style = MaterialTheme.typography.titleMedium)
-        OutlinedButton(onClick = { confirmingSignOut = true }, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
-        Button(
-            onClick = { confirmingDelete = true },
-            enabled = canWrite && !isDeletingAccount,
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (isDeletingAccount) "Deleting account..." else "Delete account") }
-        accountErrorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        HorizontalDivider()
-        Text(appVersion(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag(APP_VERSION_TAG))
+
+        SectionLabel("Account")
+        SweepCard {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { confirmingSignOut = true }, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
+                Button(
+                    onClick = { confirmingDelete = true },
+                    enabled = canWrite && !isDeletingAccount,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(if (isDeletingAccount) "Deleting account..." else "Delete account") }
+                accountErrorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        }
+
+        TextButton(onClick = { showingAbout = true }, modifier = Modifier.align(Alignment.CenterHorizontally).testTag(ABOUT_TAG)) {
+            Text("About SweepHearts")
+        }
+    }
+
+    if (showingAbout) {
+        AlertDialog(
+            onDismissRequest = { showingAbout = false },
+            icon = { AppIcon(Modifier.size(72.dp)) },
+            title = { Text("SweepHearts") },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    Text(appVersion(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag(APP_VERSION_TAG))
+                    Text("Made by $STUDIO_NAME", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = { TextButton(onClick = { showingAbout = false }) { Text("Close") } },
+        )
     }
 
     if (editingName) {
@@ -223,7 +259,7 @@ fun SettingsScreen(
 
 @Composable
 private fun SettingRow(title: String, value: String?, action: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             if (value != null) Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -237,6 +273,6 @@ private fun appVersion(): String {
     val context = LocalContext.current
     return remember(context) {
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
-        "SweepHearts ${info.versionName} (${PackageInfoCompat.getLongVersionCode(info)})"
+        "Version ${info.versionName} (${PackageInfoCompat.getLongVersionCode(info)})"
     }
 }

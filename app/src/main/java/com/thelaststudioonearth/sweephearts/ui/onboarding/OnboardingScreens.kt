@@ -21,6 +21,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.thelaststudioonearth.sweephearts.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.Image
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,16 +49,26 @@ fun LoadingScreen(dataErrors: DataErrors) {
     }
 }
 
+const val SIGN_IN_ICON_TAG = "signInIcon"
+
+/** The app icon as the launcher shows it: the broom-and-heart over its rose tile. */
+@Composable
+fun AppIcon(modifier: Modifier = Modifier) {
+    Box(modifier.clip(MaterialTheme.shapes.extraLarge)) {
+        Image(painterResource(R.drawable.ic_launcher_background), contentDescription = null, modifier = Modifier.matchParentSize())
+        // The foreground is drawn for a 108dp canvas with a margin for launcher masks, so it's scaled up to fill the tile.
+        Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = "SweepHearts", modifier = Modifier.matchParentSize().scale(ICON_FOREGROUND_SCALE))
+    }
+}
+
+private const val ICON_FOREGROUND_SCALE = 1.5f
+
 @Composable
 fun SignInScreen(state: SignInUiState, dataErrors: DataErrors, onSignIn: () -> Unit) {
     OnboardingLayout(dataErrors) {
+        AppIcon(Modifier.size(112.dp).testTag(SIGN_IN_ICON_TAG))
+        Spacer(Modifier.height(16.dp))
         Text("SweepHearts", style = MaterialTheme.typography.displaySmall)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Chores and shopping lists your whole household shares.",
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-        )
         Spacer(Modifier.height(32.dp))
         Button(onClick = onSignIn, enabled = !state.isSigningIn) {
             if (state.isSigningIn) {
