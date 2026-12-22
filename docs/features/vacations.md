@@ -20,6 +20,7 @@ Set in the [Chore Maker form](chore-maker.md#create-and-edit-form), field **Duri
 | **Before** | Replaced by one occurrence on the day before the vacation. |
 | **After** | Replaced by one occurrence on the day after the vacation. |
 | **Before and after** | Replaced by one occurrence on the day before *and* one on the day after. |
+| **Skip** | Removed: the chore next comes due at its first normal occurrence after the vacation, and a one-time chore is retired. The same as answering Skip for an Ask chore, without being asked. |
 | **Ask** (default) | Decided per vacation when it's set up: Before, After, Before and after, or **Skip** (removed; the chore next comes due at its first normal occurrence after the vacation). |
 
 However many occurrences fall inside the vacation, they collapse into the one (or two) replacements.
@@ -42,7 +43,7 @@ Reached from [Settings](settings.md). Lists upcoming vacations (soonest first), 
 1. **Name** (required, 1–40 characters, e.g. "Beach trip") and **date range** picked on a calendar.
    The start can be today or later. Vacations can't overlap each other.
 2. **Review chores.** Every chore with an occurrence inside the vacation, grouped:
-   - **Moving automatically**: Before / After / Before and after chores, each showing the change,
+   - **Moving automatically**: Before / After / Before and after / Skip chores, each showing the change,
      e.g. "Mow lawn: Jul 9 → Jul 14".
    - **Your call**: Ask chores, each with a Before / After / Before and after / Skip choice. Every
      one must be answered before saving.
