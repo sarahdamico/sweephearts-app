@@ -10,6 +10,7 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.WriteBatch
+import com.thelaststudioonearth.sweephearts.data.kids.WalletsRepository
 import com.thelaststudioonearth.sweephearts.di.AppGraph
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -153,6 +154,8 @@ class HouseholdRepository(
                 removeFromUser(uid, householdId, nextCurrent)
             }.commit().await()
         } else {
+            // A kid's wallet goes with them. It's deleted first, while the rules still see them as a member.
+            if (current.roleOf(uid) == MemberRole.Kid) WalletsRepository(firestore, clock).deleteFor(householdId, uid)
             val assignedChores = household.collection("chores").whereEqualTo("assignedTo", uid).get(Source.SERVER).await()
             firestore.batch().apply {
                 if (current.roleOf(uid) == MemberRole.Kid) {

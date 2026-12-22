@@ -76,6 +76,7 @@ import com.thelaststudioonearth.sweephearts.ui.household.NewHouseholdScreen
 import com.thelaststudioonearth.sweephearts.ui.household.StartOrJoinScreen
 import com.thelaststudioonearth.sweephearts.ui.kids.KidMessagesScreen
 import com.thelaststudioonearth.sweephearts.ui.kids.ParentMessagesViewModel
+import com.thelaststudioonearth.sweephearts.ui.kids.ParentWalletsScreen
 import com.thelaststudioonearth.sweephearts.ui.kids.ParentMessagesScreen
 import com.thelaststudioonearth.sweephearts.ui.kids.KidViewModel
 import androidx.compose.material.icons.rounded.Face
@@ -160,6 +161,9 @@ data object KidMessagesRoute
 
 @Serializable
 data object ParentMessagesRoute
+
+@Serializable
+data object ParentWalletsRoute
 
 private val TOP_LEVEL_ROUTES: List<TopLevelRoute> = listOf(
     ChoreRoute,
@@ -302,12 +306,14 @@ private fun ParentTabs(
                 leftTabs = listOf(tab(ChoreRoute), tab(ChoreMakerRoute)),
                 rightTabs = listOf(tab(ShoppingRoute), tab(SettingsRoute)),
                 center = if (hasKids) {
-                    BottomBarTab("Kids", Icons.Rounded.Face, selected = topLevelBackStack.topLevelKey == ParentMessagesRoute, showsDot = reviewsWaiting) {}
+                    val onKidsPage = topLevelBackStack.topLevelKey == ParentMessagesRoute || topLevelBackStack.topLevelKey == ParentWalletsRoute
+                    BottomBarTab("Kids", Icons.Rounded.Face, selected = onKidsPage, showsDot = reviewsWaiting) {}
                 } else {
                     null
                 },
                 centerMenu = listOf(
                     CenterMenuItem("Messages", Icons.Rounded.Mail, showsDot = reviewsWaiting) { topLevelBackStack.addTopLevel(ParentMessagesRoute) },
+                    CenterMenuItem("Wallets", Icons.Rounded.AccountBalanceWallet) { topLevelBackStack.addTopLevel(ParentWalletsRoute) },
                 ),
             )
         }
@@ -366,6 +372,10 @@ private fun ParentTabs(
                 }
                 entry<ParentMessagesRoute> {
                     ParentMessagesScreen(viewer, currentHouseholdId)
+                }
+                entry<ParentWalletsRoute> {
+                    val kids = households.find { it.id == currentHouseholdId }?.members.orEmpty().filter { it.role == MemberRole.Kid }
+                    ParentWalletsScreen(viewer, currentHouseholdId, kids)
                 }
                 entry<ChoreDetailsRoute> { route ->
                     ChoreDetailsScreen(viewer, currentHouseholdId, route.choreId, onClose = topLevelBackStack::removeLast)
@@ -490,7 +500,7 @@ private fun KidTabs(
                     onBack = { backStack.removeLast() },
                     entryProvider = entryProvider {
                         entry<KidToDoRoute> { KidToDoScreen(viewer, currentHouseholdId) }
-                        entry<KidWalletRoute> { KidWalletScreen() }
+                        entry<KidWalletRoute> { KidWalletScreen(viewer, currentHouseholdId) }
                         entry<KidMessagesRoute> { KidMessagesScreen(viewer, currentHouseholdId) }
                         entry<SettingsRoute> {
                             val sessionViewModel: SessionViewModel = viewModel()

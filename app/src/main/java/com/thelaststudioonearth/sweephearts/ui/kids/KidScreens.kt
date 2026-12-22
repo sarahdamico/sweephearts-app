@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -29,13 +30,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.thelaststudioonearth.sweephearts.data.Money
 import com.thelaststudioonearth.sweephearts.data.chores.HouseholdChore
 import com.thelaststudioonearth.sweephearts.data.kids.Submission
+import com.thelaststudioonearth.sweephearts.data.household.HouseholdMember
 import com.thelaststudioonearth.sweephearts.data.kids.SubmissionStatus
+import com.thelaststudioonearth.sweephearts.data.kids.WalletEntry
+import com.thelaststudioonearth.sweephearts.data.kids.WalletEntryType
+import com.thelaststudioonearth.sweephearts.data.kids.previewBalance
 import com.thelaststudioonearth.sweephearts.ui.LocalCanWrite
 import com.thelaststudioonearth.sweephearts.ui.choremaker.ChoreMakerText
 import com.thelaststudioonearth.sweephearts.ui.household.HouseholdViewer
@@ -48,6 +54,19 @@ const val SEND_COMMENT_FIELD_TAG = "sendCommentField"
 const val SEND_FOR_REVIEW_TAG = "sendForReview"
 const val DECISION_COMMENT_FIELD_TAG = "decisionCommentField"
 const val CONFIRM_DECISION_TAG = "confirmDecision"
+const val PARENT_WALLETS_TAG = "parentWallets"
+const val WALLET_BALANCE_TAG = "walletBalance"
+const val WALLET_AMOUNT_FIELD_TAG = "walletAmountField"
+const val NEW_BALANCE_TAG = "newBalance"
+const val CONFIRM_ADJUST_TAG = "confirmAdjust"
+
+fun kidWalletTag(name: String) = "kidWallet:$name"
+
+fun addMoneyTag(name: String) = "addMoney:$name"
+
+fun subtractMoneyTag(name: String) = "subtractMoney:$name"
+
+fun walletEntryTag(id: String) = "walletEntry:$id"
 
 fun kidChoreTag(name: String) = "kidChore:$name"
 
@@ -135,12 +154,107 @@ fun KidToDoScreen(viewer: HouseholdViewer, householdId: String, viewModel: KidVi
 
 /** The kid's wallet in this household (docs/features/kids-mode.md, Wallet). */
 @Composable
-fun KidWalletScreen() {
-    Column(Modifier.fillMaxSize().padding(16.dp).testTag(KID_WALLET_TAG), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+fun KidWalletScreen(viewer: HouseholdViewer, householdId: String, viewModel: KidViewModel = viewModel()) {
+    LaunchedEffect(householdId, viewer.uid) { viewModel.show(householdId, viewer.asMember) }
+    val balance by viewModel.balance.collectAsStateWithLifecycle()
+    val entries by viewModel.walletEntries.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag(KID_WALLET_TAG), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Wallet", style = MaterialTheme.typography.headlineSmall)
-        Text("What you earn for chores shows up here.", style = MaterialTheme.typography.bodyLarge)
+        val loaded = balance
+        if (loaded == null) {
+            CircularProgressIndicator()
+        } else {
+            Text(Money.format(loaded), style = MaterialTheme.typography.displaySmall, modifier = Modifier.testTag(WALLET_BALANCE_TAG))
+            if (entries.isEmpty()) Text("What you earn for chores shows up here.", style = MaterialTheme.typography.bodyLarge)
+            entries.forEach { entry ->
+                Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.testTag(walletEntryTag(entry.id)), verticalAlignment = Alignment.CenterVertically) {
+                    Text(walletEntryText(entry), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Text(signed(entry.deltaCents), style = MaterialTheme.typography.bodyLarge)
+                }
+                HorizontalDivider()
+            }
+        }
     }
 }
+
+/** Every kid's wallet, for parents to add to or take from (docs/features/kids-mode.md, Wallets). */
+@Composable
+fun ParentWalletsScreen(viewer: HouseholdViewer, householdId: String, kids: List<HouseholdMember>, viewModel: ParentWalletsViewModel = viewModel()) {
+    LaunchedEffect(householdId, kids) { viewModel.show(householdId, kids) }
+    val balances by viewModel.balances.collectAsStateWithLifecycle()
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val canWrite = LocalCanWrite.current
+    var adjusting by remember { mutableStateOf<Pair<HouseholdMember, Boolean>?>(null) }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag(PARENT_WALLETS_TAG), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Wallets", style = MaterialTheme.typography.headlineSmall)
+        val loaded = balances
+        if (loaded == null) {
+            CircularProgressIndicator()
+        } else {
+            kids.forEach { kid ->
+                Card(Modifier.fillMaxWidth().testTag(kidWalletTag(kid.name))) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("${kid.name}: ${Money.format(loaded[kid.uid] ?: 0L)}", style = MaterialTheme.typography.titleMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { viewModel.clearError(); adjusting = kid to true }, enabled = canWrite, modifier = Modifier.testTag(addMoneyTag(kid.name))) { Text("Add") }
+                            TextButton(onClick = { viewModel.clearError(); adjusting = kid to false }, enabled = canWrite, modifier = Modifier.testTag(subtractMoneyTag(kid.name))) { Text("Subtract") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    adjusting?.let { (kid, adding) ->
+        var amount by rememberSaveable { mutableStateOf("") }
+        val balance = balances?.get(kid.uid) ?: 0L
+        val preview = previewBalance(balance, amount, adding)
+        AlertDialog(
+            onDismissRequest = { adjusting = null },
+            title = { Text(if (adding) "Add to ${kid.name}'s wallet" else "Subtract from ${kid.name}'s wallet") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    OutlinedTextField(
+                        value = amount,
+                        onValueChange = { amount = it.filter { char -> char.isDigit() || char == '.' }.take(MAX_AMOUNT_LENGTH) },
+                        label = { Text("Amount") },
+                        prefix = { Text("$") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth().testTag(WALLET_AMOUNT_FIELD_TAG),
+                    )
+                    // The new balance updates as the amount is typed, in smaller text under the field.
+                    if (preview != null) {
+                        Text(
+                            if (preview < 0) "That's more than ${kid.name} has." else "New balance: ${Money.format(preview)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (preview < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag(NEW_BALANCE_TAG),
+                        )
+                    }
+                    ui.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { viewModel.adjust(kid, amount, adding, viewer.asMember) { adjusting = null } },
+                    enabled = !ui.isSaving && (preview ?: -1L) >= 0,
+                    modifier = Modifier.testTag(CONFIRM_ADJUST_TAG),
+                ) { Text(if (adding) "Add" else "Subtract") }
+            },
+            dismissButton = { TextButton(onClick = { adjusting = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+private fun walletEntryText(entry: WalletEntry): String = when (entry.type) {
+    WalletEntryType.Approved -> entry.choreName ?: "Chore"
+    WalletEntryType.Added -> "Added by ${entry.byName}"
+    WalletEntryType.Subtracted -> "Taken out by ${entry.byName}"
+}
+
+private fun signed(cents: Long): String = if (cents < 0) "-${Money.format(-cents)}" else "+${Money.format(cents)}"
 
 /** Decisions on what the kid sent their parents (docs/features/kids-mode.md, Messages). */
 @Composable
@@ -258,3 +372,4 @@ private fun decisionLine(message: Submission): String {
 
 private const val PENDING_ALPHA = 0.5f
 private const val MAX_COMMENT_LENGTH = 300
+private const val MAX_AMOUNT_LENGTH = 7
