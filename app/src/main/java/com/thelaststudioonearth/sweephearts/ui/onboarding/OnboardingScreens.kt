@@ -79,7 +79,7 @@ private const val LOADING_BREATH_MS = 900
 
 const val SIGN_IN_ICON_TAG = "signInIcon"
 
-/** The app icon's art: the heart, house, and broom on their rounded teal tile. */
+/** The app icon's art: the crayon heart, house, and broom on a rounded square of paper. */
 @Composable
 fun AppIcon(modifier: Modifier = Modifier) {
     Image(painterResource(R.drawable.app_icon_art), contentDescription = "SweepHearts", modifier = modifier)
