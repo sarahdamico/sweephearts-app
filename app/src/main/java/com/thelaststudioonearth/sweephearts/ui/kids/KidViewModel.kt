@@ -10,6 +10,8 @@ import com.thelaststudioonearth.sweephearts.data.household.HouseholdMember
 import com.thelaststudioonearth.sweephearts.data.kids.MessagesSeenRepository
 import com.thelaststudioonearth.sweephearts.data.kids.Submission
 import com.thelaststudioonearth.sweephearts.data.kids.SubmissionsRepository
+import com.thelaststudioonearth.sweephearts.data.kids.WalletEntry
+import com.thelaststudioonearth.sweephearts.data.kids.WalletsRepository
 import com.thelaststudioonearth.sweephearts.data.reportFailures
 import com.thelaststudioonearth.sweephearts.data.vacations.HouseholdVacation
 import com.thelaststudioonearth.sweephearts.data.vacations.VacationsRepository
@@ -37,6 +39,7 @@ class KidViewModel(
     private val vacationsRepository: VacationsRepository = VacationsRepository(),
     private val submissionsRepository: SubmissionsRepository = SubmissionsRepository(),
     private val seenRepository: MessagesSeenRepository = MessagesSeenRepository(),
+    private val walletsRepository: WalletsRepository = WalletsRepository(),
     private val clock: Clock = AppGraph.container.clock,
     private val dataErrors: DataErrors = AppGraph.container.dataErrors,
 ) : ViewModel() {
@@ -67,6 +70,18 @@ class KidViewModel(
         .flatMapLatest { target -> combine(submissions, seenRepository.seenAt(target.kid.uid, target.householdId), ::hasUnseen) }
         .reportFailures("load your messages", false, dataErrors)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
+    /** The kid's wallet balance in this household, or null until it has loaded. */
+    val balance: StateFlow<Long?> = target.filterNotNull()
+        .flatMapLatest { walletsRepository.balance(it.householdId, it.kid.uid) }
+        .reportFailures("load your wallet", 0L, dataErrors)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    /** What changed the kid's wallet, newest first. */
+    val walletEntries: StateFlow<List<WalletEntry>> = target.filterNotNull()
+        .flatMapLatest { walletsRepository.entries(it.householdId, it.kid.uid) }
+        .reportFailures("load your wallet", emptyList(), dataErrors)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
     private val sending = MutableStateFlow(SendUiState())
     val send: StateFlow<SendUiState> = sending.asStateFlow()

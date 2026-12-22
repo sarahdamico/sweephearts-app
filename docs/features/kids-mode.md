@@ -1,7 +1,7 @@
 # Kids mode
 
-**Status:** Being built. Everything but wallets is built: roles, kid invites, the kid's app, paid
-chores, sending chores for review, and parents' reviews. Wallets come next. Decisions marked *(proposed)* were made while
+**Status:** Built. Decisions marked *(proposed)* were made while writing the spec and can still
+change. Decisions marked *(proposed)* were made while
 writing the spec and can still change.
 
 ## Overview
@@ -114,8 +114,8 @@ invite `role`, chore `rewardCents`, `submissions`, `wallets`, and each kid's `ki
 
 Approving is one transaction that checks the send is still waiting, then writes the decision, the
 chore, its history entry, the wallet, and a wallet entry, so the money and the completion can't get
-out of step and two parents can't both approve. Adding or subtracting will write the wallet and its
-entry together in a transaction too, so two parents changing it at once can't lose an update.
+out of step and two parents can't both approve. Adding or subtracting writes the wallet and its entry
+together in a transaction too, so two parents changing it at once can't lose an update.
 
 ## Security rules
 

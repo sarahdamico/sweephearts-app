@@ -147,12 +147,15 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/households/$(householdId)/chores/$(request.resource.data.choreId)).data.assignedTo == callerId();
       }
 
-      // A kid sees their own wallet and what changed it; only parents change it.
+      // A kid sees their own wallet and what changed it; only parents add to it or take from it. A
+      // kid may delete their own wallet, which the app does as they leave the household. That can't
+      // be tied to the leave itself, since a long history takes several batches, and deleting it
+      // only throws away the kid's own money record.
       match /wallets/{kidUid} {
-        allow read: if isKidIn(householdDoc(householdId).data) && kidUid == callerId();
+        allow read, delete: if isKidIn(householdDoc(householdId).data) && kidUid == callerId();
 
         match /entries/{entryId} {
-          allow read: if isKidIn(householdDoc(householdId).data) && kidUid == callerId();
+          allow read, delete: if isKidIn(householdDoc(householdId).data) && kidUid == callerId();
         }
       }
     }

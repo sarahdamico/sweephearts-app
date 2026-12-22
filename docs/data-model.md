@@ -219,7 +219,8 @@ Rules live in `firestore.rules` and are tested against the Firestore emulator
   household is already gone (so a retried delete whose first attempt went through still succeeds).
 - **`households/{id}/{subcollection}/{doc}`:** read and write when the caller is a parent in the
   parent household. Kids may read the chores assigned to them, the vacations, their own
-  `submissions`, and their own `wallets/{uid}` and its entries. A kid may create a `submissions`
+  `submissions`, and their own `wallets/{uid}` and its entries, and may delete those wallet documents
+  (the app does when they leave). A kid may create a `submissions`
   document only for a chore assigned to them, with their own `kidUid` and `status` `pending`, and
   can't change it afterwards. Kids may also clear the
   assignee on their own chores only in the write that removes them from the household. A household's

@@ -608,6 +608,12 @@ describe('kids mode: sends and wallets', () => {
     await assertFails(updateDoc(doc(dbAs(KID), `${householdPath}/wallets/${KID}`), { balanceCents: 100000 }));
   });
 
+  it('lets a kid delete only their own wallet, for when they leave', async () => {
+    await assertSucceeds(deleteDoc(doc(dbAs(KID), `${householdPath}/wallets/${KID}/entries/e1`)));
+    await assertSucceeds(deleteDoc(doc(dbAs(KID), `${householdPath}/wallets/${KID}`)));
+    await assertFails(deleteDoc(doc(dbAs(KID), `${householdPath}/wallets/${SIBLING}`)));
+  });
+
   it('lets a parent change a wallet', async () => {
     await assertSucceeds(updateDoc(doc(dbAs(SARAH), `${householdPath}/wallets/${KID}`), { balanceCents: 700 }));
   });
