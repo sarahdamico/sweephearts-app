@@ -18,7 +18,7 @@ three headings: You, Household, and Account.
 | **Current household** | Shows the current household's name; opens the household page (switch, start, join, add someone, members, rename, leave, test connection). |
 | **Chore Maker** | Opens the [Chore Maker](chore-maker.md). Parents only. |
 | **Vacations** | Opens the [vacations page](vacations.md#vacations-page) for the current household. |
-| **The Clean Sweep** | Opens the most recent unlocked [year-end review](clean-sweep.md#availability). Hidden when there is none. Debug builds also offer **Preview this year** before Christmas Eve, for testing. |
+| **The Clean Sweep** | A button per [year-end review](clean-sweep.md#availability) that can be opened: this year's ("2027 so far" before Christmas Eve) and last year's while its history lasts. |
 | **Sign out** | Confirmation, then back to Google sign-in. |
 | **Delete account** | See [households-and-pairing.md](households-and-pairing.md#leaving-deleting-and-account-deletion). |
 | **About SweepHearts** | A dialog with the app icon, the version name and code, and "Made by thelaststudioonearth". |

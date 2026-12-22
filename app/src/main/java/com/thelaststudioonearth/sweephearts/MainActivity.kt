@@ -66,6 +66,7 @@ import com.thelaststudioonearth.sweephearts.ui.choremaker.ChoreDetailsScreen
 import com.thelaststudioonearth.sweephearts.ui.choremaker.ChoreMakerScreen
 import com.thelaststudioonearth.sweephearts.ui.chores.ChoresScreen
 import com.thelaststudioonearth.sweephearts.ui.cleansweep.CleanSweepScreen
+import com.thelaststudioonearth.sweephearts.ui.settings.CleanSweepLink
 import com.thelaststudioonearth.sweephearts.ui.DataErrorBanner
 import com.thelaststudioonearth.sweephearts.ui.household.HouseholdScreen
 import com.thelaststudioonearth.sweephearts.ui.household.HouseholdViewer
@@ -371,20 +372,16 @@ private fun ParentTabs(
                     val account by sessionViewModel.account.collectAsStateWithLifecycle()
                     val activity = LocalActivity.current
                     val today = LocalDate.now(LocalAppClock.current)
-                    val cleanSweepYear = CleanSweepCalendar.latestYear(today)
                     SettingsScreen(
                         viewer = viewer,
                         householdName = households.find { it.id == currentHouseholdId }?.name.orEmpty(),
                         onOpenHousehold = { topLevelBackStack.add(HouseholdRoute) },
                         onOpenChoreMaker = { topLevelBackStack.add(ChoreMakerRoute) },
                         onOpenVacations = { topLevelBackStack.add(VacationsRoute) },
-                        onOpenCleanSweep = cleanSweepYear?.let { year -> { topLevelBackStack.add(CleanSweepRoute(year)) } },
-                        // Lets a debug build open this year's review before Christmas Eve, for testing.
-                        onPreviewCleanSweep = if (BuildConfig.DEBUG && cleanSweepYear != today.year) {
-                            { topLevelBackStack.add(CleanSweepRoute(today.year)) }
-                        } else {
-                            null
+                        cleanSweeps = CleanSweepCalendar.openableYears(today).map { year ->
+                            CleanSweepLink(year, if (CleanSweepCalendar.isSoFar(year, today)) "$year so far" else year.toString())
                         },
+                        onOpenCleanSweep = { year -> topLevelBackStack.add(CleanSweepRoute(year)) },
                         onSignOut = { activity?.let(sessionViewModel::signOut) },
                         onDeleteAccount = { activity?.let(sessionViewModel::deleteAccount) },
                         isDeletingAccount = account.isDeleting,

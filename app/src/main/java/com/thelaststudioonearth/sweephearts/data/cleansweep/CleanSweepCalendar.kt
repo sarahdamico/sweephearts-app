@@ -11,15 +11,17 @@ object CleanSweepCalendar {
     fun unlocksOn(year: Int): LocalDate = LocalDate.of(year, Month.DECEMBER, UNLOCK_DAY)
 
     /**
-     * The year of the most recent review that can be opened on [today]: this year's from Christmas
-     * Eve, otherwise last year's while its history lasts, or null when neither applies.
+     * The years whose review can be opened on [today], newest first: this year's, so far until
+     * Christmas Eve, and last year's while its history lasts.
      */
-    fun latestYear(today: LocalDate): Int? {
-        if (!today.isBefore(unlocksOn(today.year))) return today.year
+    fun openableYears(today: LocalDate): List<Int> {
         val lastYear = today.year - 1
         val lastYearsHistoryLastsUntil = LocalDate.of(lastYear, Month.JANUARY, 1).plusMonths(ChoresRepository.RETENTION_MONTHS)
-        return lastYear.takeIf { today.isBefore(lastYearsHistoryLastsUntil) }
+        return listOfNotNull(today.year, lastYear.takeIf { today.isBefore(lastYearsHistoryLastsUntil) })
     }
+
+    /** Whether [year]'s review on [today] covers only part of the year, because Christmas Eve hasn't come. */
+    fun isSoFar(year: Int, today: LocalDate): Boolean = year == today.year && today.isBefore(unlocksOn(year))
 
     /** The year whose "The Clean Sweep is here" card shows on [today], from Christmas Eve through January. */
     fun cardYear(today: LocalDate): Int? = when {
