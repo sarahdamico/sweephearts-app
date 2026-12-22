@@ -1,22 +1,23 @@
 # Kids mode
 
-**Status:** Proposed, not built. This page is a draft design; the open questions at the end need
-answers before it becomes issues.
+**Status:** Specified, not yet built. Decisions marked *(proposed)* were made while writing the spec
+and can still change.
 
 ## Overview
 
 A household can include kids. A kid gets a much simpler app: a checklist of the chores they need to
-do and a wallet. Each kid chore is worth a dollar amount. When a kid finishes one, they can add
-photos and a comment and send it to the parents, who approve or deny it. An approved chore counts as
-done and its amount goes into the kid's wallet; a denied one is as if nothing happened.
+do, a wallet, and messages from their parents. Each kid chore is worth a dollar amount. When a kid
+finishes one, they send it to the parents (with an optional comment), who approve or deny it. An
+approved chore counts as done and its amount goes into the kid's wallet; a denied one is as if nothing
+happened.
 
 ## Roles
 
 - Every member is either a **parent** or a **kid**. Today's members are all parents, and parents
   keep everything they can do now (everyone is still an admin among parents).
-- A kid's role is set when they join (see [Adding a kid](#adding-a-kid)). Parents can see who is a kid
-  on the [household page](households-and-pairing.md).
-- A kid can't change their own role, edit chores, see the Shopping tab, or change their wallet.
+- The role is set when someone joins and never changes: a kid stays a kid.
+- A kid can't edit chores, see the Shopping tab or Chore Maker, or change their wallet.
+- Kids sign in with their own Google account, like everyone else.
 
 ## Adding a kid
 
@@ -26,19 +27,35 @@ invites (QR code, typed code, 10-minute expiry) stays as it is.
 
 ## The kid view
 
-A kid sees one screen instead of the four tabs:
+A kid sees their own bottom bar instead of the parents' four tabs *(proposed)*: **To do** and
+**Wallet**, with the round **Messages** button (a letter icon) in the center, matching the parents'
+layout below. A red dot on the button means there's a message they haven't seen.
 
-- **To do**: every chore assigned to them that is due today or overdue, as one alphabetical
-  checklist. It doesn't say which are overdue or when anything is due. Each row shows the chore's
-  name and its amount, such as "Feed the cat  $1.00".
-- Tapping a chore's checkbox opens **I did it**: add photos (how many is an open question) and an optional comment, then **Send to my parents**. The chore then shows as **Waiting for a parent**
-  until someone reviews it.
-- **Wallet**: the current balance, and a list of what changed it (approved chores, and parents'
-  adjustments).
-- **Reviews**: each approval or denial, with the parent's comment. A denied chore goes back on the
-  To do list as it was.
+### To do
 
-A kid can't backdate, skip, push, or make anything due now, and sees no other household data.
+- Every chore assigned to this kid that is due today or overdue, as one checklist, alphabetical. It
+  doesn't say which are overdue or when anything is due. Each row shows the chore's name and its
+  amount, such as "Feed the cat  $1.00".
+- Checking a chore opens **I did it**: an optional comment, then **Send to my parents**.
+- A sent chore stays on the list, greyed out, labelled **Pending**, and moves to the bottom until a
+  parent reviews it. It can't be sent again while it's pending *(proposed)*.
+- A kid can't backdate, skip, push, or make anything due now.
+
+### Wallet
+
+The current balance, and the list of what changed it: approved chores, and parents' additions and
+subtractions, newest first.
+
+### Messages
+
+Each decision on something the kid sent: **Approved** (with the amount added) or **Denied**, the
+chore, and the parent's comment if there is one, newest first. Opening Messages marks them all seen
+and clears the red dot. A denied chore is already back on To do as it was.
+
+### Settings for a kid
+
+Kids keep the parts of Settings that are about them: change their name, sign out, leave the
+household, and delete their account. These work exactly as they do for parents.
 
 ## The parent view
 
@@ -46,110 +63,83 @@ A kid can't backdate, skip, push, or make anything due now, and sees no other ho
 
 In the [Chore Maker form](chore-maker.md#create-and-edit-form), **Assigned to** lists kids alongside
 adults. Choosing a kid shows an **Amount** field (dollars and cents, required, more than zero). The
-amount is what each completion pays.
+amount is what each approved completion pays. A kid only ever sees chores assigned to them
+specifically; Anyone chores and chores assigned to other people never appear in their view.
 
 Kid chores appear on parents' [Chores tab](chores.md) like any other chore, labelled with the kid's
 name and amount, and parents keep every swipe action on them. A parent checking off or backdating a
-kid's chore completes it directly: it doesn't go through review and pays nothing (see the open
-questions).
+kid's chore completes it directly: it doesn't go through review and pays nothing.
 
-### Reviewing
+### The Messages button
 
-When a kid sends a chore, a **Reviews** list (reached from a badge on the Chores tab) shows it to
-every parent: the chore, the kid, the photos, the comment, and when it was sent.
+When the household has at least one kid, the parents' bottom bar gets a round **Messages** button with
+a letter icon in its center, between **Chore Maker** and **Shopping**. Households without kids keep
+today's four tabs. A red dot on the button means at least one chore is waiting for review.
 
-- **Approve** (with an optional comment): the chore is completed as if done on the day the kid sent
-  it, its next due date is worked out as usual, and its amount is added to the kid's wallet. One
-  history entry records the completion with the kid as the person who did it.
-- **Deny** (with an optional comment): nothing changes. The chore stays due, and the kid sees the
-  denial and the comment.
+The Messages page lists what kids sent, waiting ones first, then decided ones, newest first. Each shows
+the kid, the chore, its amount, the kid's comment, and the day it was done. On a waiting one:
 
-Any one parent's decision settles it. There are no push notifications (see
-[ADR 0003](../adr/0003-stay-on-the-free-spark-plan.md)), so parents see waiting reviews when they
-open the app, and kids see the outcome the same way.
+- **Approve**, with an optional comment: the chore is completed as done on the day the kid sent it, its
+  next due date is worked out as usual, and its amount is added to the kid's wallet. The chore's
+  history records the completion with the kid as the person who did it.
+- **Deny**, with an optional comment: nothing about the chore changes. It stays due, and the kid sees
+  the denial and the comment.
+
+Any one parent's decision settles it for everyone. There are no push notifications (see
+[ADR 0003](../adr/0003-stay-on-the-free-spark-plan.md)), so the red dots show what's new when someone
+opens the app.
+
+If a parent completes, skips, or otherwise moves a chore while the kid's send is still pending, the
+send is closed as **Done by a parent**, pays nothing, and the kid sees that in Messages *(proposed)*.
 
 ### Wallets
 
-Each kid's wallet is a balance in dollars and cents. Parents can see every kid's wallet on the
-household page and **Set balance** to a new amount, for example to 0 after paying out. Every change
-is kept as a wallet entry: what changed it, the amount, who, and when.
+Each kid has a separate wallet in each household they belong to, holding dollars and cents. Parents
+see every kid's balance on the household page, and can **Add** or **Subtract** an amount, for example
+a bonus, or paying out. As the parent types the amount, the new balance shows underneath in smaller
+text ("New balance: $12.50"). A balance can't go below zero *(proposed)*. Every change is kept as a
+wallet entry: what changed it, the amount, who, and when.
 
 ## Proposed data
 
-Not part of [data-model.md](../data-model.md) until the design is settled.
+Not part of [data-model.md](../data-model.md) until this is built.
 
 - `households/{id}.members.{uid}.role`: `parent` or `kid`. A missing role means parent, so existing
   households need no migration.
 - `invites/{code}.role`: the role the joiner gets.
 - `chores/{choreId}.rewardCents`: number, set only when `assignedTo` is a kid. Money is stored in whole
   cents to avoid rounding.
-- `households/{id}/submissions/{submissionId}`: `choreId`, `kidUid`, `sentAt`, `comment`, the photos
-  (see [Photos](#photos)), `status` (`waiting`, `approved`, `denied`), and the reviewer's uid, name,
+- `households/{id}/submissions/{submissionId}`: `choreId`, `kidUid`, `doneOn`, `sentAt`, `comment`,
+  `status` (`pending`, `approved`, `denied`, `doneByParent`), and the deciding parent's uid, name,
   comment, and time. Kept for 18 months like chore history.
-- `households/{id}/wallets/{kidUid}`: `balanceCents`, with an `entries` subcollection of `{type:
-  approved | adjusted, deltaCents, balanceAfterCents, byUid, at, submissionId?}`.
+- `households/{id}/wallets/{kidUid}`: `balanceCents` and `messagesSeenAt`, with an `entries`
+  subcollection of `{type: approved | added | subtracted, deltaCents, balanceAfterCents, byUid, at,
+  submissionId?}`.
 
 Approving writes the submission, the chore, its history entry, the wallet, and a wallet entry in one
-batch, so the money and the completion can't get out of step.
+batch, so the money and the completion can't get out of step. Adding or subtracting writes the wallet
+and its entry together in a transaction, so two parents changing it at once can't lose an update.
 
 ## Security rules
 
 Today every member can read and write everything under a household. Kids mode needs role-aware rules:
 
-- Kids can read the chores assigned to them, their own submissions, wallet, and wallet entries, and
-  the household's name. Nothing else, including other kids' wallets.
-- Kids can create a submission only for a chore assigned to them, only as `waiting`, and can't edit it
-  afterwards.
-- Only parents can review submissions, write wallets, set roles, or edit chores.
-- A kid can't promote themselves: `role` changes and invites with a role come only from parents.
+- Kids can read the chores assigned to them, their own submissions, their own wallet and its entries,
+  and the household's name and members. Nothing else, including other kids' chores and wallets.
+- Kids can create a submission only for a chore assigned to them, only as `pending`, and can't edit it
+  afterwards, except to mark their messages seen on their own wallet.
+- Only parents can decide submissions, change wallet balances, or create, edit, or delete chores.
+- Roles can't change after joining, and only parents can create invites.
 
 Every one of these needs an emulator test in `firestore-tests/`, like the existing rules.
 
-## Photos
+## Other features
 
-Cloud Storage for Firebase now requires the Blaze plan, even for the default bucket, so photos can't
-be stored there while the project stays on the free Spark plan
-([Firebase FAQ](https://firebase.google.com/docs/storage/faqs-storage-changes-announced-sept-2024)).
-The options:
+- [Vacations](vacations.md) move kid chores like any others.
+- [The Clean Sweep](clean-sweep.md) counts kid chores like any others.
+- When a kid leaves or deletes their account, their wallet and its entries are deleted with them.
 
-1. **Store small photos in Firestore.** The app shrinks each photo (for example to 1280 px on the long
-   side, JPEG, around 200-300 KB) and saves it as its own document under the submission. A Firestore
-   document holds up to 1 MiB. This stays on Spark: the free tier's 1 GiB of storage fits a few
-   thousand such photos, and the daily cleanup would delete them with the submission after 18
-   months.
-2. **Move to Blaze for Cloud Storage.** Full-size photos and a simpler upload, with Storage's no-cost
-   usage still applying and a budget alert set. This needs a billing account and a new ADR
-   superseding [ADR 0003](../adr/0003-stay-on-the-free-spark-plan.md).
-3. **No photos.** A comment only.
+## Still open
 
-The draft recommends option 1.
-
-## Open questions
-
-1. **Photos:** store small photos in Firestore (stays free), move to Blaze for Cloud Storage, or skip
-   photos? And how many photos per submission?
-2. **How kids sign in:** the app only has Google sign-in. Do your kids have their own Google accounts
-   (for under-13s, through Family Link), or should a kid use a parent's phone, with some way to switch
-   into the kid's view?
-3. **Which chores a kid sees:** only chores assigned to them, or also "Anyone" chores? Can one chore be
-   assigned to several kids (say, each pays $1)?
-4. **Parents finishing a kid's chore:** if a parent checks off or backdates a kid's chore, should it pay
-   the kid, ask, or pay nothing?
-5. **While waiting for review:** does the chore stay on the kid's list as "Waiting for a parent", and
-   can the kid send it again or take it back? If the chore comes due again before anyone reviews it,
-   what happens?
-6. **Completion date:** is an approved chore done on the day the kid sent it (the draft) or the day the
-   parent approved it?
-7. **Wallet:** is "set to a new number" the only adjustment, or do you also want "add" and "subtract"
-   (for example, a $5 bonus)? Can a wallet go negative? Is it always US dollars?
-8. **Kids in more than one household:** for example two homes. Should a kid have a separate wallet in
-   each household, and can they switch between them?
-9. **Changing roles:** can a parent turn a kid into an adult later (or the other way), and what happens
-   to the wallet?
-10. **What kids can do in Settings:** change their name, sign out, leave the household, delete their
-    account? Or should only parents remove a kid?
-11. **Seeing other kids:** should siblings see each other's chores or wallets (no, in the draft)?
-12. **The Clean Sweep and vacations:** should kid chores count in The Clean Sweep, and follow vacation
-    rules like any other chore (yes, in the draft)?
-13. **Privacy:** the app would store photos taken by kids. Is that okay for your household's use, and
-    should photos be visible to every parent, or only to the parent who reviews?
+1. **The last parent leaving:** if the only parent leaves a household that still has kids, should that
+   be blocked, or should it delete the household like the last member leaving does today?
