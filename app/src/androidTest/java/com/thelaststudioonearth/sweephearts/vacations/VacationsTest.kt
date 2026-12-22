@@ -1,5 +1,6 @@
 package com.thelaststudioonearth.sweephearts.vacations
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
@@ -34,6 +35,7 @@ import com.thelaststudioonearth.sweephearts.harness.waitFor
 import com.thelaststudioonearth.sweephearts.harness.waitForGone
 import com.thelaststudioonearth.sweephearts.ui.choremaker.CHANGE_DUE_DATE_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.CHORE_NAME_FIELD_TAG
+import com.thelaststudioonearth.sweephearts.ui.choremaker.VACATION_PICKER_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.SAVE_CHORE_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.vacationQuestionTag
 import com.thelaststudioonearth.sweephearts.ui.chores.ChoreSwipeAction
@@ -112,6 +114,45 @@ class VacationsTest {
         assertEquals(vacation.id, lawnMove.getString("vacationId"))
         assertEquals("2027-07-09", lawnMove.getString("dueDateBefore"))
         assertEquals("2027-07-14", lawnMove.getString("dueDateAfter"))
+    }
+
+    @Test
+    fun aChoreCanBeSetToSkipVacations() {
+        launchWith {}
+        compose.openChoreMaker()
+        compose.waitFor(hasText("New chore"))
+        compose.onNodeWithText("New chore").performClick()
+        compose.onNodeWithTag(CHORE_NAME_FIELD_TAG).performTextReplacement("Water plants")
+
+        compose.pickOption(VACATION_PICKER_TAG, "Skip")
+        compose.onNodeWithTag(SAVE_CHORE_TAG).performScrollTo().press()
+
+        compose.waitForGone(hasTestTag(SAVE_CHORE_TAG))
+        val plants = await(app.firestore.collection("households/home/chores").get(Source.SERVER)).documents.single()
+        assertEquals("skip", plants.getString("vacationRule"))
+    }
+
+    @Test
+    fun aSkipChoreMovesAutomaticallyPastTheVacationWithoutAsking() {
+        launchWith {
+            seedChore("plants", "Water plants", LocalDate.of(2027, 7, 10), onTheTenth, "skip")
+            seedChore("lawn", "Mow lawn", LocalDate.of(2027, 7, 9), weeklyOnFriday, "skip")
+        }
+        openNewVacation()
+
+        fillIn("Beach trip", start, end)
+
+        compose.waitFor(hasTestTag(plannedChoreTag("Water plants")))
+        compose.onNodeWithText("Moving automatically").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(plannedChoreTag("Water plants")).assertTextEquals("Water plants: Jul 10 -> skipped")
+        compose.onNodeWithTag(plannedChoreTag("Mow lawn")).assertTextEquals("Mow lawn: Jul 9 -> skipped")
+        // Nothing asks, so the vacation can be saved straight away.
+        compose.onNodeWithTag(SAVE_VACATION_TAG).performScrollTo().assertIsEnabled().performClick()
+
+        compose.waitFor(hasTestTag(vacationRowTag("Beach trip")))
+        assertEquals("2027-08-10", chore("plants").getString("dueDate"))
+        assertEquals("2027-07-16", chore("lawn").getString("dueDate"))
+        assertEquals(mapOf("plants" to "skip", "lawn" to "skip"), onlyVacation().get("choices"))
     }
 
     @Test

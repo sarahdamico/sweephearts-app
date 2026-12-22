@@ -38,6 +38,9 @@ enum class VacationRule(val stored: String, val label: String) {
     Before("before", "Before"),
     After("after", "After"),
     BeforeAndAfter("beforeAndAfter", "Before and after"),
+
+    /** Drop the occurrences inside a vacation: the chore comes back at its first one after it. */
+    Skip("skip", "Skip"),
     Ask("ask", "Ask");
 
     companion object {

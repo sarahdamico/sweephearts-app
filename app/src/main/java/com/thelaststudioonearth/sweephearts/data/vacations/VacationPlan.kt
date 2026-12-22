@@ -55,7 +55,7 @@ fun VacationRule.defaultChoice(): VacationChoice = when (this) {
     VacationRule.Before -> VacationChoice.Before
     VacationRule.After -> VacationChoice.After
     VacationRule.BeforeAndAfter -> VacationChoice.BeforeAndAfter
-    VacationRule.Ask -> VacationChoice.Skip
+    VacationRule.Skip, VacationRule.Ask -> VacationChoice.Skip
 }
 
 /** One chore a vacation affects, and what happens to it. */
@@ -76,7 +76,7 @@ data class PlannedChore(
 
 /**
  * The chores a vacation from [start] to [end] affects: active chores with an occurrence inside it.
- * Chores with a Before / After / Before and after rule are decided; Ask chores take their choice from
+ * Chores with a Before / After / Before and after / Skip rule are decided; Ask chores take their choice from
  * [answers], or stay undecided until answered.
  */
 fun planVacation(chores: List<HouseholdChore>, start: LocalDate, end: LocalDate, answers: Map<String, VacationChoice>): List<PlannedChore> =

@@ -12,6 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.Month
 
 class VacationPlanTest {
 
@@ -57,6 +58,41 @@ class VacationPlanTest {
     fun theAskRuleFallsBackToSkipWithoutAStoredChoice() {
         assertEquals(VacationChoice.Skip, VacationRule.Ask.defaultChoice())
         assertEquals(VacationChoice.Before, VacationRule.Before.defaultChoice())
+        assertEquals(VacationChoice.Skip, VacationRule.Skip.defaultChoice())
+    }
+
+    @Test
+    fun aSkipChoreIsDecidedWithoutAskingAndMovesExactlyLikeAnAskChoreAnsweredSkip() {
+        val schedules = listOf(
+            Schedule.EveryXDays(2) to LocalDate.of(2027, 7, 9),
+            Schedule.DaysOfWeek(setOf(DayOfWeek.FRIDAY, DayOfWeek.MONDAY)) to LocalDate.of(2027, 7, 9),
+            Schedule.DayOfMonth(setOf(10, 20), lastDay = true) to LocalDate.of(2027, 7, 10),
+            Schedule.DayOfYear(Month.JULY, 8) to LocalDate.of(2027, 7, 8),
+            Schedule.Once to LocalDate.of(2027, 7, 9),
+        )
+        for ((schedule, due) in schedules) {
+            val skips = chore("Skips", schedule, due, VacationRule.Skip)
+            val asks = chore("Asks", schedule, due, VacationRule.Ask)
+
+            val planned = planVacation(listOf(skips), start, end, emptyMap()).single()
+            val answered = planVacation(listOf(asks), start, end, mapOf(asks.id to VacationChoice.Skip)).single()
+
+            assertFalse("$schedule shouldn't ask", planned.asksTheHousehold)
+            assertEquals(VacationChoice.Skip, planned.choice)
+            assertEquals("$schedule", answered.newDueDate(start, end), planned.newDueDate(start, end))
+        }
+    }
+
+    @Test
+    fun aSkipChoreComesBackAtItsFirstNormalOccurrenceAfterTheVacation() {
+        fun movedTo(schedule: Schedule, due: LocalDate) =
+            planVacation(listOf(chore("Chore", schedule, due, VacationRule.Skip)), start, end, emptyMap()).single().newDueDate(start, end)
+
+        assertEquals(LocalDate.of(2027, 7, 16), movedTo(Schedule.DaysOfWeek(setOf(DayOfWeek.FRIDAY)), LocalDate.of(2027, 7, 9)))
+        assertEquals(LocalDate.of(2027, 7, 20), movedTo(Schedule.DayOfMonth(setOf(10, 20), lastDay = true), LocalDate.of(2027, 7, 10)))
+        assertEquals(LocalDate.of(2028, 7, 8), movedTo(Schedule.DayOfYear(Month.JULY, 8), LocalDate.of(2027, 7, 8)))
+        // A one-time chore inside the vacation is retired.
+        assertNull(movedTo(Schedule.Once, LocalDate.of(2027, 7, 9)))
     }
 
     @Test
