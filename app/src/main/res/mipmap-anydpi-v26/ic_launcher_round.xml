@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    The icon art is one full-bleed image: the launcher's mask shows its middle two thirds, where the
+    art sits, and the tile's gradient fills the rest. Nothing sits on top, so the foreground is clear.
+-->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@drawable/ic_launcher_background" />
-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
-    <monochrome android:drawable="@drawable/ic_launcher_foreground" />
+    <background android:drawable="@drawable/ic_launcher_full" />
+    <foreground android:drawable="@android:color/transparent" />
 </adaptive-icon>
