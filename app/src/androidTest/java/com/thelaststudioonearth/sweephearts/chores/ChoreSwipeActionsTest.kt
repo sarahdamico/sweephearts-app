@@ -1,6 +1,10 @@
 package com.thelaststudioonearth.sweephearts.chores
 
 import androidx.compose.ui.test.assertIsDisplayed
+import com.thelaststudioonearth.sweephearts.ui.chores.DONE_LABEL
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -34,6 +38,9 @@ import com.thelaststudioonearth.sweephearts.ui.chores.swipeActionTag
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.After
+import java.io.FileInputStream
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -75,6 +82,9 @@ class ChoreSwipeActionsTest {
 
     @Test
     fun everyActionShowsItsWholeLabelInsideTheCard() {
+        // No room, no assignee, and not overdue: a card with no badges, the shortest a card gets. Large
+        // text makes the labels taller.
+        useLargeText()
         startWith { seedChore("later", "Later chore", today.plusDays(2)) }
         compose.pickTimeFrame("All dates")
 
@@ -83,11 +93,43 @@ class ChoreSwipeActionsTest {
         val card = compose.onNodeWithTag(choreCardTag("Later chore")).fetchSemanticsNode().boundsInRoot
         ChoreSwipeAction.entries.forEach { action ->
             // The button is one tappable node, so its label belongs to the button itself.
-            val button = compose.onNode(hasTestTag(swipeActionTag("Later chore", action)) and hasText(action.label))
-            button.assertIsDisplayed()
-            val bounds = button.fetchSemanticsNode().boundsInRoot
-            assertTrue("${action.label} should sit inside the card", bounds.left >= card.left && bounds.right <= card.right)
+            compose.onNode(hasTestTag(swipeActionTag("Later chore", action)) and hasText(action.label)).assertIsDisplayed()
+            assertFitsInside(card, labelIn(swipeActionTag("Later chore", action), action.label))
         }
+    }
+
+    @Test
+    fun theDoneButtonShowsItsWholeLabelInsideACardWithNoBadges() {
+        useLargeText()
+        startWith { seedChore("today", "Today chore", today) }
+
+        compose.revealDone("Today chore")
+
+        val card = compose.onNodeWithTag(choreCardTag("Today chore")).fetchSemanticsNode().boundsInRoot
+        assertFitsInside(card, labelIn(choreDoneTag("Today chore"), DONE_LABEL))
+    }
+
+    @After
+    fun restoreTextSize() = shell("settings put system font_scale 1.0")
+
+    private fun useLargeText() = shell("settings put system font_scale $LARGE_TEXT")
+
+    // Reading the output to its end waits for the command to finish.
+    private fun shell(command: String) {
+        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command).use { output ->
+            FileInputStream(output.fileDescriptor).use { it.readBytes() }
+        }
+    }
+
+    // Measured unclipped, because a label cut off by the card would still report bounds inside it.
+    private fun labelIn(buttonTag: String, label: String): Rect {
+        val node = compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag(buttonTag)), useUnmergedTree = true).fetchSemanticsNode()
+        return Rect(node.positionInRoot, node.size.toSize())
+    }
+
+    private fun assertFitsInside(card: Rect, label: Rect) {
+        assertTrue("$label should sit inside the card $card", label.left >= card.left && label.right <= card.right)
+        assertTrue("$label should sit inside the card $card, top to bottom", label.top >= card.top && label.bottom <= card.bottom)
     }
 
     @Test
@@ -256,5 +298,10 @@ class ChoreSwipeActionsTest {
                 "vacationRule" to "ask",
             ),
         )
+    }
+
+    private companion object {
+        // As large as the phone's text size setting goes on most phones.
+        const val LARGE_TEXT = 1.5f
     }
 }

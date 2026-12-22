@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -58,6 +59,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -328,17 +330,21 @@ private fun ChoreCard(
                             actions.map { action -> CustomAccessibilityAction(action.label) { runAction(action); true } }
                     }
                 },
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = CARD_VERTICAL_PADDING),
         ) {
-            Text(chore.name, style = MaterialTheme.typography.titleMedium)
-            val hasBadges = roomName != null || assignee != null || chore.rewardCents != null || chore.dueDate < today
-            if (hasBadges) {
-                Spacer(Modifier.height(6.dp))
-                PillRow {
-                    roomName?.let { Pill(it, Modifier.testTag(choreRoomTag(chore.name)), tone = Tone.Blue, icon = Icons.Rounded.MeetingRoom) }
-                    assignee?.let { Pill(it, tone = Tone.Violet, icon = Icons.Rounded.Person) }
-                    chore.rewardCents?.let { Pill(Money.format(it), tone = Tone.Green) }
-                    if (chore.dueDate < today) Pill(overdueLabel(chore.dueDate, today), tone = Tone.Red, icon = Icons.Rounded.Schedule)
+            // The actions behind the card are as tall as their icon and label, so a card with only a
+            // name stays at least that tall, with the name centered, rather than cutting them off.
+            Column(Modifier.heightIn(min = swipeActionHeight()), verticalArrangement = Arrangement.Center) {
+                Text(chore.name, style = MaterialTheme.typography.titleMedium)
+                val hasBadges = roomName != null || assignee != null || chore.rewardCents != null || chore.dueDate < today
+                if (hasBadges) {
+                    Spacer(Modifier.height(6.dp))
+                    PillRow {
+                        roomName?.let { Pill(it, Modifier.testTag(choreRoomTag(chore.name)), tone = Tone.Blue, icon = Icons.Rounded.MeetingRoom) }
+                        assignee?.let { Pill(it, tone = Tone.Violet, icon = Icons.Rounded.Person) }
+                        chore.rewardCents?.let { Pill(Money.format(it), tone = Tone.Green) }
+                        if (chore.dueDate < today) Pill(overdueLabel(chore.dueDate, today), tone = Tone.Red, icon = Icons.Rounded.Schedule)
+                    }
                 }
             }
         }
@@ -356,10 +362,10 @@ private fun SwipeActionButton(choreName: String, action: ChoreSwipeAction, enabl
         modifier = Modifier.width(SWIPE_ACTION_WIDTH).fillMaxHeight().testTag(swipeActionTag(choreName, action)),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Box(Modifier.size(36.dp).clip(CircleShape).background(tone), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(SWIPE_ICON_SIZE).clip(CircleShape).background(tone), contentAlignment = Alignment.Center) {
                 Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
             }
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(SWIPE_LABEL_GAP))
             Text(action.label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
     }
@@ -373,4 +379,17 @@ private fun ChoreSwipeAction.look(): Pair<ImageVector, Color> = when (this) {
 }
 
 private val SWIPE_ACTION_WIDTH = 64.dp
+private val CARD_VERTICAL_PADDING = 12.dp
+private val SWIPE_ICON_SIZE = 36.dp
+private val SWIPE_LABEL_GAP = 2.dp
+
+/**
+ * How tall a swipe action is: its icon, the gap, and one line of its label at the phone's font size,
+ * which grows when the phone uses larger text. The card's own padding gives the space around it.
+ */
+@Composable
+private fun swipeActionHeight(): Dp {
+    val labelLine = with(LocalDensity.current) { MaterialTheme.typography.labelSmall.lineHeight.toDp() }
+    return SWIPE_ICON_SIZE + SWIPE_LABEL_GAP + labelLine
+}
 private val DONE_WIDTH = 88.dp
