@@ -171,6 +171,15 @@ class HouseholdRepository(
      * parent leaving a household with kids in it.
      */
     suspend fun forget(uid: String, householdId: String, storedCurrentId: String?, householdIds: List<String>) {
+        // Check with the server first: a listener can be refused for a moment, such as just before a
+        // join is committed, and forgetting a household the person still belongs to would lose it.
+        val stillBelongs = try {
+            households.document(householdId).get(Source.SERVER).await().toHousehold()?.members?.any { it.uid == uid } == true
+        } catch (error: FirebaseFirestoreException) {
+            if (error.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) throw error
+            false
+        }
+        if (stillBelongs) return
         firestore.batch().apply { removeFromUser(uid, householdId, householdAfterLeaving(householdId, storedCurrentId, householdIds)) }.commit().await()
     }
 
