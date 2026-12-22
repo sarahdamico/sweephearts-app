@@ -19,7 +19,13 @@ object ChoreDocument {
             "daysOfWeek" to schedule.daysOfWeek.map { it.value }.sorted(),
             "intervalWeeks" to schedule.intervalWeeks,
         )
-        is Schedule.DayOfMonth -> mapOf("type" to "dayOfMonth", "dayOfMonth" to schedule.dayOfMonth)
+        is Schedule.DayOfMonth -> buildMap {
+            put("type", "dayOfMonth")
+            put("daysOfMonth", schedule.days.sorted())
+            put("lastDay", schedule.lastDay)
+            // Older versions of the app read only this field, so a one-day schedule keeps writing it.
+            schedule.singleDay?.let { put("dayOfMonth", it) }
+        }
         is Schedule.DayOfYear -> mapOf("type" to "dayOfYear", "month" to schedule.month.value, "dayOfMonth" to schedule.dayOfMonth)
     }
 
@@ -33,7 +39,10 @@ object ChoreDocument {
                 (fields["daysOfWeek"] as List<*>).map { (it as Number).toInt() },
                 int("intervalWeeks") ?: 1,
             )
-            "dayOfMonth" -> Schedule.DayOfMonth(checkNotNull(int("dayOfMonth")))
+            // Chores saved before several days were allowed have only the one-day field.
+            "dayOfMonth" -> (fields["daysOfMonth"] as? List<*>)
+                ?.let { days -> Schedule.DayOfMonth(days.map { (it as Number).toInt() }.toSet(), lastDay = fields["lastDay"] == true) }
+                ?: Schedule.DayOfMonth(checkNotNull(int("dayOfMonth")))
             "dayOfYear" -> Schedule.DayOfYear(Month.of(checkNotNull(int("month"))), checkNotNull(int("dayOfMonth")))
             else -> null
         }

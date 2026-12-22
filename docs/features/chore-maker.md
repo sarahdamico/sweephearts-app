@@ -41,7 +41,7 @@ Doing chores happens on the [Chores tab](chores.md).
 | **One-time** | None beyond the due date. | "Clean the gutters" on Apr 12 |
 | **Every X days** | X ≥ 1. | Every 3 days |
 | **Days of the week** | One or more weekdays, and **every X weeks** (X ≥ 1, default 1). | Every 3 weeks on Monday; every week on Mon, Wed, Fri |
-| **Day of the month** | A day 1–31, or **Last day**. | The 15th; the last day |
+| **Days of the month** | Any number of days picked on a 1–31 grid, plus a **Last day of the month** checkbox. At least one is needed. | The 15th; the 10th, 20th, and last day |
 | **Day of the year** | A month and day. | Mar 15 every year |
 
 How each schedule picks the next due date is on the [Chores tab page](chores.md#next-due-date).

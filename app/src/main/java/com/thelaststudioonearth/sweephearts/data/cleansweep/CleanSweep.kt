@@ -151,7 +151,7 @@ fun scheduledIntervalDays(schedule: Schedule): Double? = when (schedule) {
     Schedule.Once -> null
     is Schedule.EveryXDays -> schedule.intervalDays.toDouble()
     is Schedule.DaysOfWeek -> 7.0 * schedule.intervalWeeks / schedule.daysOfWeek.size
-    is Schedule.DayOfMonth -> DAYS_PER_YEAR / 12
+    is Schedule.DayOfMonth -> DAYS_PER_YEAR / (12 * schedule.timesPerMonth)
     is Schedule.DayOfYear -> DAYS_PER_YEAR
 }
 
@@ -275,8 +275,10 @@ private class ChoreYear(val chore: ReviewedChore, val entries: List<HistoryEntry
         if (medianLate < CleanSweepThresholds.MIN_MEDIAN_DAYS_LATE) return null
         val moved = when (val schedule = chore.schedule) {
             is Schedule.DayOfMonth -> {
-                if (schedule.dayOfMonth == Schedule.DayOfMonth.LAST_DAY) return null
-                val day = schedule.dayOfMonth + medianLate
+                // Only a one-day schedule has a single day to move; a last-day one can't move later.
+                val single = schedule.singleDay ?: return null
+                if (single == Schedule.DayOfMonth.LAST_DAY) return null
+                val day = single + medianLate
                 Schedule.DayOfMonth(if (day > 31) Schedule.DayOfMonth.LAST_DAY else day)
             }
             is Schedule.DayOfYear -> {

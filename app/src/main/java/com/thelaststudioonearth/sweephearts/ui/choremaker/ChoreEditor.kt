@@ -1,6 +1,16 @@
 package com.thelaststudioonearth.sweephearts.ui.choremaker
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -57,7 +67,9 @@ const val VACATION_PICKER_TAG = "vacationPicker"
 const val CHORE_AMOUNT_FIELD_TAG = "choreAmountField"
 const val INTERVAL_DAYS_FIELD_TAG = "intervalDaysField"
 const val INTERVAL_WEEKS_FIELD_TAG = "intervalWeeksField"
-const val DAY_OF_MONTH_PICKER_TAG = "dayOfMonthPicker"
+const val LAST_DAY_OF_MONTH_TAG = "lastDayOfMonth"
+
+fun dayOfMonthTag(day: Int) = "dayOfMonth:$day"
 const val YEAR_MONTH_PICKER_TAG = "yearMonthPicker"
 const val YEAR_DAY_PICKER_TAG = "yearDayPicker"
 const val DUE_DATE_TEXT_TAG = "dueDateText"
@@ -70,7 +82,6 @@ fun vacationQuestionTag(vacationName: String) = "vacationQuestion:$vacationName"
 private const val NEW_ROOM_OPTION = "+ New room"
 private const val NO_ROOM_OPTION = "No room"
 private const val ANYONE_OPTION = "Anyone"
-private const val LAST_DAY_OPTION = "Last day"
 private const val MAX_AMOUNT_LENGTH = 7
 private const val CHOOSE_OPTION = "Choose"
 
@@ -235,12 +246,12 @@ private fun ScheduleSettings(form: ChoreForm, update: ((ChoreForm) -> ChoreForm)
                 update { it.copy(intervalWeeks = value) }
             }
         }
-        RepeatKind.DayOfMonth -> ChoicePicker(
-            label = "Day of the month",
-            selected = if (form.dayOfMonth == Schedule.DayOfMonth.LAST_DAY) LAST_DAY_OPTION else form.dayOfMonth.toString(),
-            options = (1..31).map { it.toString() } + LAST_DAY_OPTION,
-            tag = DAY_OF_MONTH_PICKER_TAG,
-        ) { choice -> update { it.copy(dayOfMonth = choice.toIntOrNull() ?: Schedule.DayOfMonth.LAST_DAY) } }
+        RepeatKind.DayOfMonth -> DaysOfMonthPicker(
+            days = form.daysOfMonth,
+            lastDay = form.lastDayOfMonth,
+            onToggleDay = { day -> update { it.copy(daysOfMonth = if (day in it.daysOfMonth) it.daysOfMonth - day else it.daysOfMonth + day) } },
+            onToggleLastDay = { update { it.copy(lastDayOfMonth = !it.lastDayOfMonth) } },
+        )
         RepeatKind.DayOfYear -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ChoicePicker(
                 label = "Month",
@@ -261,6 +272,45 @@ private fun ScheduleSettings(form: ChoreForm, update: ((ChoreForm) -> ChoreForm)
                 tag = YEAR_DAY_PICKER_TAG,
                 modifier = Modifier.weight(1f),
             ) { choice -> update { it.copy(yearDay = choice.toInt()) } }
+        }
+    }
+}
+
+/**
+ * A calendar-like grid of 1-31 to pick any number of days, and a separate **Last day of the month**,
+ * since months end on different days.
+ */
+@Composable
+private fun DaysOfMonthPicker(days: Set<Int>, lastDay: Boolean, onToggleDay: (Int) -> Unit, onToggleLastDay: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Days of the month", style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), maxItemsInEachRow = 7) {
+            (1..31).forEach { day ->
+                val selected = day in days
+                Box(
+                    Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                        .toggleable(value = selected, role = Role.Checkbox, onValueChange = { onToggleDay(day) })
+                        .testTag(dayOfMonthTag(day)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        day.toString(),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().toggleable(value = lastDay, role = Role.Checkbox, onValueChange = { onToggleLastDay() }).testTag(LAST_DAY_OF_MONTH_TAG),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(checked = lastDay, onCheckedChange = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Last day of the month")
         }
     }
 }

@@ -21,6 +21,9 @@ class ChoreMakerTextTest {
         assertEquals("Every week: Mon, Wed, Fri", ChoreMakerText.scheduleSummary(Schedule.DaysOfWeek(setOf(DayOfWeek.FRIDAY, DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY))))
         assertEquals("Monthly on the 15th", ChoreMakerText.scheduleSummary(Schedule.DayOfMonth(15)))
         assertEquals("Last day of the month", ChoreMakerText.scheduleSummary(Schedule.DayOfMonth(Schedule.DayOfMonth.LAST_DAY)))
+        assertEquals("Monthly on the 1st and 15th", ChoreMakerText.scheduleSummary(Schedule.DayOfMonth(setOf(15, 1))))
+        assertEquals("Monthly on the 15th and last day", ChoreMakerText.scheduleSummary(Schedule.DayOfMonth(setOf(15), lastDay = true)))
+        assertEquals("Monthly on the 10th, 20th, and last day", ChoreMakerText.scheduleSummary(Schedule.DayOfMonth(setOf(20, 10), lastDay = true)))
         assertEquals("Mar 15 every year", ChoreMakerText.scheduleSummary(Schedule.DayOfYear(Month.MARCH, 15)))
     }
 

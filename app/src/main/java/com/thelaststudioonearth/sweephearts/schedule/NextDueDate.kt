@@ -126,12 +126,16 @@ private fun firstScheduledWeekdayAfter(
 }
 
 private fun firstDayOfMonthAfter(basis: LocalDate, schedule: Schedule.DayOfMonth): LocalDate {
-    val thisMonth = occurrenceInMonth(basis.withDayOfMonth(1), schedule.dayOfMonth)
-    return if (thisMonth.isAfter(basis)) {
-        thisMonth
-    } else {
-        occurrenceInMonth(basis.withDayOfMonth(1).plusMonths(1), schedule.dayOfMonth)
-    }
+    val firstOfMonth = basis.withDayOfMonth(1)
+    return occurrencesInMonth(firstOfMonth, schedule).firstOrNull { it.isAfter(basis) }
+        ?: occurrencesInMonth(firstOfMonth.plusMonths(1), schedule).first()
+}
+
+/** The schedule's dates in the month starting [firstOfMonth], in order, each day the month lacks moved to its last day. */
+private fun occurrencesInMonth(firstOfMonth: LocalDate, schedule: Schedule.DayOfMonth): List<LocalDate> {
+    val monthLength = firstOfMonth.lengthOfMonth()
+    val days = schedule.days.map { minOf(it, monthLength) } + listOfNotNull(monthLength.takeIf { schedule.lastDay })
+    return days.distinct().sorted().map(firstOfMonth::withDayOfMonth)
 }
 
 /** The schedule's day in the month starting [firstOfMonth], moved to the last day if it's missing. */

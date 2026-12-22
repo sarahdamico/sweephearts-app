@@ -49,18 +49,34 @@ sealed interface Schedule {
     }
 
     /**
-     * `dayOfMonth`: due on [dayOfMonth] (1-31) each month, or on the month's last day when it is
-     * [LAST_DAY]. A day the month doesn't have (the 31st in April) falls on its last day.
+     * `dayOfMonth`: due on each of [days] (1-31) every month, and on the month's last day too when
+     * [lastDay] is set. A day the month doesn't have (the 31st in April) falls on its last day.
      */
-    data class DayOfMonth(val dayOfMonth: Int) : Schedule {
+    data class DayOfMonth(val days: Set<Int>, val lastDay: Boolean = false) : Schedule {
+        /** One day each month: 1-31, or [LAST_DAY] for the month's last day. */
+        constructor(dayOfMonth: Int) : this(
+            days = if (dayOfMonth == LAST_DAY) emptySet() else setOf(dayOfMonth),
+            lastDay = dayOfMonth == LAST_DAY,
+        )
+
         init {
-            require(dayOfMonth in LAST_DAY..31) {
-                "dayOfMonth must be 1-31, or $LAST_DAY for the last day, was $dayOfMonth"
-            }
+            require(days.isNotEmpty() || lastDay) { "A day of the month schedule needs at least one day" }
+            require(days.all { it in 1..31 }) { "Days of the month must be 1-31, were $days" }
         }
 
+        /** How many dates a month has from this schedule, counting a 31-day month. */
+        val timesPerMonth: Int get() = days.size + if (lastDay && 31 !in days) 1 else 0
+
+        /** The single day, or [LAST_DAY], when the schedule is just one day a month; otherwise null. */
+        val singleDay: Int?
+            get() = when {
+                days.size == 1 && !lastDay -> days.single()
+                days.isEmpty() && lastDay -> LAST_DAY
+                else -> null
+            }
+
         companion object {
-            /** The stored value for the Chore Maker's separate **Last day** option. */
+            /** How a lone last-day schedule is written in the one-day form. */
             const val LAST_DAY = 0
         }
     }

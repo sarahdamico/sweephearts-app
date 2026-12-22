@@ -14,7 +14,7 @@ import java.util.Locale
 object ChoreMakerText {
     private val locale = Locale.US
 
-    /** "Every 2 weeks: Mon, Thu", "Last day of the month", "Mar 15 every year", and so on. */
+    /** "Every 2 weeks: Mon, Thu", "Monthly on the 10th, 20th, and last day", "Mar 15 every year", and so on. */
     fun scheduleSummary(schedule: Schedule): String = when (schedule) {
         Schedule.Once -> "One-time"
         is Schedule.EveryXDays -> if (schedule.intervalDays == 1) "Every day" else "Every ${schedule.intervalDays} days"
@@ -23,9 +23,16 @@ object ChoreMakerText {
             "$weeks: ${schedule.daysOfWeek.sorted().joinToString(", ") { weekdayName(it) }}"
         }
         is Schedule.DayOfMonth ->
-            if (schedule.dayOfMonth == Schedule.DayOfMonth.LAST_DAY) "Last day of the month"
-            else "Monthly on the ${ordinal(schedule.dayOfMonth)}"
+            if (schedule.days.isEmpty()) "Last day of the month"
+            else "Monthly on the ${joinWithAnd(schedule.days.sorted().map(::ordinal) + listOfNotNull("last day".takeIf { schedule.lastDay }))}"
         is Schedule.DayOfYear -> "${monthName(schedule.month)} ${schedule.dayOfMonth} every year"
+    }
+
+    /** "a", "a and b", or "a, b, and c". */
+    private fun joinWithAnd(parts: List<String>): String = when (parts.size) {
+        1 -> parts.single()
+        2 -> "${parts[0]} and ${parts[1]}"
+        else -> parts.dropLast(1).joinToString(", ") + ", and " + parts.last()
     }
 
     /** "Due Mon, Mar 15", with the year added when it isn't [today]'s year. */

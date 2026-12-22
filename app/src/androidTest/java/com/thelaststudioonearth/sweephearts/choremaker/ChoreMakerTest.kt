@@ -1,6 +1,8 @@
 package com.thelaststudioonearth.sweephearts.choremaker
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
@@ -39,7 +41,8 @@ import com.thelaststudioonearth.sweephearts.ui.choremaker.CHANGE_DUE_DATE_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.CHORE_NAME_FIELD_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.CHORE_SEARCH_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.CONFIRM_DELETE_CHORE_TAG
-import com.thelaststudioonearth.sweephearts.ui.choremaker.DAY_OF_MONTH_PICKER_TAG
+import com.thelaststudioonearth.sweephearts.ui.choremaker.LAST_DAY_OF_MONTH_TAG
+import com.thelaststudioonearth.sweephearts.ui.choremaker.dayOfMonthTag
 import com.thelaststudioonearth.sweephearts.ui.choremaker.DETAILS_DELETE_CHORE_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.DUE_DATE_TEXT_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.EDIT_CHORE_TAG
@@ -94,8 +97,8 @@ class ChoreMakerTest {
             compose.onNodeWithTag(INTERVAL_WEEKS_FIELD_TAG).performTextReplacement("2")
         }
         createChore("Pay rent") {
-            compose.pickOption(REPEAT_PICKER_TAG, "Day of the month")
-            compose.pickOption(DAY_OF_MONTH_PICKER_TAG, "Last day")
+            compose.pickOption(REPEAT_PICKER_TAG, "Days of the month")
+            compose.onNodeWithTag(LAST_DAY_OF_MONTH_TAG).performScrollTo().performClick()
         }
         createChore("Smoke alarms") {
             compose.pickOption(REPEAT_PICKER_TAG, "Day of the year")
@@ -115,6 +118,42 @@ class ChoreMakerTest {
         assertEquals(true, mow.getBoolean("active"))
         assertEquals("ask", mow.getString("vacationRule"))
         assertEquals(sarah, mow.getString("createdBy"))
+    }
+
+    @Test
+    fun severalDaysOfTheMonthAreSavedSummarizedAndShownAgainWhenEditing() {
+        startInHome()
+
+        createChore("Water plants") {
+            compose.pickOption(REPEAT_PICKER_TAG, "Days of the month")
+            compose.onNodeWithTag(dayOfMonthTag(10)).performScrollTo().performClick()
+            compose.onNodeWithTag(dayOfMonthTag(20)).performScrollTo().performClick()
+            compose.onNodeWithTag(LAST_DAY_OF_MONTH_TAG).performScrollTo().performClick()
+            compose.onNodeWithTag(DUE_DATE_TEXT_TAG).performScrollTo().assertTextEquals("Sat, Mar 20")
+        }
+
+        expectRow("Water plants", "Monthly on the 10th, 20th, and last day | Due Sat, Mar 20")
+        val plants = await(app.firestore.collection("households/home/chores").get(Source.SERVER)).documents.single()
+        assertEquals(mapOf("type" to "dayOfMonth", "daysOfMonth" to listOf(10L, 20L), "lastDay" to true), plants.get("schedule"))
+
+        editChore("Water plants")
+        compose.onNodeWithTag(dayOfMonthTag(10)).performScrollTo().assertIsOn()
+        compose.onNodeWithTag(dayOfMonthTag(20)).assertIsOn()
+        compose.onNodeWithTag(dayOfMonthTag(11)).assertIsOff()
+        compose.onNodeWithTag(LAST_DAY_OF_MONTH_TAG).performScrollTo().assertIsOn()
+    }
+
+    @Test
+    fun withNoDayOfTheMonthPickedTheFormSaysSo() {
+        startInHome()
+
+        compose.onNodeWithText("New chore").performClick()
+        compose.onNodeWithTag(CHORE_NAME_FIELD_TAG).performTextReplacement("Water plants")
+        compose.pickOption(REPEAT_PICKER_TAG, "Days of the month")
+        compose.onNodeWithTag(SAVE_CHORE_TAG).performScrollTo().press()
+
+        compose.waitFor(hasText("Pick at least one day of the month."))
+        compose.onNodeWithTag(SAVE_CHORE_TAG).assertExists()
     }
 
     @Test
@@ -169,14 +208,15 @@ class ChoreMakerTest {
         createChore("Mop") {}
 
         editChore("Mop")
-        compose.pickOption(REPEAT_PICKER_TAG, "Day of the month")
-        compose.pickOption(DAY_OF_MONTH_PICKER_TAG, "1")
-        compose.onNodeWithTag(DUE_DATE_TEXT_TAG).assertTextEquals("Thu, Apr 1")
+        compose.pickOption(REPEAT_PICKER_TAG, "Days of the month")
+        compose.onNodeWithTag(dayOfMonthTag(1)).performScrollTo().performClick()
+        compose.onNodeWithTag(DUE_DATE_TEXT_TAG).performScrollTo().assertTextEquals("Thu, Apr 1")
         compose.onNodeWithTag(CHANGE_DUE_DATE_TAG).performScrollTo().performClick()
         compose.typeIntoDatePicker(LocalDate.of(2027, 5, 1))
         compose.onNodeWithText("OK").performClick()
-        compose.pickOption(DAY_OF_MONTH_PICKER_TAG, "15")
-        compose.onNodeWithTag(DUE_DATE_TEXT_TAG).assertTextEquals("Sat, May 1")
+        compose.onNodeWithTag(dayOfMonthTag(15)).performScrollTo().performClick()
+        compose.onNodeWithTag(dayOfMonthTag(1)).performScrollTo().performClick()
+        compose.onNodeWithTag(DUE_DATE_TEXT_TAG).performScrollTo().assertTextEquals("Sat, May 1")
         save()
         compose.onNodeWithText("Monthly on the 15th").assertIsDisplayed()
         compose.onNodeWithText("Next: Due Sat, May 1").assertIsDisplayed()

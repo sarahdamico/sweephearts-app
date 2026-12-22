@@ -87,9 +87,9 @@ fun scheduleAllows(schedule: Schedule, candidate: LocalDate, anchor: LocalDate):
                 isOnWeek(candidate, anchor, schedule.intervalWeeks)
         is Schedule.DayOfMonth -> {
             val monthLength = candidate.lengthOfMonth()
-            val wanted = schedule.dayOfMonth
-            val scheduledDay = if (wanted == 0 || wanted > monthLength) monthLength else wanted
-            candidate.dayOfMonth == scheduledDay
+            val isLastDay = candidate.dayOfMonth == monthLength
+            val isAPickedDay = schedule.days.any { wanted -> candidate.dayOfMonth == if (wanted > monthLength) monthLength else wanted }
+            isAPickedDay || (schedule.lastDay && isLastDay)
         }
         is Schedule.DayOfYear -> {
             val scheduledDay = minOf(schedule.dayOfMonth, candidate.lengthOfMonth())

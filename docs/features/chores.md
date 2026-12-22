@@ -74,7 +74,7 @@ When a chore is completed on date *D* (today, or the backdated date) or skipped 
 | One-time / specific date | None. Completing or skipping it retires the chore. |
 | Every *X* days | *D* + *X* for a completion. For a skip, the later of today and the current due date, + *X*. |
 | Days of the week, every *W* weeks | First scheduled weekday after the later of *D* and the current due date, in an "on" week. Weeks run Monday–Sunday; the week containing the current due date is "on", and so is every *W*th week after it. |
-| Day of the month | First scheduled day of month after the later of *D* and the current due date. **Last day** is its own option. A numbered day the month doesn't have (e.g. the 31st) falls on that month's last day. |
+| Days of the month | First picked day after the later of *D* and the current due date, in this month or the next. **Last day** is its own option. Two picks landing on the same date in a short month count once. A numbered day the month doesn't have (e.g. the 31st) falls on that month's last day. |
 | Day of the year | First occurrence of the month and day after the later of *D* and the current due date. Feb 29 falls on Feb 28 in non-leap years. |
 
 If the result falls inside a [vacation](vacations.md), the chore's vacation rule (or the answer
