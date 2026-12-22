@@ -17,6 +17,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -41,13 +51,32 @@ import com.thelaststudioonearth.sweephearts.data.DataErrors
 import com.thelaststudioonearth.sweephearts.ui.DataErrorBanner
 
 const val NAME_FIELD_TAG = "nameField"
+const val LOADING_SCREEN_TAG = "loadingScreen"
 
+/** Shown while the app first reaches Firebase: the icon breathes gently over a short message. */
 @Composable
 fun LoadingScreen(dataErrors: DataErrors) {
+    val breathing = rememberInfiniteTransition(label = "loading")
+    val iconScale by breathing.animateFloat(
+        initialValue = LOADING_SCALE_SMALL,
+        targetValue = LOADING_SCALE_LARGE,
+        animationSpec = infiniteRepeatable(tween(LOADING_BREATH_MS, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "iconScale",
+    )
     OnboardingLayout(dataErrors) {
-        CircularProgressIndicator()
+        Column(Modifier.testTag(LOADING_SCREEN_TAG), horizontalAlignment = Alignment.CenterHorizontally) {
+            AppIcon(Modifier.size(96.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale })
+            Spacer(Modifier.height(24.dp))
+            Text("Getting your home ready...", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(16.dp))
+            LinearProgressIndicator(Modifier.width(120.dp).clip(CircleShape), trackColor = MaterialTheme.colorScheme.primaryContainer)
+        }
     }
 }
+
+private const val LOADING_SCALE_SMALL = 0.94f
+private const val LOADING_SCALE_LARGE = 1.04f
+private const val LOADING_BREATH_MS = 900
 
 const val SIGN_IN_ICON_TAG = "signInIcon"
 

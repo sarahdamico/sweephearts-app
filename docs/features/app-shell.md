@@ -22,13 +22,15 @@ make clear whether what you see is live.
 
 | Situation | What the user sees |
 |---|---|
-| Launch with no connection | Full screen: "Can't connect to SweepHearts", a short hint to check Wi-Fi or data, and **Retry**. Nothing else loads. |
+| Launching | The app icon, breathing gently, over "Getting your home ready..." while the first attempt to reach Firebase runs. |
+| Launch with no connection | When there is no network, or the first attempt fails: full screen "Can't connect to SweepHearts", a short hint to check Wi-Fi or data, and **Retry**. Nothing else loads. |
 | Connection drops while using the app | A red banner at the top: "Not connected. Changes are paused." Every control that changes data is disabled. What's on screen stays visible, marked by the banner as possibly out of date. |
 | Connection returns | The banner disappears and controls re-enable on their own; no restart needed. |
 | A single write fails | An error message saying the change wasn't saved: inline on the screen that made the change, or the dismissible error banner at the top. The screen shows the data as it actually is. |
 
 Treat the app as disconnected when Android reports no network, or when Firestore snapshots are being
-served from cache instead of the server. While signed in but not yet confirmed by the server, wait up
-to 10 seconds before calling the app offline.
+served from cache after the server has answered once. Firestore answers from the phone's cache
+before the server replies, so until the server first answers, the app keeps loading for up to 10
+seconds before calling itself offline.
 
 Screens disable their write controls with `LocalCanWrite`.

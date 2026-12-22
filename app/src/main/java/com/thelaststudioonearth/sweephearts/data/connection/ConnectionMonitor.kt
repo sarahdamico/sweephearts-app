@@ -95,13 +95,22 @@ class ConnectionMonitor(
         } else {
             callbackFlow {
                 trySend(ServerSync.Waiting)
+                // Firestore answers from the phone's cache before the server replies, so a cached
+                // answer only means the connection was lost once the server has answered at least once.
+                var serverHasAnswered = false
                 val registration = firestore.collection("users").document(uid)
                     .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
                         when {
                             // A failed listener says nothing about the connection; other parts of the
                             // app report the error itself.
                             error != null -> Unit
-                            snapshot != null -> trySend(if (snapshot.metadata.isFromCache) ServerSync.CacheOnly else ServerSync.Live)
+                            snapshot == null -> Unit
+                            !snapshot.metadata.isFromCache -> {
+                                serverHasAnswered = true
+                                trySend(ServerSync.Live)
+                            }
+                            serverHasAnswered -> trySend(ServerSync.CacheOnly)
+                            else -> trySend(ServerSync.Waiting)
                         }
                     }
                 awaitClose { registration.remove() }
