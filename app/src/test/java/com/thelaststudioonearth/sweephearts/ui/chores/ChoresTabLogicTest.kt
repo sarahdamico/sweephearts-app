@@ -32,21 +32,21 @@ class ChoresTabLogicTest {
     fun theSeventhDayIsIncludedAndTheEighthIsNot() {
         val sixDaysOut = chore("Day six", today.plusDays(6))
         val sevenDaysOut = chore("Day seven", today.plusDays(7))
-        val names = sectionChores(listOf(sixDaysOut, sevenDaysOut), today, DateRange.Next7Days, Whose.AllChores, me)
+        val names = sectionChores(listOf(sixDaysOut, sevenDaysOut), today, DateRange.Next7Days, Whose.Everyone, me)
             .flatMap { it.chores }.map { it.name }
         assertEquals(listOf("Day six"), names)
     }
 
     @Test
     fun sectionsComeInOrderWithTheirTitles() {
-        val titles = sectionChores(all, today, DateRange.All, Whose.AllChores, me).map { it.title }
+        val titles = sectionChores(all, today, DateRange.All, Whose.Everyone, me).map { it.title }
         assertEquals(listOf("Overdue", "Today", "Tomorrow", "Sat, Mar 20", "Sat, Mar 27"), titles)
     }
 
     @Test
     fun overdueChoresShareOneSectionWhateverTheirDate() {
         val longOverdue = chore("Long overdue", today.minusDays(30))
-        val sections = sectionChores(listOf(overdue, longOverdue), today, DateRange.Today, Whose.AllChores, me)
+        val sections = sectionChores(listOf(overdue, longOverdue), today, DateRange.Today, Whose.Everyone, me)
         assertEquals(1, sections.size)
         assertEquals(listOf("Long overdue", "Overdue chore"), sections.single().chores.map { it.name })
     }
@@ -55,7 +55,7 @@ class ChoresTabLogicTest {
     fun choresAreAlphabeticalWithinASection() {
         val sections = sectionChores(
             listOf(chore("wipe", today), chore("Dishes", today), chore("mop", today)),
-            today, DateRange.Today, Whose.AllChores, me,
+            today, DateRange.Today, Whose.Everyone, me,
         )
         assertEquals(listOf("Dishes", "mop", "wipe"), sections.single().chores.map { it.name })
     }
@@ -68,13 +68,13 @@ class ChoresTabLogicTest {
             chore("Mike's", today, assignedTo = "mike"),
         )
         assertEquals(listOf("Anyone's", "Mine"), sectionChores(chores, today, DateRange.Today, Whose.Mine, me).flatMap { it.chores }.map { it.name })
-        assertEquals(3, sectionChores(chores, today, DateRange.Today, Whose.AllChores, me).flatMap { it.chores }.size)
+        assertEquals(3, sectionChores(chores, today, DateRange.Today, Whose.Everyone, me).flatMap { it.chores }.size)
     }
 
     @Test
     fun retiredChoresNeverShow() {
         val retired = chore("Retired", today).copy(active = false)
-        assertEquals(emptyList<ChoreSection>(), sectionChores(listOf(retired), today, DateRange.All, Whose.AllChores, me))
+        assertEquals(emptyList<ChoreSection>(), sectionChores(listOf(retired), today, DateRange.All, Whose.Everyone, me))
     }
 
     @Test
@@ -93,7 +93,7 @@ class ChoresTabLogicTest {
     }
 
     private fun shown(range: DateRange) =
-        sectionChores(all, today, range, Whose.AllChores, me).flatMap { it.chores }.map { it.name }
+        sectionChores(all, today, range, Whose.Everyone, me).flatMap { it.chores }.map { it.name }
 
     private fun chore(name: String, dueDate: LocalDate, assignedTo: String? = null) = HouseholdChore(
         id = name,

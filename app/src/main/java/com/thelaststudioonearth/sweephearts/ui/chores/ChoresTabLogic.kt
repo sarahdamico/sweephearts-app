@@ -5,18 +5,19 @@ import com.thelaststudioonearth.sweephearts.ui.choremaker.ChoreMakerText
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-/** The Chores tab's date range filter. [lastDayOffset] is how many days after today it reaches. */
+/** The Chores tab's time frame filter. [lastDayOffset] is how many days after today it reaches. */
 enum class DateRange(val label: String, val lastDayOffset: Long?) {
     Today("Today", 0),
-    TodayAndTomorrow("Today & Tomorrow", 1),
+    TodayAndTomorrow("Today & tomorrow", 1),
     Next7Days("Next 7 days", 6),
-    All("All", null),
+    All("All dates", null),
 }
 
+/** The Chores tab's people filter. */
 enum class Whose(val label: String) {
     /** Assigned to the viewer or to Anyone. */
     Mine("Mine"),
-    AllChores("All chores"),
+    Everyone("Everyone"),
 }
 
 data class ChoreSection(val title: String, val chores: List<HouseholdChore>)
@@ -35,7 +36,7 @@ fun sectionChores(
 ): List<ChoreSection> {
     val lastDay = range.lastDayOffset?.let(today::plusDays)
     val shown = chores.filter { chore ->
-        val isTheirs = whose == Whose.AllChores || chore.assignedTo == null || chore.assignedTo == viewerUid
+        val isTheirs = whose == Whose.Everyone || chore.assignedTo == null || chore.assignedTo == viewerUid
         val isInRange = chore.dueDate < today || lastDay == null || chore.dueDate <= lastDay
         chore.active && isTheirs && isInRange
     }

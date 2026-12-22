@@ -28,7 +28,11 @@ import com.thelaststudioonearth.sweephearts.harness.waitForGone
 import com.thelaststudioonearth.sweephearts.HOUSEHOLD_SWITCHER_TAG
 import com.thelaststudioonearth.sweephearts.ui.OFFLINE_BANNER_TAG
 import com.thelaststudioonearth.sweephearts.ui.onboarding.LOADING_SCREEN_TAG
-import com.thelaststudioonearth.sweephearts.ui.chores.choreCheckboxTag
+import com.thelaststudioonearth.sweephearts.ui.chores.choreCardTag
+import com.thelaststudioonearth.sweephearts.ui.chores.choreDoneTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import com.thelaststudioonearth.sweephearts.harness.waitForInList
 import com.thelaststudioonearth.sweephearts.ui.shopping.ADD_ITEM_BUTTON_TAG
 import com.thelaststudioonearth.sweephearts.ui.household.INVITE_CODE_FIELD_TAG
 import org.junit.Assert.assertEquals
@@ -170,8 +174,8 @@ class ShellTest {
         compose.onNodeWithText("Not connected. Changes are paused.").assertIsDisplayed()
         compose.onNodeWithText("Delete account").performScrollTo().assertIsNotEnabled()
         compose.onTab("Chores").performClick()
-        compose.waitFor(hasTestTag(choreCheckboxTag("Dishes")))
-        compose.onNodeWithTag(choreCheckboxTag("Dishes")).assertIsNotEnabled()
+        compose.waitForInList(hasTestTag(choreCardTag("Dishes"))).performTouchInput { swipeLeft() }
+        compose.onNodeWithTag(choreDoneTag("Dishes")).assertDoesNotExist()
         compose.openChoreMaker()
         compose.waitFor(hasText("New chore"))
         compose.onNodeWithText("New chore").assertIsNotEnabled()

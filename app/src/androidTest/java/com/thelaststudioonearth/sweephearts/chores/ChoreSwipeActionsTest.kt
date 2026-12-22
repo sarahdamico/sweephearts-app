@@ -18,13 +18,17 @@ import com.thelaststudioonearth.sweephearts.harness.SweepHeartsTestRule
 import com.thelaststudioonearth.sweephearts.harness.TestUser
 import com.thelaststudioonearth.sweephearts.harness.await
 import com.thelaststudioonearth.sweephearts.harness.isTab
-import com.thelaststudioonearth.sweephearts.harness.pickFilter
+import com.thelaststudioonearth.sweephearts.harness.pickTimeFrame
+import com.thelaststudioonearth.sweephearts.harness.revealDone
+import com.thelaststudioonearth.sweephearts.harness.revealSwipeActions
 import com.thelaststudioonearth.sweephearts.harness.typeIntoDatePicker
 import com.thelaststudioonearth.sweephearts.harness.waitFor
 import com.thelaststudioonearth.sweephearts.harness.waitForGone
 import com.thelaststudioonearth.sweephearts.harness.waitForInList
 import com.thelaststudioonearth.sweephearts.ui.chores.ChoreSwipeAction
+import com.thelaststudioonearth.sweephearts.ui.chores.TIME_FRAME_FILTER_TAG
 import com.thelaststudioonearth.sweephearts.ui.chores.UNDO_BAR_TAG
+import com.thelaststudioonearth.sweephearts.ui.chores.choreDoneTag
 import com.thelaststudioonearth.sweephearts.ui.chores.choreCardTag
 import com.thelaststudioonearth.sweephearts.ui.chores.swipeActionTag
 import org.junit.Assert.assertEquals
@@ -57,7 +61,7 @@ class ChoreSwipeActionsTest {
             seedChore("today", "Today chore", today)
             seedChore("later", "Later chore", today.plusDays(2))
         }
-        compose.pickFilter("All")
+        compose.pickTimeFrame("All dates")
 
         swipe("Today chore")
         val todayLefts = listOf(ChoreSwipeAction.Backdate, ChoreSwipeAction.Push, ChoreSwipeAction.Skip).map { leftOf("Today chore", it) }
@@ -67,6 +71,37 @@ class ChoreSwipeActionsTest {
         swipe("Later chore")
         compose.waitFor(hasTestTag(swipeActionTag("Later chore", ChoreSwipeAction.DueNow)))
         assertTrue(leftOf("Later chore", ChoreSwipeAction.Skip) < leftOf("Later chore", ChoreSwipeAction.DueNow))
+    }
+
+    @Test
+    fun everyActionShowsItsWholeLabelInsideTheCard() {
+        startWith { seedChore("later", "Later chore", today.plusDays(2)) }
+        compose.pickTimeFrame("All dates")
+
+        swipe("Later chore")
+
+        val card = compose.onNodeWithTag(choreCardTag("Later chore")).fetchSemanticsNode().boundsInRoot
+        ChoreSwipeAction.entries.forEach { action ->
+            // The button is one tappable node, so its label belongs to the button itself.
+            val button = compose.onNode(hasTestTag(swipeActionTag("Later chore", action)) and hasText(action.label))
+            button.assertIsDisplayed()
+            val bounds = button.fetchSemanticsNode().boundsInRoot
+            assertTrue("${action.label} should sit inside the card", bounds.left >= card.left && bounds.right <= card.right)
+        }
+    }
+
+    @Test
+    fun swipingLeftUncoversDoneWhichCompletesTheChore() {
+        startWith { seedChore("plants", "Water plants", today, schedule = everyThreeDays) }
+
+        compose.revealDone("Water plants")
+        compose.onNodeWithTag(swipeActionTag("Water plants", ChoreSwipeAction.Skip)).assertDoesNotExist()
+        compose.onNodeWithTag(choreDoneTag("Water plants")).performClick()
+
+        compose.waitFor(hasTestTag(UNDO_BAR_TAG) and hasAnyDescendant(hasText("Water plants done")))
+        compose.waitForGone(hasTestTag(choreCardTag("Water plants")))
+        assertEquals("completed", onlyEntry("plants").getString("type"))
+        assertEquals("2027-03-20", chore("plants").getString("dueDate"))
     }
 
     @Test
@@ -118,7 +153,7 @@ class ChoreSwipeActionsTest {
         compose.onNodeWithText("OK").performClick()
 
         compose.waitForGone(hasTestTag(choreCardTag("Dishes")))
-        compose.pickFilter("All")
+        compose.pickTimeFrame("All dates")
         compose.waitForInList(hasText("Sat, Mar 20"))
         assertEquals("pushed", onlyEntry("dishes").getString("type"))
         assertEquals("2027-03-20", chore("dishes").getString("dueDate"))
@@ -153,12 +188,11 @@ class ChoreSwipeActionsTest {
     @Test
     fun dueNowBringsAFutureChoreIntoToday() {
         startWith { seedChore("laundry", "Laundry", today.plusDays(4)) }
-        compose.pickFilter("All")
+        compose.pickTimeFrame("All dates")
 
         swipe("Laundry")
         tap("Laundry", ChoreSwipeAction.DueNow)
-        // The filter chip, not the Today section header the chore moves into.
-        compose.pickFilter("Today")
+        compose.pickTimeFrame("Today")
 
         compose.waitForInList(hasTestTag(choreCardTag("Laundry")))
         assertEquals("dueNow", onlyEntry("laundry").getString("type"))
@@ -187,14 +221,10 @@ class ChoreSwipeActionsTest {
         seed()
         app.launch()
         compose.waitFor(isTab("Chores"))
-        compose.waitFor(hasText("Today & Tomorrow"))
+        compose.waitFor(hasTestTag(TIME_FRAME_FILTER_TAG))
     }
 
-    private fun swipe(choreName: String) {
-        compose.waitForInList(hasTestTag(choreCardTag(choreName)))
-        compose.onNodeWithTag(choreCardTag(choreName)).performTouchInput { swipeRight() }
-        compose.waitFor(hasTestTag(swipeActionTag(choreName, ChoreSwipeAction.Backdate)))
-    }
+    private fun swipe(choreName: String) = compose.revealSwipeActions(choreName)
 
     private fun tap(choreName: String, action: ChoreSwipeAction) {
         compose.onNodeWithTag(swipeActionTag(choreName, action)).performClick()

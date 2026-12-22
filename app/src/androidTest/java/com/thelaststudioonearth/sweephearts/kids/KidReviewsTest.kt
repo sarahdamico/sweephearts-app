@@ -21,7 +21,8 @@ import com.thelaststudioonearth.sweephearts.harness.SweepHeartsTestRule
 import com.thelaststudioonearth.sweephearts.harness.TestUser
 import com.thelaststudioonearth.sweephearts.harness.await
 import com.thelaststudioonearth.sweephearts.harness.isTab
-import com.thelaststudioonearth.sweephearts.harness.pickFilter
+import com.thelaststudioonearth.sweephearts.harness.markChoreDone
+import com.thelaststudioonearth.sweephearts.harness.pickPeople
 import com.thelaststudioonearth.sweephearts.harness.waitFor
 import com.thelaststudioonearth.sweephearts.harness.waitForGone
 import com.thelaststudioonearth.sweephearts.harness.waitForInList
@@ -29,7 +30,7 @@ import com.thelaststudioonearth.sweephearts.ui.SOMETHING_NEW
 import com.thelaststudioonearth.sweephearts.ui.CENTER_TAB_TAG
 import com.thelaststudioonearth.sweephearts.ui.centerMenuItemTag
 import com.thelaststudioonearth.sweephearts.ui.chores.choreCardTag
-import com.thelaststudioonearth.sweephearts.ui.chores.choreCheckboxTag
+import com.thelaststudioonearth.sweephearts.ui.chores.PEOPLE_FILTER_TAG
 import com.thelaststudioonearth.sweephearts.ui.kids.CONFIRM_DECISION_TAG
 import com.thelaststudioonearth.sweephearts.ui.kids.DECISION_COMMENT_FIELD_TAG
 import com.thelaststudioonearth.sweephearts.ui.kids.SEND_COMMENT_FIELD_TAG
@@ -147,11 +148,10 @@ class KidReviewsTest {
         seedSubmission(alex.uid)
         app.launch()
 
-        // The kid's chore isn't the parent's own, so it shows under All chores.
-        compose.waitFor(hasText("All chores"))
-        compose.pickFilter("All chores")
-        compose.waitForInList(hasTestTag(choreCardTag("Feed the cat")))
-        compose.onNodeWithTag(choreCheckboxTag("Feed the cat")).performClick()
+        // The kid's chore isn't the parent's own, so it shows under Everyone.
+        compose.waitFor(hasTestTag(PEOPLE_FILTER_TAG))
+        compose.pickPeople("Everyone")
+        compose.markChoreDone("Feed the cat")
 
         compose.waitForGone(centerTabShowsDot())
         assertEquals("doneByParent", read(app.firestore, "households/home/submissions/sent").getString("status"))

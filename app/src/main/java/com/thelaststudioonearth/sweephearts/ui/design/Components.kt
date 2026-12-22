@@ -2,6 +2,19 @@ package com.thelaststudioonearth.sweephearts.ui.design
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -95,6 +108,54 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
             heading()
         },
     )
+}
+
+/**
+ * A pill that shows the chosen [selected] option and opens a menu of [options] to change it, for
+ * filtering a list. [label] gives each option's text. Put a test tag on [modifier] to find the pill.
+ */
+@Composable
+fun <T> FilterDropdown(
+    selected: T,
+    options: List<T>,
+    label: (T) -> String,
+    icon: ImageVector,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Surface(
+            onClick = { open = true },
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = modifier.semantics { role = Role.DropdownList },
+        ) {
+            Row(
+                Modifier.padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                Text(label(selected), style = MaterialTheme.typography.labelLarge)
+                Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+            }
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(label(option)) },
+                    onClick = { open = false; onSelect(option) },
+                    trailingIcon = if (option == selected) {
+                        { Icon(Icons.Rounded.Check, contentDescription = "Selected") }
+                    } else {
+                        null
+                    },
+                )
+            }
+        }
+    }
 }
 
 /** A page's title, the same size and spacing on every screen. */

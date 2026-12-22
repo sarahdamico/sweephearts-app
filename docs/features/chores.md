@@ -4,7 +4,7 @@
 
 ## Overview
 
-The home tab: what needs doing, and the place to check it off. Chores are created and edited only in
+The home tab: what needs doing, and the place to mark it done. Chores are created and edited only in
 Chore Maker; this tab has no create or edit controls.
 
 ## What's shown
@@ -21,31 +21,33 @@ From Dec 24 through Jan 31 a dismissible card at the top opens [The Clean Sweep]
 
 ## Filters
 
-Two independent controls at the top:
+Two dropdowns at the top, each a pill showing its current choice:
 
-| Control | Options | Default |
+| Dropdown | Options | Default |
 |---|---|---|
-| Date range | **Today**, **Today & Tomorrow**, **Next 7 days**, **All** | Today |
-| Whose | **Mine** (assigned to me or to Anyone), **All chores** | Mine |
+| Time frame | **Today**, **Today & tomorrow**, **Next 7 days**, **All dates** | Today |
+| People | **Mine** (assigned to me or to Anyone), **Everyone** | Mine |
 
-"Today" means the phone's local date. Overdue chores always show, whatever the date range.
+"Today" means the phone's local date. Overdue chores always show, whatever the time frame.
+
+With nothing to show, the tab shows a sparkle and "All done for today. Enjoy your home!"
 
 ## Layout
 
 - Sections in this order, each shown only if it has chores: **Overdue**, **Today**, **Tomorrow**, then
   one heading per later date (e.g. "Thu, Dec 24").
-- Overdue chores show their due date ("due Tue").
-- Within a section, chores are sorted alphabetically by name.
-- A chore card shows: checkbox, name, room (if any), and who it's assigned to: **You** for the
-  current user, the member's name for anyone else. Chores assigned to Anyone show no assignment at
-  all (no "Anyone" label).
+- Chores aren't grouped by room. Within a section, they're sorted alphabetically by name.
+- Each chore is a card with its name and badges: its room (if any), so two chores with the same
+  name can be told apart; who it's assigned to (**You** for the current user, the member's name for
+  anyone else, nothing for Anyone); what it pays a kid; and, when overdue, its due date ("due Tue").
 
 ## Actions
 
 Any member can act on any chore, whoever it's assigned to.
 
-Tapping the checkbox marks the chore **done** today. The other actions are revealed by **swiping the
-chore card to the right**, which uncovers action buttons on its left edge:
+**Swiping a chore card to the left** uncovers a green **Done** button on its right edge. **Swiping it
+to the right** uncovers the other actions on its left edge, each a small colored icon with its label
+underneath:
 
 | Chore is… | Swipe actions, in this order |
 |---|---|
@@ -54,7 +56,7 @@ chore card to the right**, which uncovers action buttons on its left edge:
 
 | Action | Effect |
 |---|---|
-| **Done** (checkbox) | Records a completion dated today. |
+| **Done** | Records a completion dated today. |
 | **Backdate** | Calendar limited to today or earlier; records a completion on the chosen date. |
 | **Push** | Calendar limited to today or later, with vacation days greyed out; records a push, and the due date becomes the chosen date. The schedule carries on from there. |
 | **Skip** | Records a skip; the chore moves to its next occurrence. A skipped one-time chore is retired without being done and doesn't come back. |
@@ -99,7 +101,7 @@ chore's details in [Chore Maker](chore-maker.md#chore-details), and expire after
 
 ## Online-only behavior
 
-Offline, the checkboxes and swipe actions are disabled and the app-wide "can't connect" state shows
+Offline, chore cards don't swipe open, so no action can run, and the app-wide "can't connect" state shows
 (see [ADR 0001](../adr/0001-online-only-no-local-data.md)). An action that fails shows an error and
 leaves the list unchanged.
 

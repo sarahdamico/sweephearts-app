@@ -3,24 +3,37 @@ package com.thelaststudioonearth.sweephearts.ui.chores
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Card
-import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.EventRepeat
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.MeetingRoom
+import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,12 +48,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,7 +69,13 @@ import com.thelaststudioonearth.sweephearts.ui.DatePickerDialogFor
 import com.thelaststudioonearth.sweephearts.ui.LocalCanWrite
 import com.thelaststudioonearth.sweephearts.ui.choremaker.ChoreMakerText
 import com.thelaststudioonearth.sweephearts.ui.choremaker.assigneeLabel
+import com.thelaststudioonearth.sweephearts.ui.design.FilterDropdown
+import com.thelaststudioonearth.sweephearts.ui.design.Pill
+import com.thelaststudioonearth.sweephearts.ui.design.PillRow
+import com.thelaststudioonearth.sweephearts.ui.design.SectionLabel
+import com.thelaststudioonearth.sweephearts.ui.design.SweepCard
 import com.thelaststudioonearth.sweephearts.ui.household.HouseholdViewer
+import com.thelaststudioonearth.sweephearts.ui.theme.Tone
 import java.time.LocalDate
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -62,10 +85,19 @@ const val VACATION_BANNER_TAG = "vacationBanner"
 const val CLEAN_SWEEP_CARD_TAG = "cleanSweepCard"
 const val OPEN_CLEAN_SWEEP_TAG = "openCleanSweep"
 const val DISMISS_CLEAN_SWEEP_CARD_TAG = "dismissCleanSweepCard"
+const val TIME_FRAME_FILTER_TAG = "timeFrameFilter"
+const val PEOPLE_FILTER_TAG = "peopleFilter"
+const val ALL_DONE_TAG = "allDone"
+const val ALL_DONE_TEXT = "All done for today. Enjoy your home!"
+
+/** What the Done button and its accessibility action are called. */
+const val DONE_LABEL = "Done"
 
 fun choreCardTag(choreName: String) = "choreCard:$choreName"
 
-fun choreCheckboxTag(choreName: String) = "choreCheckbox:$choreName"
+fun choreDoneTag(choreName: String) = "choreDone:$choreName"
+
+fun choreRoomTag(choreName: String) = "choreRoom:$choreName"
 
 fun sectionHeaderTag(title: String) = "section:$title"
 
@@ -93,15 +125,23 @@ fun ChoresScreen(
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DateRange.entries.forEach { option ->
-                    FilterChip(selected = range == option, onClick = { range = option }, label = { Text(option.label) })
-                }
-            }
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Whose.entries.forEach { option ->
-                    FilterChip(selected = whose == option, onClick = { whose = option }, label = { Text(option.label) })
-                }
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterDropdown(
+                    selected = range,
+                    options = DateRange.entries,
+                    label = { it.label },
+                    icon = Icons.Rounded.DateRange,
+                    onSelect = { range = it },
+                    modifier = Modifier.testTag(TIME_FRAME_FILTER_TAG),
+                )
+                FilterDropdown(
+                    selected = whose,
+                    options = Whose.entries,
+                    label = { it.label },
+                    icon = if (whose == Whose.Mine) Icons.Rounded.Person else Icons.Rounded.People,
+                    onSelect = { whose = it },
+                    modifier = Modifier.testTag(PEOPLE_FILTER_TAG),
+                )
             }
             cleanSweepCard?.takeIf { viewer.uid !in it.dismissedBy }?.let { card ->
                 CleanSweepCardView(
@@ -117,26 +157,27 @@ fun ChoresScreen(
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             } else if (currentVacation != null) {
                 // Nothing is due on vacation days, overdue chores included; they come back the day after.
-                Text(
-                    "On vacation: ${currentVacation.name}, back ${ChoreMakerText.shortDate(currentVacation.end.plusDays(1))}",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(16.dp).testTag(VACATION_BANNER_TAG),
-                )
+                SweepCard(Modifier.padding(16.dp).semantics(mergeDescendants = true) {}.testTag(VACATION_BANNER_TAG)) {
+                    Text(
+                        "On vacation: ${currentVacation.name}, back ${ChoreMakerText.shortDate(currentVacation.end.plusDays(1))}",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
             } else {
                 val sections = sectionChores(loaded, today, range, whose, viewer.uid)
                 if (sections.isEmpty()) {
-                    Text("Nothing to do. Enjoy your day.", modifier = Modifier.padding(16.dp))
+                    AllDone()
                 }
                 val roomNames = rooms.associate { it.id to it.name }
                 val memberNames = members.associate { it.uid to it.name }
-                LazyColumn(Modifier.fillMaxSize()) {
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     sections.forEach { section ->
                         item(key = "section:${section.title}") {
-                            Text(
-                                section.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp).testTag(sectionHeaderTag(section.title)),
-                            )
+                            SectionLabel(section.title, Modifier.padding(top = 8.dp).testTag(sectionHeaderTag(section.title)))
                         }
                         items(section.chores, key = { it.id }) { chore ->
                             ChoreCard(
@@ -178,7 +219,7 @@ fun ChoresScreen(
             Surface(
                 color = MaterialTheme.colorScheme.inverseSurface,
                 contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                shape = MaterialTheme.shapes.small,
+                shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).fillMaxWidth().testTag(UNDO_BAR_TAG),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp)) {
@@ -191,19 +232,33 @@ fun ChoresScreen(
 }
 
 @Composable
+private fun AllDone() {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp).testTag(ALL_DONE_TAG),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(56.dp))
+        Spacer(Modifier.height(16.dp))
+        Text(ALL_DONE_TEXT, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
 private fun CleanSweepCardView(onOpen: () -> Unit, onDismiss: () -> Unit) {
-    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag(CLEAN_SWEEP_CARD_TAG)) {
-        Column(Modifier.padding(16.dp)) {
-            Text("The Clean Sweep is here", style = MaterialTheme.typography.titleMedium)
-            Text("Your year of chores, and what to change for the next one.", style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onOpen, modifier = Modifier.testTag(OPEN_CLEAN_SWEEP_TAG)) { Text("Open") }
-                TextButton(onClick = onDismiss, modifier = Modifier.testTag(DISMISS_CLEAN_SWEEP_CARD_TAG)) { Text("Dismiss") }
-            }
+    SweepCard(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag(CLEAN_SWEEP_CARD_TAG)) {
+        Text("The Clean Sweep is here", style = MaterialTheme.typography.titleMedium)
+        Text("Your year of chores, and what to change for the next one.", style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = onOpen, modifier = Modifier.testTag(OPEN_CLEAN_SWEEP_TAG)) { Text("Open") }
+            TextButton(onClick = onDismiss, modifier = Modifier.testTag(DISMISS_CLEAN_SWEEP_CARD_TAG)) { Text("Dismiss") }
         }
     }
 }
 
+/**
+ * A chore as a card. Dragging it right uncovers the reschedule actions on its left; dragging it left
+ * uncovers a green Done button on its right. Accessibility services get every one as an action.
+ */
 @Composable
 private fun ChoreCard(
     chore: HouseholdChore,
@@ -215,68 +270,107 @@ private fun ChoreCard(
     onAction: (ChoreSwipeAction) -> Unit,
 ) {
     val actions = swipeActionsFor(chore, today)
-    val revealWidth = with(LocalDensity.current) { (SWIPE_ACTION_WIDTH * actions.size).toPx() }
+    val density = LocalDensity.current
+    val actionsWidth = with(density) { (SWIPE_ACTION_WIDTH * actions.size).toPx() }
+    val doneWidth = with(density) { DONE_WIDTH.toPx() }
     val offset = remember(chore.id) { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    val runAction: (ChoreSwipeAction) -> Unit = { action ->
-        scope.launch { offset.animateTo(0f) }
-        onAction(action)
-    }
-    Box(Modifier.fillMaxWidth().testTag(choreCardTag(chore.name))) {
+    val close: () -> Unit = { scope.launch { offset.animateTo(0f) } }
+    val runAction: (ChoreSwipeAction) -> Unit = { action -> close(); onAction(action) }
+    val markDone: () -> Unit = { close(); onDone() }
+
+    Box(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).testTag(choreCardTag(chore.name))) {
         // The buttons exist only while the card is pulled aside, so a tap on a closed card can't
         // reach a hidden button underneath it.
         if (offset.value > 0f) {
-            Row(Modifier.matchParentSize()) {
-                actions.forEach { action ->
-                    TextButton(
-                        onClick = { runAction(action) },
-                        enabled = canWrite,
-                        modifier = Modifier.width(SWIPE_ACTION_WIDTH).fillMaxHeight().testTag(swipeActionTag(chore.name, action)),
-                    ) { Text(action.label, style = MaterialTheme.typography.labelMedium) }
+            Row(Modifier.matchParentSize(), verticalAlignment = Alignment.CenterVertically) {
+                actions.forEach { action -> SwipeActionButton(chore.name, action, canWrite) { runAction(action) } }
+            }
+        }
+        if (offset.value < 0f) {
+            Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
+                Surface(
+                    onClick = markDone,
+                    enabled = canWrite,
+                    color = Tone.Green,
+                    contentColor = Color.White,
+                    modifier = Modifier.width(DONE_WIDTH).fillMaxHeight().testTag(choreDoneTag(chore.name)),
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Icon(Icons.Rounded.Check, contentDescription = null)
+                        Text(DONE_LABEL, style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
         }
-        Row(
+        SweepCard(
             Modifier
                 .offset { IntOffset(offset.value.roundToInt(), 0) }
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface)
-                // The drag handler comes before the padding, so a swipe can start anywhere on the card.
-                .pointerInput(canWrite, revealWidth) {
+                .pointerInput(canWrite, actionsWidth, doneWidth) {
                     if (!canWrite) return@pointerInput
                     detectHorizontalDragGestures(
-                        onDragEnd = { scope.launch { offset.animateTo(if (offset.value > revealWidth / 2) revealWidth else 0f) } },
+                        onDragEnd = {
+                            val settleAt = when {
+                                offset.value > actionsWidth / 2 -> actionsWidth
+                                offset.value < -doneWidth / 2 -> -doneWidth
+                                else -> 0f
+                            }
+                            scope.launch { offset.animateTo(settleAt) }
+                        },
                     ) { change, dragAmount ->
                         change.consume()
-                        scope.launch { offset.snapTo((offset.value + dragAmount).coerceIn(0f, revealWidth)) }
+                        scope.launch { offset.snapTo((offset.value + dragAmount).coerceIn(-doneWidth, actionsWidth)) }
                     }
                 }
                 .semantics {
-                    if (canWrite) customActions = actions.map { action -> CustomAccessibilityAction(action.label) { runAction(action); true } }
-                }
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                    if (canWrite) {
+                        customActions = listOf(CustomAccessibilityAction(DONE_LABEL) { markDone(); true }) +
+                            actions.map { action -> CustomAccessibilityAction(action.label) { runAction(action); true } }
+                    }
+                },
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            Checkbox(
-                checked = false,
-                onCheckedChange = { onDone() },
-                enabled = canWrite,
-                modifier = Modifier.testTag(choreCheckboxTag(chore.name)),
-            )
-            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                Text(chore.name, style = MaterialTheme.typography.bodyLarge)
-                val details = listOfNotNull(
-                    roomName,
-                    assignee,
-                    chore.rewardCents?.let(Money::format),
-                    if (chore.dueDate < today) overdueLabel(chore.dueDate, today) else null,
-                )
-                if (details.isNotEmpty()) {
-                    Text(details.joinToString(" | "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(chore.name, style = MaterialTheme.typography.titleMedium)
+            val hasBadges = roomName != null || assignee != null || chore.rewardCents != null || chore.dueDate < today
+            if (hasBadges) {
+                Spacer(Modifier.height(6.dp))
+                PillRow {
+                    roomName?.let { Pill(it, Modifier.testTag(choreRoomTag(chore.name)), tone = Tone.Blue, icon = Icons.Rounded.MeetingRoom) }
+                    assignee?.let { Pill(it, tone = Tone.Violet, icon = Icons.Rounded.Person) }
+                    chore.rewardCents?.let { Pill(Money.format(it), tone = Tone.Green) }
+                    if (chore.dueDate < today) Pill(overdueLabel(chore.dueDate, today), tone = Tone.Red, icon = Icons.Rounded.Schedule)
                 }
             }
         }
     }
 }
 
-private val SWIPE_ACTION_WIDTH = 72.dp
+/** One of the reschedule actions behind a card: a colored circle with an icon over a short label. */
+@Composable
+private fun SwipeActionButton(choreName: String, action: ChoreSwipeAction, enabled: Boolean, onClick: () -> Unit) {
+    val (icon, tone) = action.look()
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        color = Color.Transparent,
+        modifier = Modifier.width(SWIPE_ACTION_WIDTH).fillMaxHeight().testTag(swipeActionTag(choreName, action)),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Box(Modifier.size(36.dp).clip(CircleShape).background(tone), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(action.label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        }
+    }
+}
+
+private fun ChoreSwipeAction.look(): Pair<ImageVector, Color> = when (this) {
+    ChoreSwipeAction.Backdate -> Icons.Rounded.History to Tone.Violet
+    ChoreSwipeAction.Push -> Icons.Rounded.EventRepeat to Tone.Blue
+    ChoreSwipeAction.Skip -> Icons.Rounded.SkipNext to Tone.Orange
+    ChoreSwipeAction.DueNow -> Icons.Rounded.Bolt to Tone.Teal
+}
+
+private val SWIPE_ACTION_WIDTH = 64.dp
+private val DONE_WIDTH = 88.dp
