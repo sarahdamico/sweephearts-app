@@ -38,6 +38,22 @@ class ChoresRepository(
         awaitClose { registration.remove() }
     }
 
+    /**
+     * The chores assigned to [uid], as the server has them. A kid may read only these, so a kid's
+     * screens must ask for exactly this set.
+     */
+    fun choresAssignedTo(householdId: String, uid: String): Flow<List<HouseholdChore>> = callbackFlow {
+        val registration = choresCollection(householdId).whereEqualTo("assignedTo", uid)
+            .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+                when {
+                    error != null -> close(error)
+                    snapshot != null && !snapshot.metadata.isFromCache ->
+                        trySend(snapshot.documents.mapNotNull { ChoreDocument.decode(it.id, it.data.orEmpty()) })
+                }
+            }
+        awaitClose { registration.remove() }
+    }
+
     fun rooms(householdId: String): Flow<List<HouseholdRoom>> = callbackFlow {
         val registration = roomsCollection(householdId).addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
             when {

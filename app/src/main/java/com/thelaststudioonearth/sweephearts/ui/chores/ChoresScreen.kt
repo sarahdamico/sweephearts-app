@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.thelaststudioonearth.sweephearts.data.Money
 import com.thelaststudioonearth.sweephearts.data.chores.HouseholdChore
 import com.thelaststudioonearth.sweephearts.data.household.HouseholdMember
 import com.thelaststudioonearth.sweephearts.ui.DatePickerDialogFor
@@ -267,6 +268,7 @@ private fun ChoreCard(
                 val details = listOfNotNull(
                     roomName,
                     assignee,
+                    chore.rewardCents?.let(Money::format),
                     if (chore.dueDate < today) overdueLabel(chore.dueDate, today) else null,
                 )
                 if (details.isNotEmpty()) {

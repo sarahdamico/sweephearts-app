@@ -106,6 +106,8 @@ class ChoreDocumentTest {
                 "schedule" to mapOf("type" to "once"),
                 "dueDate" to "2027-04-12",
                 "vacationRule" to "after",
+                // Written even when null, so reassigning a kid's chore to an adult clears the amount.
+                "rewardCents" to null,
             ),
             ChoreDocument.encodeDraft(draft),
         )

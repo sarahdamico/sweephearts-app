@@ -101,4 +101,20 @@ class ChoreFormTest {
             assertEquals("mike", draft?.assignedTo)
         }
     }
+
+    @Test
+    fun aKidsChoreNeedsAnAmountAndKeepsItInCents() {
+        val form = ChoreForm.new(today).copy(name = "Feed the cat", assignedTo = "kid", assigneeIsKid = true)
+
+        assertEquals("Enter what the chore pays, from $0.01 to $1,000.00.", form.problem())
+        assertEquals("Enter what the chore pays, from $0.01 to $1,000.00.", form.copy(amount = "0").problem())
+        assertEquals(150L, form.copy(amount = "1.50").toDraft()?.rewardCents)
+    }
+
+    @Test
+    fun anAdultsChoreSavesNoAmount() {
+        val form = ChoreForm.new(today).copy(name = "Mow lawn", assignedTo = "sarah", assigneeIsKid = false, amount = "5")
+
+        assertEquals(null, form.toDraft()?.rewardCents)
+    }
 }

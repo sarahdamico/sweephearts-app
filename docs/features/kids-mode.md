@@ -1,7 +1,7 @@
 # Kids mode
 
-**Status:** Being built. Roles, kid invites, the kid's app layout, and the role-aware rules are
-built; paid chores, reviews, and wallets come next. Decisions marked *(proposed)* were made while
+**Status:** Being built. Roles, kid invites, the kid's app layout, the role-aware rules, paid
+chores, and the kid's To do list are built; reviews and wallets come next. Decisions marked *(proposed)* were made while
 writing the spec and can still change.
 
 ## Overview
@@ -41,6 +41,8 @@ the household switcher, since a kid can belong to more than one household, and a
 - Checking a chore opens **I did it**: an optional comment, then **Send to my parents**.
 - A sent chore stays on the list, greyed out, labelled **Pending**, and moves to the bottom until a
   parent reviews it. It can't be sent again while it's pending *(proposed)*.
+- On a vacation day the list shows "On vacation: Beach trip, back Jul 14" instead, as the parents'
+  Chores tab does *(proposed)*.
 - A kid can't backdate, skip, push, or make anything due now.
 
 ### Wallet
@@ -105,10 +107,9 @@ wallet entry: what changed it, the amount, who, and when.
 
 ## Proposed data
 
-Not part of [data-model.md](../data-model.md) until each piece is built. Roles and invites already are.
+Not part of [data-model.md](../data-model.md) until each piece is built. Roles, invites, and chore
+amounts already are.
 
-- `chores/{choreId}.rewardCents`: number, set only when `assignedTo` is a kid. Money is stored in whole
-  cents to avoid rounding.
 - `households/{id}/submissions/{submissionId}`: `choreId`, `kidUid`, `doneOn`, `sentAt`, `comment`,
   `status` (`pending`, `approved`, `denied`, `doneByParent`), and the deciding parent's uid, name,
   comment, and time. Kept for 18 months like chore history.

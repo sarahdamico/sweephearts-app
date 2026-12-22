@@ -475,7 +475,7 @@ private fun KidTabs(
                     backStack = backStack.backStack,
                     onBack = { backStack.removeLast() },
                     entryProvider = entryProvider {
-                        entry<KidToDoRoute> { KidToDoScreen() }
+                        entry<KidToDoRoute> { KidToDoScreen(viewer, currentHouseholdId) }
                         entry<KidWalletRoute> { KidWalletScreen() }
                         entry<KidMessagesRoute> { KidMessagesScreen() }
                         entry<SettingsRoute> {

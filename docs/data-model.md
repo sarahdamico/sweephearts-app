@@ -80,6 +80,7 @@ Dates are calendar dates as `YYYY-MM-DD` strings in the phone's local time zone,
 | `dueDate` | string | Next due date. For `once`, the date it's due. |
 | `active` | boolean | False once a `once` chore is completed or skipped. Only active chores appear on the Chores tab. |
 | `vacationRule` | string | `before`, `after`, `beforeAndAfter`, or `ask` (default). See [vacations.md](features/vacations.md). |
+| `rewardCents` | number or null | What an approved completion pays, in whole cents ($0.01 to $1,000.00). Set only when `assignedTo` is a [kid](features/kids-mode.md); null otherwise. |
 | `deletedAt` | timestamp or absent | Set when the chore is deleted. Deleted chores are hidden everywhere in the app; the document and its history are kept for the year-end review. |
 | `expiresAt` | timestamp or absent | Deleted chores only: `deletedAt` + 18 months. The [daily cleanup](#daily-cleanup) deletes the chore after this. |
 | `createdAt` | timestamp | |

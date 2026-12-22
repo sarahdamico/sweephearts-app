@@ -1,5 +1,6 @@
 package com.thelaststudioonearth.sweephearts.ui.choremaker
 
+import com.thelaststudioonearth.sweephearts.data.Money
 import com.thelaststudioonearth.sweephearts.data.chores.ChoreDraft
 import com.thelaststudioonearth.sweephearts.data.chores.HouseholdChore
 import com.thelaststudioonearth.sweephearts.data.chores.VacationRule
@@ -37,6 +38,10 @@ data class ChoreForm(
     val vacationRule: VacationRule = VacationRule.Ask,
     val dueDate: LocalDate,
     val dueDateChosen: Boolean = false,
+    /** Whether [assignedTo] is a kid, whose chores pay [amount]. */
+    val assigneeIsKid: Boolean = false,
+    /** Dollars as typed, such as "1.50"; only used for a kid's chore. */
+    val amount: String = "",
 ) {
     /** The schedule the form describes, or null while a setting is missing or out of range. */
     fun schedule(): Schedule? = runCatching {
@@ -70,6 +75,8 @@ data class ChoreForm(
             repeat == RepeatKind.DaysOfWeek && intervalWeeks.trim().toIntOrNull()?.takeIf { it >= 1 } == null ->
                 "Repeat every 1 week or more."
             schedule() == null -> "Check the repeat settings."
+            assigneeIsKid && (Money.parseCents(amount) ?: 0L) <= 0L ->
+                "Enter what the chore pays, from ${Money.format(1)} to ${Money.format(Money.MAX_CENTS)}."
             else -> null
         }
     }
@@ -83,6 +90,7 @@ data class ChoreForm(
             schedule = checkNotNull(schedule()),
             dueDate = dueDate,
             vacationRule = vacationRule,
+            rewardCents = if (assigneeIsKid) Money.parseCents(amount) else null,
         )
     }
 
@@ -92,8 +100,8 @@ data class ChoreForm(
         /** A blank form for a new chore, due on the first date its default schedule allows. */
         fun new(today: LocalDate): ChoreForm = ChoreForm(dueDate = suggestedFirstDueDate(Schedule.Once, today))
 
-        /** The form for editing [chore], keeping its current due date. */
-        fun editing(chore: HouseholdChore): ChoreForm {
+        /** The form for editing [chore], keeping its current due date. [assigneeIsKid] says who it's assigned to. */
+        fun editing(chore: HouseholdChore, assigneeIsKid: Boolean = false): ChoreForm {
             val base = ChoreForm(
                 name = chore.name,
                 roomId = chore.roomId,
@@ -102,6 +110,8 @@ data class ChoreForm(
                 dueDate = chore.dueDate,
                 // An existing due date was chosen once already; keep it until the schedule changes.
                 dueDateChosen = false,
+                assigneeIsKid = assigneeIsKid,
+                amount = chore.rewardCents?.let { Money.plain(it) }.orEmpty(),
             )
             return when (val schedule = chore.schedule) {
                 Schedule.Once -> base.copy(repeat = RepeatKind.Once)
