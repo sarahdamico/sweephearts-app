@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.thelaststudioonearth.sweephearts.data.Money
+import com.thelaststudioonearth.sweephearts.di.AppGraph
 import com.thelaststudioonearth.sweephearts.data.chores.HouseholdChore
 import com.thelaststudioonearth.sweephearts.data.household.HouseholdMember
 import com.thelaststudioonearth.sweephearts.ui.DatePickerDialogFor
@@ -111,8 +112,10 @@ fun ChoresScreen(
     val lastAction by viewModel.lastAction.collectAsStateWithLifecycle()
     val vacations by viewModel.vacations.collectAsStateWithLifecycle()
     val cleanSweepCard by viewModel.cleanSweepCard.collectAsStateWithLifecycle()
-    var range by rememberSaveable { mutableStateOf(DateRange.Today) }
-    var whose by rememberSaveable { mutableStateOf(Whose.Mine) }
+    // The filters come back as the person last left them, even after the app is closed.
+    val phonePreferences = AppGraph.container.phonePreferences
+    var range by rememberSaveable(viewer.uid) { mutableStateOf(ChoresFilters.timeFrame(phonePreferences.get(viewer.uid, ChoresFilters.TIME_FRAME_KEY))) }
+    var whose by rememberSaveable(viewer.uid) { mutableStateOf(ChoresFilters.people(phonePreferences.get(viewer.uid, ChoresFilters.PEOPLE_KEY))) }
     val canWrite = LocalCanWrite.current
     val actor = HouseholdMember(viewer.uid, viewer.name)
     var picking by remember { mutableStateOf<Pair<HouseholdChore, ChoreSwipeAction>?>(null) }
@@ -125,7 +128,7 @@ fun ChoresScreen(
                     options = DateRange.entries,
                     label = { it.label },
                     icon = Icons.Rounded.DateRange,
-                    onSelect = { range = it },
+                    onSelect = { range = it; phonePreferences.set(viewer.uid, ChoresFilters.TIME_FRAME_KEY, it.name) },
                     modifier = Modifier.testTag(TIME_FRAME_FILTER_TAG),
                 )
                 FilterDropdown(
@@ -133,7 +136,7 @@ fun ChoresScreen(
                     options = Whose.entries,
                     label = { it.label },
                     icon = if (whose == Whose.Mine) Icons.Rounded.Person else Icons.Rounded.People,
-                    onSelect = { whose = it },
+                    onSelect = { whose = it; phonePreferences.set(viewer.uid, ChoresFilters.PEOPLE_KEY, it.name) },
                     modifier = Modifier.testTag(PEOPLE_FILTER_TAG),
                 )
             }

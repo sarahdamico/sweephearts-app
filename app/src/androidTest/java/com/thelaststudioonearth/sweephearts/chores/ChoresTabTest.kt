@@ -245,6 +245,33 @@ class ChoresTabTest {
     }
 
     @Test
+    fun theFiltersAreRememberedAfterTheAppCloses() {
+        startWith { seedChore("dishes", "Dishes", today) }
+        compose.pickTimeFrame("Next 7 days")
+        compose.pickPeople("Everyone")
+
+        app.launch()
+
+        compose.waitFor(hasTestTag(TIME_FRAME_FILTER_TAG) and hasText("Next 7 days"))
+        compose.onNode(hasTestTag(PEOPLE_FILTER_TAG) and hasText("Everyone")).assertIsDisplayed()
+    }
+
+    @Test
+    fun eachPersonOnThePhoneHasTheirOwnRememberedFilters() {
+        val mike = app.otherMember(TestUser.MIKE)
+        val sarah = app.signInAs(TestUser.SARAH)
+        app.seed.household("home", "Home", mapOf(sarah to "Sarah", mike.uid to "Mike"))
+        app.clock.setTo(today)
+        launchToChores()
+        compose.pickTimeFrame("All dates")
+
+        app.signInAs(TestUser.MIKE)
+        app.launch()
+
+        compose.waitFor(hasTestTag(TIME_FRAME_FILTER_TAG) and hasText("Today"))
+    }
+
+    @Test
     fun offlineAChoreCantBeSwipedOpen() {
         startWith { seedChore("dishes", "Dishes", today) }
 

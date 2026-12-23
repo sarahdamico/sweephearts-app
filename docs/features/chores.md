@@ -30,6 +30,9 @@ Two dropdowns at the top, each a pill showing its current choice:
 
 "Today" means the phone's local date. Overdue chores always show, whatever the time frame.
 
+The phone remembers each person's choices, so the tab opens on them every time, even after the app
+is closed. The [Shopping tab](shopping.md)'s store filter isn't remembered.
+
 With nothing to show, the tab shows a sparkle and "All done for today. Enjoy your home!"
 
 ## Layout
