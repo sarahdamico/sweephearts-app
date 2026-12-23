@@ -75,7 +75,14 @@ import com.thelaststudioonearth.sweephearts.ui.household.HouseholdViewer
 import com.thelaststudioonearth.sweephearts.ui.theme.Tone
 import java.time.LocalDate
 import com.thelaststudioonearth.sweephearts.ui.choremaker.EditChoreDialog
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
+import com.thelaststudioonearth.sweephearts.ui.choremaker.NewChoreDialog
 
+const val ADD_CHORE_TAG = "addChore"
 const val UNDO_BAR_TAG = "undoBar"
 const val VACATION_BANNER_TAG = "vacationBanner"
 const val CLEAN_SWEEP_CARD_TAG = "cleanSweepCard"
@@ -121,6 +128,8 @@ fun ChoresScreen(
     val actor = HouseholdMember(viewer.uid, viewer.name)
     var picking by remember { mutableStateOf<Pair<HouseholdChore, ChoreSwipeAction>?>(null) }
     var editingChoreId by rememberSaveable { mutableStateOf<String?>(null) }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var undoBarHeight by remember { mutableIntStateOf(0) }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -216,12 +225,22 @@ fun ChoresScreen(
                 onDismiss = { picking = null },
             )
         }
+        if (canWrite) {
+            // While the Undo bar shows, the button sits just above it rather than covering its Undo.
+            val raisedBy by animateDpAsState(if (lastAction != null) with(LocalDensity.current) { undoBarHeight.toDp() } + 16.dp else 0.dp)
+            FloatingActionButton(
+                onClick = { creating = true },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).padding(bottom = raisedBy).testTag(ADD_CHORE_TAG),
+            ) { Icon(Icons.Rounded.Add, contentDescription = "Add chore") }
+        }
+        if (creating) NewChoreDialog(viewer, householdId, onClose = { creating = false })
         lastAction?.let { action ->
             Surface(
                 color = MaterialTheme.colorScheme.inverseSurface,
                 contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                 shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).fillMaxWidth().testTag(UNDO_BAR_TAG),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).fillMaxWidth()
+                    .onSizeChanged { undoBarHeight = it.height }.testTag(UNDO_BAR_TAG),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp)) {
                     Text(action.summary, modifier = Modifier.weight(1f))

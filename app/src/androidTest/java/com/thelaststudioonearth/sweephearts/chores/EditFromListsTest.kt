@@ -7,6 +7,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -18,6 +19,7 @@ import com.thelaststudioonearth.sweephearts.harness.TestUser
 import com.thelaststudioonearth.sweephearts.harness.await
 import com.thelaststudioonearth.sweephearts.harness.isTab
 import com.thelaststudioonearth.sweephearts.harness.onTab
+import com.thelaststudioonearth.sweephearts.harness.press
 import com.thelaststudioonearth.sweephearts.harness.revealSwipeActions
 import com.thelaststudioonearth.sweephearts.harness.waitFor
 import com.thelaststudioonearth.sweephearts.harness.waitForGone
@@ -62,7 +64,7 @@ class EditFromListsTest {
         compose.waitForInList(hasTestTag(choreCardTag("Dishes"))).performClick()
         compose.waitFor(hasText("Edit chore"))
         compose.onNodeWithTag(CHORE_NAME_FIELD_TAG).performTextReplacement("Unload the dishwasher")
-        compose.onNodeWithTag(SAVE_CHORE_TAG).performClick()
+        compose.onNodeWithTag(SAVE_CHORE_TAG).performScrollTo().press()
 
         compose.waitForInList(hasTestTag(choreCardTag("Unload the dishwasher")))
         compose.onNodeWithText("Edit chore").assertDoesNotExist()
@@ -86,7 +88,7 @@ class EditFromListsTest {
 
         compose.waitForInList(hasTestTag(choreCardTag("Dishes"))).performClick()
         compose.waitFor(hasTestTag(EDITOR_DELETE_CHORE_TAG))
-        compose.onNodeWithTag(EDITOR_DELETE_CHORE_TAG).performClick()
+        compose.onNodeWithTag(EDITOR_DELETE_CHORE_TAG).performScrollTo().performClick()
         compose.onNodeWithTag(CONFIRM_DELETE_CHORE_TAG).performClick()
 
         compose.waitForGone(hasTestTag(choreCardTag("Dishes")))

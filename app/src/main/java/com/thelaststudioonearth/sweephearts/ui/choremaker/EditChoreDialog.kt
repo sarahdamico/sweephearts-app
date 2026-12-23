@@ -8,6 +8,38 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.thelaststudioonearth.sweephearts.ui.household.HouseholdViewer
 
 /**
+ * The chore editor for a new chore, opened over any screen. It starts as a one-time chore, since a
+ * chore added on the spot is usually a one-off. [onClose] runs once it's saved or cancelled.
+ */
+@Composable
+fun NewChoreDialog(
+    viewer: HouseholdViewer,
+    householdId: String,
+    onClose: () -> Unit,
+    choreMaker: ChoreMakerViewModel = viewModel(),
+) {
+    LaunchedEffect(householdId) { choreMaker.show(householdId) }
+    LaunchedEffect(Unit) { choreMaker.clearError() }
+    val rooms by choreMaker.rooms.collectAsStateWithLifecycle()
+    val members by choreMaker.members.collectAsStateWithLifecycle()
+    val vacations by choreMaker.vacations.collectAsStateWithLifecycle()
+    val ui by choreMaker.ui.collectAsStateWithLifecycle()
+
+    ChoreEditorDialog(
+        existing = null,
+        rooms = rooms,
+        members = members,
+        viewerUid = viewer.uid,
+        today = choreMaker.today(),
+        state = ui,
+        vacations = vacations,
+        onAddRoom = choreMaker::addRoom,
+        onSave = { form, answers -> choreMaker.save(form, answers, editingChoreId = null, createdBy = viewer.uid, onSaved = onClose) },
+        onDismiss = onClose,
+    )
+}
+
+/**
  * The chore editor for [choreId], opened over any screen, with Delete. [onClose] runs once the chore is
  * saved or deleted, when the editor is cancelled, and when the chore turns out not to exist, such as a
  * history entry whose chore was deleted. Nothing shows while the household's chores load.
