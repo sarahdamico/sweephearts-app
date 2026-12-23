@@ -186,6 +186,20 @@ class ChoreSwipeActionsTest {
     }
 
     @Test
+    fun anActionThatOpensThePickerClosesTheCardAtOnce() {
+        startWith { seedChore("dishes", "Dishes", today) }
+
+        swipe("Dishes")
+        // One frame after the tap, the card is already shut: its actions are gone rather than sliding away.
+        compose.mainClock.autoAdvance = false
+        tap("Dishes", ChoreSwipeAction.Push)
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithTag(swipeActionTag("Dishes", ChoreSwipeAction.Push)).assertDoesNotExist()
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithText("Cancel").performClick()
+    }
+
+    @Test
     fun pushingMovesTheChoreToTheChosenDate() {
         startWith { seedChore("dishes", "Dishes", today) }
 

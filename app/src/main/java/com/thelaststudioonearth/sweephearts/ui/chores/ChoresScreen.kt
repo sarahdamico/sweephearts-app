@@ -161,9 +161,10 @@ fun ChoresScreen(
                     )
                 }
             } else {
-                val sections = sectionChores(loaded, today, range, whose, viewer.uid)
-                val roomNames = rooms.associate { it.id to it.name }
-                val memberNames = members.associate { it.uid to it.name }
+                // Remembered, so opening a dialog over the list doesn't sort every chore again.
+                val sections = remember(loaded, today, range, whose, viewer.uid) { sectionChores(loaded, today, range, whose, viewer.uid) }
+                val roomNames = remember(rooms) { rooms.associate { it.id to it.name } }
+                val memberNames = remember(members) { members.associate { it.uid to it.name } }
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp),

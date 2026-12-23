@@ -9,14 +9,21 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
 /**
- * Material's date picker in a dialog, opened in its typed-input mode. Only dates for which
- * [isAllowed] is true can be picked. The picker works in UTC days, so dates convert through UTC.
+ * Material's date picker in a dialog, opened in its typed-input mode, with the calendar one tap away.
+ * Only dates for which [isAllowed] is true can be picked. The picker works in UTC days, so dates
+ * convert through UTC.
+ *
+ * Typed input opens noticeably faster than the calendar, which builds a whole month grid on its first
+ * frame. The picker keeps one [SelectableDates] that reads the latest [isAllowed], because callers pass
+ * a new lambda each time they recompose, and a new [SelectableDates] would make the picker redraw.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -26,9 +33,10 @@ fun DatePickerDialogFor(
     onDismiss: () -> Unit,
     isAllowed: (LocalDate) -> Boolean = { true },
 ) {
-    val selectableDates = remember(isAllowed) {
+    val currentIsAllowed by rememberUpdatedState(isAllowed)
+    val selectableDates = remember {
         object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long) = isAllowed(utcMillisToDate(utcTimeMillis))
+            override fun isSelectableDate(utcTimeMillis: Long) = currentIsAllowed(utcMillisToDate(utcTimeMillis))
         }
     }
     val pickerState = rememberDatePickerState(
