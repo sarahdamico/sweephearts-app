@@ -58,6 +58,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
+import com.thelaststudioonearth.sweephearts.ui.choremaker.REPEAT_PICKER_TAG
 
 @RunWith(AndroidJUnit4::class)
 class VacationsTest {
@@ -219,6 +220,7 @@ class VacationsTest {
         compose.waitFor(hasText("New chore"))
         compose.onNodeWithText("New chore").performClick()
         compose.onNodeWithTag(CHORE_NAME_FIELD_TAG).performTextReplacement("Gutters")
+        compose.pickOption(REPEAT_PICKER_TAG, "One-time")
         // Due today, before the vacation, so nothing to ask yet.
         compose.onNodeWithTag(vacationQuestionTag("Beach trip")).assertDoesNotExist()
 
