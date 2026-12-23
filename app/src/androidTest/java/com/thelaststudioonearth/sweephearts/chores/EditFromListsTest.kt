@@ -86,7 +86,7 @@ class EditFromListsTest {
 
         compose.waitForInList(hasTestTag(choreCardTag("Dishes"))).performClick()
         compose.waitFor(hasTestTag(EDITOR_DELETE_CHORE_TAG))
-        compose.onNodeWithTag(EDITOR_DELETE_CHORE_TAG).performClick()
+        compose.onNodeWithTag(EDITOR_DELETE_CHORE_TAG).performScrollTo().performClick()
         compose.onNodeWithTag(CONFIRM_DELETE_CHORE_TAG).performClick()
 
         compose.waitForGone(hasTestTag(choreCardTag("Dishes")))
