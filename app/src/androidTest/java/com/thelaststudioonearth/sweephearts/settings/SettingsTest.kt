@@ -27,6 +27,8 @@ import org.junit.Assert.assertEquals
 import com.thelaststudioonearth.sweephearts.ui.settings.openCleanSweepTag
 import java.time.LocalDate
 import androidx.compose.ui.test.hasTestTag
+import com.thelaststudioonearth.sweephearts.ui.settings.STUDIO_LOGO_TAG
+import androidx.compose.ui.test.hasContentDescription
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,6 +65,7 @@ class SettingsTest {
         compose.onNodeWithTag(ABOUT_TAG).performScrollTo().performClick()
         compose.onNodeWithTag(APP_VERSION_TAG).assertTextContains("Version", substring = true)
         compose.onNodeWithText("Made by thelaststudioonearth").assertIsDisplayed()
+        compose.onNode(hasTestTag(STUDIO_LOGO_TAG) and hasContentDescription("thelaststudioonearth logo")).assertIsDisplayed()
         compose.onNodeWithText("Close").performClick()
         for (gone in listOf("Completed Chores", "Store Management", "Make Rooms", "Make Stores", "Pair Code", "Test Firebase Connection")) {
             compose.onNodeWithText(gone, substring = true).assertDoesNotExist()
