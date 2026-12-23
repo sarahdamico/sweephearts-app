@@ -62,7 +62,7 @@ class EditFromListsTest {
         compose.waitForInList(hasTestTag(choreCardTag("Dishes"))).performClick()
         compose.waitFor(hasText("Edit chore"))
         compose.onNodeWithTag(CHORE_NAME_FIELD_TAG).performTextReplacement("Unload the dishwasher")
-        compose.onNodeWithTag(SAVE_CHORE_TAG).performClick()
+        compose.onNodeWithTag(SAVE_CHORE_TAG).performScrollTo().press()
 
         compose.waitForInList(hasTestTag(choreCardTag("Unload the dishwasher")))
         compose.onNodeWithText("Edit chore").assertDoesNotExist()
