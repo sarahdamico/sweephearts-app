@@ -163,6 +163,7 @@ fun ChoreMakerScreen(
             onAddRoom = viewModel::addRoom,
             onSave = { form, answers -> viewModel.save(form, answers, editingChoreId = null, createdBy = viewer.uid) { creating = false } },
             onDismiss = { creating = false },
+            fromChoreMaker = true,
         )
     }
     if (newRoom) {

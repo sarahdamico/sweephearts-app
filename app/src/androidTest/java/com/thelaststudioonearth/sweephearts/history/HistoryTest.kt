@@ -170,6 +170,48 @@ class HistoryTest {
     }
 
     @Test
+    fun deletingTheLatestEntryOfAFinishedOneTimeChoreBringsItBack() {
+        // One-time chores aren't in the Chore Maker, so History is where a finished one is undone.
+        start {
+            app.seed.document(
+                "households/home/chores/gutters",
+                mapOf(
+                    "name" to "Clean gutters",
+                    "roomId" to null,
+                    "assignedTo" to null,
+                    "schedule" to mapOf("type" to "once"),
+                    "dueDate" to today.toString(),
+                    "active" to false,
+                    "vacationRule" to "ask",
+                ),
+            )
+            val recordedAt = today.atTime(12, 0).atZone(app.clock.zone).toInstant()
+            app.seed.document(
+                "households/home/chores/gutters/history/g1",
+                mapOf(
+                    "type" to "completed",
+                    "doneOn" to today.toString(),
+                    "byUid" to "sarah",
+                    "byName" to "Sarah",
+                    "recordedAt" to recordedAt,
+                    "dueDateBefore" to today.toString(),
+                    "dueDateAfter" to null,
+                    "expiresAt" to recordedAt.plusSeconds(60L * 60 * 24 * 540),
+                ),
+            )
+        }
+
+        compose.waitForInList(hasTestTag(historyItemTag("Clean gutters"))).performTouchInput { swipeLeft() }
+        compose.waitFor(hasTestTag(historyDeleteTag("Clean gutters")))
+        compose.onNodeWithTag(historyDeleteTag("Clean gutters")).performClick()
+        compose.onNodeWithTag(CONFIRM_DELETE_HISTORY_TAG).performClick()
+
+        compose.waitForGone(hasTestTag(historyItemTag("Clean gutters")))
+        assertEquals(true, chore("gutters").getBoolean("active"))
+        assertEquals(today.toString(), chore("gutters").getString("dueDate"))
+    }
+
+    @Test
     fun deletingAnOlderEntryLeavesTheChoresDueDateAlone() {
         start {
             seedChore("dishes", "Dishes")

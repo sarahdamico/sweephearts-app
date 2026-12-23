@@ -16,14 +16,14 @@ class ChoreMakerGroupsTest {
     private val garage = HouseholdRoom("garage", "Garage")
 
     @Test
-    fun roomsAreAlphabeticalIgnoringCaseThenNoRoomThenFinished() {
+    fun roomsAreAlphabeticalIgnoringCaseThenNoRoom() {
         val groups = groupChores(
-            listOf(chore("Sweep", roomId = "kitchen"), chore("Recycling"), chore("Gutters", active = false)),
+            listOf(chore("Sweep", roomId = "kitchen"), chore("Recycling")),
             listOf(kitchen, garage, bathroom),
         )
-        assertEquals(listOf("bathroom", "Garage", "Kitchen", "No room", "Finished"), groups.map { it.title })
+        assertEquals(listOf("bathroom", "Garage", "Kitchen", "No room"), groups.map { it.title })
         assertEquals(
-            listOf(ChoreGroup.Kind.Room, ChoreGroup.Kind.Room, ChoreGroup.Kind.Room, ChoreGroup.Kind.NoRoom, ChoreGroup.Kind.Finished),
+            listOf(ChoreGroup.Kind.Room, ChoreGroup.Kind.Room, ChoreGroup.Kind.Room, ChoreGroup.Kind.NoRoom),
             groups.map { it.kind },
         )
     }
@@ -36,7 +36,7 @@ class ChoreMakerGroupsTest {
     }
 
     @Test
-    fun noRoomAndFinishedAppearOnlyWithChores() {
+    fun noRoomAppearsOnlyWithChores() {
         assertEquals(emptyList<ChoreGroup>(), groupChores(emptyList(), emptyList()))
     }
 
@@ -53,10 +53,17 @@ class ChoreMakerGroupsTest {
     }
 
     @Test
-    fun finishedChoresLeaveTheirRoomGroup() {
-        val groups = groupChores(listOf(chore("Gutters", roomId = "garage", active = false)), listOf(garage))
-        assertEquals(emptyList<HouseholdChore>(), groups.single { it.kind == ChoreGroup.Kind.Room }.chores)
-        assertEquals(listOf("Gutters"), groups.single { it.kind == ChoreGroup.Kind.Finished }.chores.map { it.name })
+    fun oneTimeChoresAreNotListedWhetherDoneOrNot() {
+        val groups = groupChores(
+            listOf(
+                chore("Clean gutters", roomId = "garage", schedule = Schedule.Once),
+                chore("Paint fence", schedule = Schedule.Once, active = false),
+                chore("Sweep", roomId = "garage"),
+            ),
+            listOf(garage),
+        )
+        assertEquals(listOf("Garage"), groups.map { it.title })
+        assertEquals(listOf("Sweep"), groups.single().chores.map { it.name })
     }
 
     @Test
@@ -72,9 +79,11 @@ class ChoreMakerGroupsTest {
     }
 
     @Test
-    fun searchMatchesFinishedAndNoRoomChoresToo() {
-        val groups = groupChores(listOf(chore("Clean gutters", active = false), chore("Clean car")), emptyList())
-        assertEquals(listOf("No room", "Finished"), searchChores(groups, "clean").map { it.title })
+    fun searchMatchesNoRoomChoresButNeverOneTimeChores() {
+        val groups = groupChores(listOf(chore("Clean gutters", schedule = Schedule.Once), chore("Clean car")), emptyList())
+        val found = searchChores(groups, "clean")
+        assertEquals(listOf("No room"), found.map { it.title })
+        assertEquals(listOf("Clean car"), found.single().chores.map { it.name })
     }
 
     @Test
@@ -92,12 +101,12 @@ class ChoreMakerGroupsTest {
         assertNull(assigneeLabel(null, "sarah", names))
     }
 
-    private fun chore(name: String, roomId: String? = null, active: Boolean = true) = HouseholdChore(
+    private fun chore(name: String, roomId: String? = null, schedule: Schedule = Schedule.EveryXDays(7), active: Boolean = true) = HouseholdChore(
         id = name,
         name = name,
         roomId = roomId,
         assignedTo = null,
-        schedule = Schedule.Once,
+        schedule = schedule,
         dueDate = LocalDate.of(2027, 3, 15),
         active = active,
         vacationRule = VacationRule.Ask,

@@ -100,8 +100,17 @@ data class ChoreForm(
     companion object {
         const val MAX_NAME_LENGTH = 60
 
-        /** A blank form for a new chore, due on the first date its default schedule allows. */
-        fun new(today: LocalDate): ChoreForm = ChoreForm(dueDate = suggestedFirstDueDate(Schedule.Once, today))
+        /**
+         * A blank form for a new chore, due on the first date its schedule allows. It starts as a
+         * one-time chore, or as every 7 days when [repeatsWeekly], for places that list only chores
+         * that repeat.
+         */
+        fun new(today: LocalDate, repeatsWeekly: Boolean = false): ChoreForm =
+            if (repeatsWeekly) {
+                ChoreForm(repeat = RepeatKind.EveryXDays, intervalDays = "7", dueDate = suggestedFirstDueDate(Schedule.EveryXDays(7), today))
+            } else {
+                ChoreForm(dueDate = suggestedFirstDueDate(Schedule.Once, today))
+            }
 
         /** The form for editing [chore], keeping its current due date. [assigneeIsKid] says who it's assigned to. */
         fun editing(chore: HouseholdChore, assigneeIsKid: Boolean = false): ChoreForm {

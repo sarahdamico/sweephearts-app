@@ -49,6 +49,7 @@ import com.thelaststudioonearth.sweephearts.ui.choremaker.EDIT_CHORE_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.INTERVAL_DAYS_FIELD_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.INTERVAL_WEEKS_FIELD_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.REPEAT_PICKER_TAG
+import com.thelaststudioonearth.sweephearts.ui.choremaker.ONE_TIME_NOTE_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.ROOM_NAME_FIELD_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.ROOM_PICKER_TAG
 import com.thelaststudioonearth.sweephearts.ui.choremaker.SAVE_CHORE_TAG
@@ -85,7 +86,7 @@ class ChoreMakerTest {
     fun eachScheduleTypeIsSavedWithTheRightSummaryAndFirstDueDate() {
         val sarah = startInHome()
 
-        createChore("Gutters") {}
+        createChore("Gutters", listed = false) { compose.pickOption(REPEAT_PICKER_TAG, "One-time") }
         createChore("Water plants") {
             compose.pickOption(REPEAT_PICKER_TAG, "Every X days")
             compose.onNodeWithTag(INTERVAL_DAYS_FIELD_TAG).performTextReplacement("3")
@@ -106,7 +107,6 @@ class ChoreMakerTest {
             compose.pickOption(YEAR_DAY_PICKER_TAG, "15")
         }
 
-        expectRow("Gutters", "One-time | Due Wed, Mar 17")
         expectRow("Water plants", "Every 3 days | Due Wed, Mar 17")
         expectRow("Mow lawn", "Every 2 weeks: Mon, Fri | Due Fri, Mar 19")
         expectRow("Pay rent", "Last day of the month | Due Wed, Mar 31")
@@ -118,6 +118,10 @@ class ChoreMakerTest {
         assertEquals(true, mow.getBoolean("active"))
         assertEquals("ask", mow.getString("vacationRule"))
         assertEquals(sarah, mow.getString("createdBy"))
+        // One-time chores are saved but not listed here; they show on the Chores tab.
+        val gutters = chores.documents.single { it.getString("name") == "Gutters" }
+        assertEquals(mapOf("type" to "once"), gutters.get("schedule"))
+        assertEquals("2027-03-17", gutters.getString("dueDate"))
     }
 
     @Test
@@ -167,7 +171,7 @@ class ChoreMakerTest {
             compose.onNodeWithTag(DUE_DATE_TEXT_TAG).assertTextEquals("Mon, Apr 12")
         }
 
-        expectRow("Clean gutters", "One-time | Due Mon, Apr 12")
+        expectRow("Clean gutters", "Every 7 days | Due Mon, Apr 12")
     }
 
     @Test
@@ -197,9 +201,9 @@ class ChoreMakerTest {
         createChore("Trash") { compose.pickOption(ASSIGNEE_PICKER_TAG, "Mike") }
         createChore("Recycling") {}
 
-        expectRow("Dishes", "One-time | Due Wed, Mar 17 | You")
-        expectRow("Trash", "One-time | Due Wed, Mar 17 | Mike")
-        expectRow("Recycling", "One-time | Due Wed, Mar 17")
+        expectRow("Dishes", "Every 7 days | Due Wed, Mar 17 | You")
+        expectRow("Trash", "Every 7 days | Due Wed, Mar 17 | Mike")
+        expectRow("Recycling", "Every 7 days | Due Wed, Mar 17")
     }
 
     @Test
@@ -261,14 +265,31 @@ class ChoreMakerTest {
     }
 
     @Test
-    fun retiredOneTimeChoresWaitInACollapsedFinishedGroup() {
+    fun oneTimeChoresAreLeftOutWhetherDoneOrNot() {
         startInHome()
-        seedChore("gutters", "Gutters", active = false)
+        seedChore("gutters", "Clean gutters", schedule = mapOf("type" to "once"))
+        seedChore("fence", "Clean fence", schedule = mapOf("type" to "once"), active = false)
+        seedChore("car", "Clean car")
 
-        compose.waitForInList(hasTestTag(groupHeaderTag("Finished")))
-        compose.onNodeWithTag(choreRowTag("Gutters")).assertDoesNotExist()
-        compose.waitForInList(hasTestTag(groupHeaderTag("Finished"))).performClick()
-        compose.waitForInList(hasTestTag(choreRowTag("Gutters"))).assertIsDisplayed()
+        compose.onNodeWithTag(CHORE_SEARCH_TAG).performTextReplacement("Clean")
+        compose.waitForInList(hasTestTag(choreRowTag("Clean car")))
+        compose.onNodeWithTag(choreRowTag("Clean gutters")).assertDoesNotExist()
+        compose.onNodeWithTag(choreRowTag("Clean fence")).assertDoesNotExist()
+        compose.onNodeWithTag(CHORE_SEARCH_TAG).performTextReplacement("gutters")
+        compose.waitFor(hasText("No chores match \"gutters\"."))
+    }
+
+    @Test
+    fun aNewChoreStartsWeeklyAndOneTimeSaysWhereItWillShow() {
+        startInHome()
+
+        compose.onNodeWithText("New chore").performClick()
+        compose.waitFor(hasTestTag(REPEAT_PICKER_TAG) and hasText("Every X days"))
+        compose.onNode(hasTestTag(INTERVAL_DAYS_FIELD_TAG) and hasText("7")).assertExists()
+        compose.onNodeWithTag(ONE_TIME_NOTE_TAG).assertDoesNotExist()
+
+        compose.pickOption(REPEAT_PICKER_TAG, "One-time")
+        compose.onNodeWithTag(ONE_TIME_NOTE_TAG).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -348,12 +369,13 @@ class ChoreMakerTest {
         compose.waitFor(hasText("New chore"))
     }
 
-    private fun createChore(name: String, settings: () -> Unit) {
+    /** Creates a chore through the form. One-time chores aren't listed, so pass [listed] false for them. */
+    private fun createChore(name: String, listed: Boolean = true, settings: () -> Unit) {
         compose.onNodeWithText("New chore").performClick()
         compose.onNodeWithTag(CHORE_NAME_FIELD_TAG).performTextReplacement(name)
         settings()
         save()
-        compose.findChoreInMaker(name)
+        if (listed) compose.findChoreInMaker(name)
     }
 
     private fun openChore(name: String) {
@@ -377,14 +399,20 @@ class ChoreMakerTest {
         compose.waitForInList(hasTestTag(choreRowTag(name)) and hasText(details))
     }
 
-    private fun seedChore(id: String, name: String, roomId: String? = null, active: Boolean = true) {
+    private fun seedChore(
+        id: String,
+        name: String,
+        roomId: String? = null,
+        schedule: Map<String, Any> = mapOf("type" to "everyXDays", "intervalDays" to 7),
+        active: Boolean = true,
+    ) {
         app.seed.document(
             "households/home/chores/$id",
             mapOf(
                 "name" to name,
                 "roomId" to roomId,
                 "assignedTo" to null,
-                "schedule" to mapOf("type" to "once"),
+                "schedule" to schedule,
                 "dueDate" to today.toString(),
                 "active" to active,
                 "vacationRule" to "ask",

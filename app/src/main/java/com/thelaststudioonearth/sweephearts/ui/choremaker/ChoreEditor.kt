@@ -79,6 +79,7 @@ const val CHANGE_DUE_DATE_TAG = "changeDueDate"
 const val SAVE_CHORE_TAG = "saveChore"
 const val CONFIRM_DELETE_CHORE_TAG = "confirmDeleteChore"
 const val EDITOR_DELETE_CHORE_TAG = "editorDeleteChore"
+const val ONE_TIME_NOTE_TAG = "oneTimeNote"
 
 fun vacationQuestionTag(vacationName: String) = "vacationQuestion:$vacationName"
 
@@ -88,7 +89,12 @@ private const val ANYONE_OPTION = "Anyone"
 private const val MAX_AMOUNT_LENGTH = 7
 private const val CHOOSE_OPTION = "Choose"
 
-/** The Chore Maker's create and edit form, shown full screen. Given [onDelete], it also offers Delete, after a confirmation. */
+/**
+ * The Chore Maker's create and edit form, shown full screen. Given [onDelete], it also offers Delete,
+ * after a confirmation. [fromChoreMaker] is for the Chore Maker, which lists only chores that repeat:
+ * a new chore starts as every 7 days, and choosing One-time notes that the chore shows on the Chores
+ * tab instead.
+ */
 @Composable
 fun ChoreEditorDialog(
     existing: HouseholdChore?,
@@ -102,11 +108,12 @@ fun ChoreEditorDialog(
     onSave: (form: ChoreForm, vacationAnswers: Map<String, VacationChoice>) -> Unit,
     onDismiss: () -> Unit,
     onDelete: (() -> Unit)? = null,
+    fromChoreMaker: Boolean = false,
 ) {
     var form by remember(existing?.id) {
         mutableStateOf(
             existing?.let { chore -> ChoreForm.editing(chore, assigneeIsKid = members.any { it.uid == chore.assignedTo && it.role == MemberRole.Kid }) }
-                ?: ChoreForm.new(today),
+                ?: ChoreForm.new(today, repeatsWeekly = fromChoreMaker),
         )
     }
     val vacationAnswers = remember(existing?.id) {
@@ -177,6 +184,14 @@ fun ChoreEditorDialog(
                     options = RepeatKind.entries.map { it.label },
                     tag = REPEAT_PICKER_TAG,
                 ) { choice -> updateSchedule { it.copy(repeat = RepeatKind.entries.first { kind -> kind.label == choice }) } }
+                if (fromChoreMaker && form.repeat == RepeatKind.Once) {
+                    Text(
+                        "One-time chores show on the Chores tab, not in the Chore Maker.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag(ONE_TIME_NOTE_TAG),
+                    )
+                }
 
                 ScheduleSettings(form, updateSchedule)
 
