@@ -85,6 +85,7 @@ import com.thelaststudioonearth.sweephearts.ui.tour.ADD_CHORE_TARGET
 import com.thelaststudioonearth.sweephearts.ui.tour.CHORE_FILTERS_TARGET
 import com.thelaststudioonearth.sweephearts.ui.tour.FIRST_CHORE_TARGET
 import com.thelaststudioonearth.sweephearts.ui.tour.tourTarget
+import com.thelaststudioonearth.sweephearts.ui.tour.tourReveal
 
 const val ADD_CHORE_TAG = "addChore"
 const val UNDO_BAR_TAG = "undoBar"
@@ -310,6 +311,7 @@ private fun ChoreCard(
         otherActions = actions.map { action -> action.label to { onAction(action) } },
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = CARD_VERTICAL_PADDING),
         onOpen = onEdit,
+        reveal = if (isFirst) tourReveal(FIRST_CHORE_TARGET) else null,
     ) {
             // The actions behind the card are as tall as their icon and label, so a card with only a
             // name stays at least that tall, with the name centered, rather than cutting them off.

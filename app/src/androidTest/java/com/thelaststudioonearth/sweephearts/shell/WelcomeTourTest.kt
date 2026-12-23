@@ -33,6 +33,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
+import com.thelaststudioonearth.sweephearts.ui.tour.HOUSEHOLD_TARGET
+import com.thelaststudioonearth.sweephearts.ui.chores.choreDoneTag
+import com.thelaststudioonearth.sweephearts.ui.chores.swipeActionTag
+import com.thelaststudioonearth.sweephearts.ui.chores.ChoreSwipeAction
 
 /** The welcome tour: shown once per person on a phone, stepped through over the real screen, and replayed from Settings. */
 @RunWith(AndroidJUnit4::class)
@@ -53,21 +57,37 @@ class WelcomeTourTest {
     fun aParentStepsThroughTheTourAcrossTheTabs() {
         startAsParent()
 
-        expectStep("Welcome to SweepHearts", "1 of 7")
+        expectStep("Welcome to SweepHearts", "1 of 11")
         next()
-        expectStep("Your chores", "2 of 7", FIRST_CHORE_TARGET)
+        // The tour slides the first chore open to show Done, then the other way for the rest.
+        expectStep("Finished a chore?", "2 of 11", FIRST_CHORE_TARGET)
+        compose.waitFor(hasTestTag(choreDoneTag("Dishes")))
         next()
-        expectStep("Choose what you see", "3 of 7", CHORE_FILTERS_TARGET)
+        expectStep("Need to change plans?", "3 of 11", FIRST_CHORE_TARGET)
+        compose.waitFor(hasTestTag(swipeActionTag("Dishes", ChoreSwipeAction.Push)))
+        compose.onNodeWithTag(choreDoneTag("Dishes")).assertDoesNotExist()
         next()
-        expectStep("Add a chore", "4 of 7", ADD_CHORE_TARGET)
+        expectStep("Make changes", "4 of 11", FIRST_CHORE_TARGET)
+        compose.waitForGone(hasTestTag(swipeActionTag("Dishes", ChoreSwipeAction.Push)))
         next()
-        expectStep("History", "5 of 7", tabTarget("History"))
+        expectStep("Choose what you see", "5 of 11", CHORE_FILTERS_TARGET)
+        next()
+        expectStep("Add a chore", "6 of 11", ADD_CHORE_TARGET)
+        next()
+        expectStep("History", "7 of 11", tabTarget("History"))
         compose.onNode(isTab("History") and isSelected()).assertExists()
         next()
-        expectStep("Shopping", "6 of 7", tabTarget("Shopping"))
+        expectStep("Shopping", "8 of 11", tabTarget("Shopping"))
         compose.onNode(isTab("Shopping") and isSelected()).assertExists()
         next()
-        expectStep("Settings", "7 of 7", tabTarget("Settings"))
+        // Without kids, the Kids step says where the tab will appear.
+        expectStep("Kids", "9 of 11")
+        compose.onNode(hasText("a Kids tab appears", substring = true)).assertExists()
+        next()
+        expectStep("Your household", "10 of 11", HOUSEHOLD_TARGET)
+        compose.onNode(isTab("Settings") and isSelected()).assertExists()
+        next()
+        expectStep("Settings", "11 of 11", tabTarget("Settings"))
         compose.onNodeWithTag(TOUR_SKIP_TAG).assertDoesNotExist()
         compose.onNode(hasTestTag(TOUR_NEXT_TAG) and hasText("Done")).performClick()
 
@@ -78,13 +98,13 @@ class WelcomeTourTest {
     @Test
     fun theScreenUnderTheTourDoesNothingWhenTapped() {
         startAsParent()
-        next()
-        expectStep("Your chores", "2 of 7", FIRST_CHORE_TARGET)
+        repeat(3) { next() }
+        expectStep("Make changes", "4 of 11", FIRST_CHORE_TARGET)
 
         compose.onNodeWithTag(choreCardTag("Dishes")).performClick()
 
         compose.onNodeWithText("Edit chore").assertDoesNotExist()
-        expectStep("Your chores", "2 of 7", FIRST_CHORE_TARGET)
+        expectStep("Make changes", "4 of 11", FIRST_CHORE_TARGET)
     }
 
     @Test
@@ -110,7 +130,7 @@ class WelcomeTourTest {
         compose.waitFor(hasTestTag(SHOW_TOUR_TAG))
         compose.onNodeWithTag(SHOW_TOUR_TAG).performScrollTo().performClick()
 
-        expectStep("Welcome to SweepHearts", "1 of 7")
+        expectStep("Welcome to SweepHearts", "1 of 11")
         compose.onNode(isTab("Chores") and isSelected()).assertExists()
     }
 
@@ -122,9 +142,9 @@ class WelcomeTourTest {
         app.clock.setTo(today)
         app.launch()
 
-        expectStep("Welcome to SweepHearts", "1 of 8")
-        repeat(6) { next() }
-        expectStep("Kids", "7 of 8", tabTarget("Kids"))
+        expectStep("Welcome to SweepHearts", "1 of 11")
+        repeat(8) { next() }
+        expectStep("Kids", "9 of 11", tabTarget("Kids"))
     }
 
     @Test

@@ -43,6 +43,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+
+/** Which side of a [SwipeRevealCard] to slide open, as a demonstration rather than a swipe. */
+enum class SwipeReveal { Start, End }
 
 /** The colored button a [SwipeRevealCard] uncovers on its right edge, such as Done or Delete. */
 data class RevealedButton(val label: String, val icon: ImageVector, val color: Color, val tag: String, val onClick: () -> Unit)
@@ -59,6 +66,9 @@ data class RevealedButton(val label: String, val icon: ImageVector, val color: C
  * open card closes it instead. It's a gesture rather than a click, so the card's text stays separate
  * nodes for screen readers and tests, and it's offered to accessibility services as [openLabel].
  *
+ * [reveal] slides the card open on that side to show what's behind it, as the welcome tour does, and
+ * slides it shut again when it goes back to null.
+ *
  * Accessibility services get [endButton] and [otherActions] as actions on the card. Nothing opens while
  * [enabled] is false. [resetKey] identifies what the card shows, so a reused card starts closed.
  */
@@ -74,6 +84,7 @@ fun SwipeRevealCard(
     contentPadding: PaddingValues = PaddingValues(16.dp),
     onOpen: (() -> Unit)? = null,
     openLabel: String = "Edit",
+    reveal: SwipeReveal? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -86,6 +97,14 @@ fun SwipeRevealCard(
     val pressEnd: () -> Unit = { close(); endButton.onClick() }
     val shape = MaterialTheme.shapes.medium
     val haptics = LocalHapticFeedback.current
+    var revealedForDemo by remember { mutableStateOf(false) }
+    LaunchedEffect(reveal, startWidth, endWidth) {
+        when (reveal) {
+            SwipeReveal.Start -> { revealedForDemo = true; offset.animateTo(startWidth) }
+            SwipeReveal.End -> { revealedForDemo = true; offset.animateTo(-endWidth) }
+            null -> if (revealedForDemo) { revealedForDemo = false; offset.animateTo(0f) }
+        }
+    }
 
     Box(modifier.fillMaxWidth().clip(shape)) {
         // What's behind the card exists only while the card is pulled aside, so a tap on a closed

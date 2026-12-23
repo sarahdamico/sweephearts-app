@@ -55,6 +55,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import com.thelaststudioonearth.sweephearts.ui.tour.HOUSEHOLD_TARGET
+import com.thelaststudioonearth.sweephearts.ui.tour.tourTarget
 
 const val CONFIRM_SIGN_OUT_TAG = "confirmSignOut"
 const val CONFIRM_DELETE_ACCOUNT_TAG = "confirmDeleteAccount"
@@ -170,7 +172,7 @@ fun SettingsScreen(
 
         SectionLabel("Household")
         SweepCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-            SettingRow(title = "Current household", value = householdName) {
+            SettingRow(title = "Current household", value = householdName, modifier = Modifier.tourTarget(HOUSEHOLD_TARGET)) {
                 when {
                     onOpenHousehold != null -> TextButton(onClick = onOpenHousehold) { Text("Open household") }
                     onLeaveHousehold != null -> TextButton(onClick = { confirmingLeave = true }, enabled = canWrite, modifier = Modifier.testTag(LEAVE_HOUSEHOLD_TAG)) {
@@ -308,8 +310,8 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingRow(title: String, value: String?, action: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun SettingRow(title: String, value: String?, modifier: Modifier = Modifier, action: @Composable () -> Unit) {
+    Row(modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             if (value != null) Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.thelaststudioonearth.sweephearts.ui.design.SwipeReveal
 import androidx.compose.foundation.layout.offset
 import kotlin.math.roundToInt
 
@@ -60,10 +61,21 @@ const val TOUR_SKIP_TAG = "tourSkip"
 /** What a tour step highlights, by key, so tests can tell which part of the screen it's on. */
 fun tourHighlightDescription(target: String) = "Tour highlight: $target"
 
-/** Where each part of the screen a tour can point at sits, in window coordinates, by key. */
+/**
+ * Where each part of the screen a tour can point at sits, in window coordinates, by key, and which
+ * swipe card the current step has slid open, if any.
+ */
 class TourTargets {
     internal val bounds = mutableStateMapOf<String, Rect>()
+    internal var demo by mutableStateOf<TourDemo?>(null)
 }
+
+/** A step's demonstration: the swipe card marked [target] slid open on its [reveal] side. */
+data class TourDemo(val target: String, val reveal: SwipeReveal)
+
+/** The side the current tour step has slid the swipe card marked [target] open on, or null. */
+@Composable
+fun tourReveal(target: String): SwipeReveal? = LocalTourTargets.current?.demo?.takeIf { it.target == target }?.reveal
 
 /** The targets of the tour that may run over this part of the app; null where no tour runs. */
 val LocalTourTargets = staticCompositionLocalOf<TourTargets?> { null }
@@ -78,9 +90,15 @@ fun Modifier.tourTarget(key: String): Modifier = composed {
 /**
  * One step of a tour: a [title] and a short [body], pointing at the element marked [target], or at
  * nothing for a step about the app as a whole. [onShow] runs when the step starts, such as opening
- * the tab it talks about.
+ * the tab it talks about, and [demo] slides a swipe card open while the step shows.
  */
-data class TourStep(val title: String, val body: String, val target: String? = null, val onShow: () -> Unit = {})
+data class TourStep(
+    val title: String,
+    val body: String,
+    val target: String? = null,
+    val demo: TourDemo? = null,
+    val onShow: () -> Unit = {},
+)
 
 /**
  * A tour over the screen: everything dims except the current step's target, with the step's note
@@ -95,7 +113,11 @@ fun TourOverlay(steps: List<TourStep>, onFinish: () -> Unit) {
     var index by rememberSaveable { mutableIntStateOf(0) }
     val step = steps[index.coerceIn(steps.indices)]
     val isLast = index >= steps.lastIndex
-    LaunchedEffect(index) { step.onShow() }
+    LaunchedEffect(index) {
+        targets?.demo = step.demo
+        step.onShow()
+    }
+    DisposableEffect(targets) { onDispose { targets?.demo = null } }
     BackHandler(onBack = onFinish)
 
     var origin by remember { mutableStateOf(Offset.Zero) }
