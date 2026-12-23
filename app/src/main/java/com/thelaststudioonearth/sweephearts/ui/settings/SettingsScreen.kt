@@ -1,5 +1,11 @@
 package com.thelaststudioonearth.sweephearts.ui.settings
 
+import com.thelaststudioonearth.sweephearts.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.Image
 import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -58,6 +64,8 @@ const val ABOUT_TAG = "about"
 
 /** The studio that makes SweepHearts, as the About dialog names it. */
 const val STUDIO_NAME = "thelaststudioonearth"
+const val STUDIO_LOGO_TAG = "studioLogo"
+private val STUDIO_LOGO_WIDTH = 168.dp
 const val LEAVE_HOUSEHOLD_TAG = "leaveHousehold"
 const val OPEN_CHORE_MAKER_TAG = "openChoreMaker"
 
@@ -202,6 +210,12 @@ fun SettingsScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     Text(appVersion(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag(APP_VERSION_TAG))
                     Text("Made by $STUDIO_NAME", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(16.dp))
+                    Image(
+                        painterResource(R.drawable.studio_logo),
+                        contentDescription = "$STUDIO_NAME logo",
+                        modifier = Modifier.width(STUDIO_LOGO_WIDTH).testTag(STUDIO_LOGO_TAG),
+                    )
                 }
             },
             confirmButton = { TextButton(onClick = { showingAbout = false }) { Text("Close") } },

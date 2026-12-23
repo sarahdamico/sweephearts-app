@@ -21,4 +21,4 @@ three headings: You, Household, and Account.
 | **The Clean Sweep** | A button per [year-end review](clean-sweep.md#availability) that can be opened: this year's ("2027 so far" before Christmas Eve) and last year's while its history lasts. |
 | **Sign out** | Confirmation, then back to Google sign-in. |
 | **Delete account** | See [households-and-pairing.md](households-and-pairing.md#leaving-deleting-and-account-deletion). |
-| **About SweepHearts** | A dialog with the app icon, the version name and code, and "Made by thelaststudioonearth". |
+| **About SweepHearts** | A dialog with the app icon, the version name and code, "Made by thelaststudioonearth", and the studio's logo (the house on the globe). |
