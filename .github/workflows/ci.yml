@@ -94,6 +94,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # The emulator won't start without several GB free, and the runner image ships with large
+      # toolchains this job never uses.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h /
+
       # Hardware acceleration for the Android emulator.
       - name: Enable KVM
         run: |
@@ -148,6 +155,9 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
           script: echo "Created the AVD snapshot."
+
+      - name: Show free disk space
+        run: df -h /
 
       - name: Run UI tests
         uses: reactivecircus/android-emulator-runner@v2
