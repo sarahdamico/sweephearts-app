@@ -61,12 +61,13 @@ class SettingsTest {
         compose.onNodeWithText("Sarah").assertIsDisplayed()
         // Once in the household switcher above the tabs, once as Settings' household.
         assertEquals(2, compose.onAllNodesWithText("Home").fetchSemanticsNodes().size)
-        // The version isn't advertised on the page; it's in About, with the studio.
+        // The version isn't advertised on the page; it's in About, with the studio's logo.
         compose.onNodeWithTag(APP_VERSION_TAG).assertDoesNotExist()
         compose.onNodeWithTag(ABOUT_TAG).performScrollTo().performClick()
         // The version name alone, without the build number.
         compose.onNodeWithTag(APP_VERSION_TAG).assertTextEquals("Version ${BuildConfig.VERSION_NAME}")
-        compose.onNodeWithText("Made by thelaststudioonearth").assertIsDisplayed()
+        // The logo carries the studio's name, so there's no separate "Made by" line.
+        compose.onNodeWithText("Made by", substring = true).assertDoesNotExist()
         compose.onNode(hasTestTag(STUDIO_LOGO_TAG) and hasContentDescription("thelaststudioonearth logo")).assertIsDisplayed()
         compose.onNodeWithText("Close").performClick()
         for (gone in listOf("Completed Chores", "Store Management", "Make Rooms", "Make Stores", "Pair Code", "Test Firebase Connection")) {

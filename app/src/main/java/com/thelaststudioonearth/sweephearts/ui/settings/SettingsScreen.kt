@@ -60,7 +60,7 @@ const val CHANGE_NAME_TAG = "changeName"
 const val APP_VERSION_TAG = "appVersion"
 const val ABOUT_TAG = "about"
 
-/** The studio that makes SweepHearts, as the About dialog names it. */
+/** The studio that makes SweepHearts. Its logo in the About dialog is described by this name. */
 const val STUDIO_NAME = "thelaststudioonearth"
 const val STUDIO_LOGO_TAG = "studioLogo"
 private val STUDIO_LOGO_SIZE = 200.dp
@@ -215,7 +215,6 @@ fun SettingsScreen(
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     Text(appVersion(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag(APP_VERSION_TAG))
-                    Text("Made by $STUDIO_NAME", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(16.dp))
                     Image(
                         painterResource(R.drawable.studio_logo),
