@@ -85,6 +85,22 @@ class ShoppingListsTest {
     }
 
     @Test
+    fun theStoreFilterIsNotRememberedAfterTheAppCloses() {
+        start {
+            store("costco", "Costco")
+            item("milk", "Milk", "costco", 1.0)
+        }
+        compose.pickOption(STORE_FILTER_TAG, "Costco")
+        compose.waitFor(hasTestTag(STORE_FILTER_TAG) and hasText("Costco"))
+
+        app.launch()
+        compose.waitFor(isTab("Shopping"))
+        compose.onTab("Shopping").performClick()
+
+        compose.waitFor(hasTestTag(STORE_FILTER_TAG) and hasText("All stores"))
+    }
+
+    @Test
     fun aStoreIsAddedFromTheStoreDropdown() {
         start { item("soap", "Soap", null, 1.0) }
 

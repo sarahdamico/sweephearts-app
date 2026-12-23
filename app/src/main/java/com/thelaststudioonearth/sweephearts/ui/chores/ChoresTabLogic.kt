@@ -20,6 +20,19 @@ enum class Whose(val label: String) {
     Everyone("Everyone"),
 }
 
+/**
+ * The Chores tab's filters as the phone remembers them for a person. An unknown or missing value,
+ * such as one from an older version of the app, falls back to the default.
+ */
+object ChoresFilters {
+    const val TIME_FRAME_KEY = "choresTimeFrame"
+    const val PEOPLE_KEY = "choresPeople"
+
+    fun timeFrame(stored: String?): DateRange = DateRange.entries.firstOrNull { it.name == stored } ?: DateRange.Today
+
+    fun people(stored: String?): Whose = Whose.entries.firstOrNull { it.name == stored } ?: Whose.Mine
+}
+
 data class ChoreSection(val title: String, val chores: List<HouseholdChore>)
 
 /**
