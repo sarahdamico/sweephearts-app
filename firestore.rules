@@ -147,6 +147,21 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/households/$(householdId)/chores/$(request.resource.data.choreId)).data.assignedTo == callerId();
       }
 
+      // A reminder rings on the phone of the person it's for. A kid may read, add, change, and remove
+      // only their own, covering only their own chores, which are all a kid's phone may read. Parents
+      // manage everyone's under the household-wide rule above.
+      match /reminders/{reminderId} {
+        function isKidsOwnReminder(data) {
+          return data.forUid == callerId() && data.people == [callerId()] && data.includesAnyone == false;
+        }
+
+        allow read, delete: if isKidIn(householdDoc(householdId).data) && resource.data.forUid == callerId();
+        allow create: if isKidIn(householdDoc(householdId).data) && isKidsOwnReminder(request.resource.data);
+        allow update: if isKidIn(householdDoc(householdId).data)
+          && resource.data.forUid == callerId()
+          && isKidsOwnReminder(request.resource.data);
+      }
+
       // A kid sees their own wallet and what changed it; only parents add to it or take from it. A
       // kid may delete their own wallet, which the app does as they leave the household. That can't
       // be tied to the leave itself, since a long history takes several batches, and deleting it

@@ -10,12 +10,15 @@ import com.thelaststudioonearth.sweephearts.auth.GoogleCredentialSignInProvider
 import com.thelaststudioonearth.sweephearts.auth.SignInProvider
 import com.thelaststudioonearth.sweephearts.data.DataErrors
 import com.thelaststudioonearth.sweephearts.data.connection.ConnectionMonitor
+import com.thelaststudioonearth.sweephearts.reminders.ReminderScheduler
+import com.thelaststudioonearth.sweephearts.reminders.WorkReminderScheduler
 import java.time.Clock
 
 /**
  * The dependencies shared across the app. Code reads dates and times only from [clock], so tests
  * can control "today", and reaches Firebase only through [auth] and [firestore], so tests can
- * point it at the emulators.
+ * point it at the emulators. [reminderScheduler] does nothing in tests, so they never set the
+ * emulator's real alarms.
  */
 class AppContainer(
     val clock: Clock,
@@ -24,6 +27,7 @@ class AppContainer(
     val signInProvider: SignInProvider,
     val connection: ConnectionMonitor,
     val dataErrors: DataErrors = DataErrors(),
+    val reminderScheduler: ReminderScheduler = ReminderScheduler.None,
 ) {
 
     companion object {
@@ -42,6 +46,7 @@ class AppContainer(
                 // The Google Services plugin generates this string from google-services.json.
                 signInProvider = GoogleCredentialSignInProvider(auth, context.getString(R.string.default_web_client_id)),
                 connection = ConnectionMonitor(context, auth, firestore),
+                reminderScheduler = WorkReminderScheduler(context),
             )
         }
     }

@@ -1,5 +1,12 @@
 package com.thelaststudioonearth.sweephearts
 
+import com.thelaststudioonearth.sweephearts.reminders.ReminderNotifications
+import com.thelaststudioonearth.sweephearts.data.reminders.RemindersRepository
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.os.Build
+import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -49,6 +56,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import com.thelaststudioonearth.sweephearts.ui.reminders.RemindersScreen
 import com.thelaststudioonearth.sweephearts.ui.kids.ParentWalletsViewModel
 import com.thelaststudioonearth.sweephearts.ui.chores.ChoresViewModel
 import com.thelaststudioonearth.sweephearts.ui.PullToRefreshArea
@@ -143,6 +151,9 @@ data object HouseholdRoute
 data object ChoreMakerRoute
 
 @Serializable
+data object RemindersRoute
+
+@Serializable
 data class ChoreDetailsRoute(val choreId: String)
 
 @Serializable
@@ -194,6 +205,23 @@ class MainActivity : ComponentActivity() {
 const val CHORES_REFRESH_TAG = "choresRefresh"
 const val SHOPPING_REFRESH_TAG = "shoppingRefresh"
 
+/**
+ * Asks to allow notifications when the person has a reminder on but this phone won't show it, such as
+ * a kid whose reminders a parent set up. Android stops offering the prompt after it's declined twice,
+ * so asking only when a reminder is waiting keeps those chances for when they matter.
+ */
+@Composable
+private fun AskForReminderNotificationsIfNeeded(viewer: HouseholdViewer) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(viewer.uid, viewer.householdIds) {
+        if (ReminderNotifications.canPost(context)) return@LaunchedEffect
+        val hasReminderOn = runCatching { RemindersRepository().remindersFor(viewer.uid, viewer.householdIds).any { it.enabled } }.getOrDefault(false)
+        if (hasReminderOn) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+}
+
 /** A kid's page with pull to refresh; the kid's pages share one set of listeners. */
 @Composable
 private fun KidRefreshArea(kidViewModel: KidViewModel, content: @Composable () -> Unit) {
@@ -205,6 +233,9 @@ private fun KidRefreshArea(kidViewModel: KidViewModel, content: @Composable () -
 @Composable
 private fun AppRoot(sessionViewModel: SessionViewModel = viewModel()) {
     val session by sessionViewModel.state.collectAsStateWithLifecycle()
+    // This phone's reminder alarms follow whoever is signed in, and clear when nobody is.
+    val signedInUid = (session as? SessionState.Ready)?.uid
+    LaunchedEffect(signedInUid, session is SessionState.SignedOut) { AppGraph.container.reminderScheduler.sync() }
     val connectionMonitor = AppGraph.container.connection
     val connection by connectionMonitor.status.collectAsStateWithLifecycle(initialValue = ConnectionStatus.Connecting)
     val dataErrors = AppGraph.container.dataErrors
@@ -274,6 +305,7 @@ private fun NoHouseholdFlow(viewer: HouseholdViewer, dataErrors: DataErrors, hou
  */
 @Composable
 private fun MainTabs(viewer: HouseholdViewer, currentHouseholdId: String, dataErrors: DataErrors, isOnline: Boolean) {
+    AskForReminderNotificationsIfNeeded(viewer)
     val householdViewModel: HouseholdViewModel = viewModel()
     LaunchedEffect(viewer.householdIds) { householdViewModel.showHouseholds(viewer.householdIds) }
     val households by householdViewModel.households.collectAsStateWithLifecycle()
@@ -375,6 +407,9 @@ private fun ParentTabs(
                         ChoresScreen(viewer, currentHouseholdId, onOpenCleanSweep = { year -> topLevelBackStack.add(CleanSweepRoute(year)) }, viewModel = choresViewModel)
                     }
                 }
+                entry<RemindersRoute> {
+                    RemindersScreen(viewer, currentHouseholdId)
+                }
                 entry<ChoreMakerRoute> {
                     ChoreMakerScreen(viewer, currentHouseholdId, onOpenChore = { topLevelBackStack.add(ChoreDetailsRoute(it)) })
                 }
@@ -397,6 +432,7 @@ private fun ParentTabs(
                         householdName = households.find { it.id == currentHouseholdId }?.name.orEmpty(),
                         onOpenHousehold = { topLevelBackStack.add(HouseholdRoute) },
                         onOpenChoreMaker = { topLevelBackStack.add(ChoreMakerRoute) },
+                        onOpenReminders = { topLevelBackStack.add(RemindersRoute) },
                         onOpenVacations = { topLevelBackStack.add(VacationsRoute) },
                         cleanSweeps = CleanSweepCalendar.openableYears(today).map { year ->
                             CleanSweepLink(year, if (CleanSweepCalendar.isSoFar(year, today)) "$year so far" else year.toString())
@@ -547,6 +583,7 @@ private fun KidTabs(
                         entry<KidToDoRoute> { KidRefreshArea(kidViewModel) { KidToDoScreen(viewer, currentHouseholdId, kidViewModel) } }
                         entry<KidWalletRoute> { KidRefreshArea(kidViewModel) { KidWalletScreen(viewer, currentHouseholdId, kidViewModel) } }
                         entry<KidMessagesRoute> { KidRefreshArea(kidViewModel) { KidMessagesScreen(viewer, currentHouseholdId, kidViewModel) } }
+                        entry<RemindersRoute> { RemindersScreen(viewer, currentHouseholdId) }
                         entry<SettingsRoute> {
                             val sessionViewModel: SessionViewModel = viewModel()
                             val account by sessionViewModel.account.collectAsStateWithLifecycle()
@@ -556,6 +593,7 @@ private fun KidTabs(
                                 viewer = viewer,
                                 householdName = households.find { it.id == currentHouseholdId }?.name.orEmpty(),
                                 onOpenHousehold = null,
+                                onOpenReminders = { backStack.add(RemindersRoute) },
                                 onLeaveHousehold = { householdViewModel.leave(currentHouseholdId, viewer) {} },
                                 onSignOut = { activity?.let(sessionViewModel::signOut) },
                                 onDeleteAccount = { activity?.let(sessionViewModel::deleteAccount) },

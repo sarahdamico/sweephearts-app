@@ -76,6 +76,7 @@ dependencies {
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.kotlinx.serialization.core)
     testImplementation(libs.androidx.core)
     testImplementation(libs.androidx.junit)
