@@ -1,7 +1,7 @@
 package com.thelaststudioonearth.sweephearts.settings
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.firebase.firestore.Source
+import com.thelaststudioonearth.sweephearts.BuildConfig
 import com.thelaststudioonearth.sweephearts.harness.FailureDiagnostics
 import com.thelaststudioonearth.sweephearts.harness.SweepHeartsTestRule
 import com.thelaststudioonearth.sweephearts.harness.TestUser
@@ -63,7 +64,8 @@ class SettingsTest {
         // The version isn't advertised on the page; it's in About, with the studio.
         compose.onNodeWithTag(APP_VERSION_TAG).assertDoesNotExist()
         compose.onNodeWithTag(ABOUT_TAG).performScrollTo().performClick()
-        compose.onNodeWithTag(APP_VERSION_TAG).assertTextContains("Version", substring = true)
+        // The version name alone, without the build number.
+        compose.onNodeWithTag(APP_VERSION_TAG).assertTextEquals("Version ${BuildConfig.VERSION_NAME}")
         compose.onNodeWithText("Made by thelaststudioonearth").assertIsDisplayed()
         compose.onNode(hasTestTag(STUDIO_LOGO_TAG) and hasContentDescription("thelaststudioonearth logo")).assertIsDisplayed()
         compose.onNodeWithText("Close").performClick()

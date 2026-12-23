@@ -2,7 +2,6 @@ package com.thelaststudioonearth.sweephearts.ui.settings
 
 import com.thelaststudioonearth.sweephearts.R
 import androidx.compose.ui.res.painterResource
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.Image
@@ -37,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.core.content.pm.PackageInfoCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -65,7 +63,7 @@ const val ABOUT_TAG = "about"
 /** The studio that makes SweepHearts, as the About dialog names it. */
 const val STUDIO_NAME = "thelaststudioonearth"
 const val STUDIO_LOGO_TAG = "studioLogo"
-private val STUDIO_LOGO_WIDTH = 168.dp
+private val STUDIO_LOGO_SIZE = 200.dp
 const val LEAVE_HOUSEHOLD_TAG = "leaveHousehold"
 const val OPEN_CHORE_MAKER_TAG = "openChoreMaker"
 const val OPEN_REMINDERS_TAG = "openReminders"
@@ -222,7 +220,7 @@ fun SettingsScreen(
                     Image(
                         painterResource(R.drawable.studio_logo),
                         contentDescription = "$STUDIO_NAME logo",
-                        modifier = Modifier.width(STUDIO_LOGO_WIDTH).testTag(STUDIO_LOGO_TAG),
+                        modifier = Modifier.size(STUDIO_LOGO_SIZE).testTag(STUDIO_LOGO_TAG),
                     )
                 }
             },
@@ -310,6 +308,6 @@ private fun appVersion(): String {
     val context = LocalContext.current
     return remember(context) {
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
-        "Version ${info.versionName} (${PackageInfoCompat.getLongVersionCode(info)})"
+        "Version ${info.versionName}"
     }
 }
