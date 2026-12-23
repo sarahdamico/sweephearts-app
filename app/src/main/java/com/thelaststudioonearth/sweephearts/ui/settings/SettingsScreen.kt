@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -63,7 +66,10 @@ const val ABOUT_TAG = "about"
 /** The studio that makes SweepHearts. Its logo in the About dialog is described by this name. */
 const val STUDIO_NAME = "thelaststudioonearth"
 const val STUDIO_LOGO_TAG = "studioLogo"
-private val STUDIO_LOGO_SIZE = 200.dp
+// The logo image is square, but the drawing fills only its middle half vertically, with transparent
+// space above and below. It's drawn at full size inside a shorter frame that clips that space.
+private val STUDIO_LOGO_SIZE = 176.dp
+private val STUDIO_LOGO_FRAME_HEIGHT = 104.dp
 const val LEAVE_HOUSEHOLD_TAG = "leaveHousehold"
 const val OPEN_CHORE_MAKER_TAG = "openChoreMaker"
 const val OPEN_REMINDERS_TAG = "openReminders"
@@ -216,11 +222,13 @@ fun SettingsScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     Text(appVersion(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag(APP_VERSION_TAG))
                     Spacer(Modifier.height(16.dp))
-                    Image(
-                        painterResource(R.drawable.studio_logo),
-                        contentDescription = "$STUDIO_NAME logo",
-                        modifier = Modifier.size(STUDIO_LOGO_SIZE).testTag(STUDIO_LOGO_TAG),
-                    )
+                    Box(Modifier.size(STUDIO_LOGO_SIZE, STUDIO_LOGO_FRAME_HEIGHT).clipToBounds(), contentAlignment = Alignment.Center) {
+                        Image(
+                            painterResource(R.drawable.studio_logo),
+                            contentDescription = "$STUDIO_NAME logo",
+                            modifier = Modifier.requiredSize(STUDIO_LOGO_SIZE).testTag(STUDIO_LOGO_TAG),
+                        )
+                    }
                 }
             },
             confirmButton = { TextButton(onClick = { showingAbout = false }) { Text("Close") } },
