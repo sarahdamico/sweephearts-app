@@ -41,6 +41,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Duration
+import com.thelaststudioonearth.sweephearts.harness.press
 
 @RunWith(AndroidJUnit4::class)
 class KidsTest {
@@ -87,7 +88,7 @@ class KidsTest {
         compose.waitFor(hasText("Join a household"))
         compose.onNodeWithText("Join a household").performScrollTo().performClick()
         compose.onNodeWithTag(INVITE_CODE_FIELD_TAG).performTextReplacement("K7P29X")
-        compose.onNodeWithText("Join").performScrollTo().performClick()
+        compose.onNodeWithText("Join").performScrollTo().press()
 
         compose.waitFor(isTab("To do"))
         compose.onNodeWithTag(KID_TO_DO_TAG).assertIsDisplayed()

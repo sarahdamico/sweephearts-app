@@ -50,6 +50,11 @@ android {
     }
 }
 
+// UiTestStyleTest reads the UI test sources, so a change to them has to rerun the unit tests.
+tasks.withType<Test>().configureEach {
+    inputs.dir("src/androidTest").withPropertyName("uiTestSources").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(platform(libs.firebase.bom))

@@ -55,6 +55,7 @@ import com.thelaststudioonearth.sweephearts.ui.shopping.CONFIRM_ADD_ITEM_TAG
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import com.thelaststudioonearth.sweephearts.harness.press
 
 @RunWith(AndroidJUnit4::class)
 class ShoppingTripsTest {
@@ -146,7 +147,7 @@ class ShoppingTripsTest {
 
         compose.onNodeWithTag(ADD_ITEM_BUTTON_TAG).assertIsEnabled().performClick()
         compose.onNodeWithTag(ADD_ITEM_FIELD_TAG).performTextReplacement("Coffee")
-        compose.onNodeWithTag(CONFIRM_ADD_ITEM_TAG).performClick()
+        compose.onNodeWithTag(CONFIRM_ADD_ITEM_TAG).press()
 
         compose.waitFor(hasTestTag(shoppingItemTag("Coffee")))
         val itemsMikeSees = await(mike.firestore.collection("households/home/shoppingItems").get(Source.SERVER)).documents

@@ -46,6 +46,7 @@ import com.thelaststudioonearth.sweephearts.ui.shopping.STORE_NAME_FIELD_TAG
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import com.thelaststudioonearth.sweephearts.harness.press
 
 @RunWith(AndroidJUnit4::class)
 class ShoppingListsTest {
@@ -107,7 +108,7 @@ class ShoppingListsTest {
         compose.onNodeWithTag(STORE_FILTER_TAG).performClick()
         compose.onNodeWithTag(ADD_STORE_TAG).performClick()
         compose.onNodeWithTag(STORE_NAME_FIELD_TAG).performTextReplacement("Target")
-        compose.onNodeWithText("Save store").performClick()
+        compose.onNodeWithText("Save store").press()
 
         compose.waitFor(hasTestTag(storeGroupTag("Target")))
         compose.pickOption(STORE_FILTER_TAG, "Target")
@@ -128,7 +129,7 @@ class ShoppingListsTest {
         compose.onNodeWithTag(ADD_ITEM_BUTTON_TAG).performClick()
         compose.onNodeWithTag(ADD_ITEM_STORE_PICKER_TAG).assertTextEquals("Store", "Costco")
         compose.onNodeWithTag(ADD_ITEM_FIELD_TAG).performTextReplacement("Eggs")
-        compose.onNodeWithTag(CONFIRM_ADD_ITEM_TAG).performClick()
+        compose.onNodeWithTag(CONFIRM_ADD_ITEM_TAG).press()
         compose.waitForGone(hasTestTag(ADD_ITEM_FIELD_TAG))
 
         compose.waitFor(hasTestTag(shoppingItemTag("Eggs")))
@@ -242,7 +243,7 @@ class ShoppingListsTest {
     private fun addItem(name: String) {
         compose.onNodeWithTag(ADD_ITEM_BUTTON_TAG).performClick()
         compose.onNodeWithTag(ADD_ITEM_FIELD_TAG).performTextReplacement(name)
-        compose.onNodeWithTag(CONFIRM_ADD_ITEM_TAG).performClick()
+        compose.onNodeWithTag(CONFIRM_ADD_ITEM_TAG).press()
         compose.waitForGone(hasTestTag(ADD_ITEM_FIELD_TAG))
     }
 

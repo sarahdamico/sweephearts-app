@@ -47,6 +47,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
+import com.thelaststudioonearth.sweephearts.harness.press
 
 @RunWith(AndroidJUnit4::class)
 class KidReviewsTest {
@@ -74,7 +75,7 @@ class KidReviewsTest {
         compose.waitFor(hasTestTag(kidChoreCheckboxTag("Feed the cat")))
         compose.onNodeWithTag(kidChoreCheckboxTag("Feed the cat")).performClick()
         compose.onNodeWithTag(SEND_COMMENT_FIELD_TAG).performTextReplacement("Fed her twice")
-        compose.onNodeWithTag(SEND_FOR_REVIEW_TAG).performClick()
+        compose.onNodeWithTag(SEND_FOR_REVIEW_TAG).press()
 
         compose.waitFor(hasTestTag(kidChoreTag("Feed the cat")) and hasText("Pending", substring = true))
         compose.onNodeWithTag(kidChoreCheckboxTag("Feed the cat")).assertIsNotEnabled()
@@ -100,7 +101,7 @@ class KidReviewsTest {
         compose.waitFor(hasTestTag(approveTag("Feed the cat")))
         compose.onNodeWithTag(approveTag("Feed the cat")).performClick()
         compose.onNodeWithTag(DECISION_COMMENT_FIELD_TAG).performTextReplacement("Great job")
-        compose.onNodeWithTag(CONFIRM_DECISION_TAG).performClick()
+        compose.onNodeWithTag(CONFIRM_DECISION_TAG).press()
 
         compose.waitFor(hasTestTag(messageTag("Feed the cat")) and hasAnyDescendant(hasText("Approved by Sarah", substring = true)))
         compose.waitForGone(centerTabShowsDot())
@@ -131,7 +132,7 @@ class KidReviewsTest {
         compose.waitFor(hasTestTag(denyTag("Feed the cat")))
         compose.onNodeWithTag(denyTag("Feed the cat")).performClick()
         compose.onNodeWithTag(DECISION_COMMENT_FIELD_TAG).performTextReplacement("The bowl is still empty")
-        compose.onNodeWithTag(CONFIRM_DECISION_TAG).performClick()
+        compose.onNodeWithTag(CONFIRM_DECISION_TAG).press()
 
         compose.waitFor(hasTestTag(messageTag("Feed the cat")) and hasAnyDescendant(hasText("Denied by Sarah", substring = true)))
         assertEquals("denied", read(app.firestore, "households/home/submissions/sent").getString("status"))
