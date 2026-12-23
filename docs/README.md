@@ -8,6 +8,7 @@
 | [features/chore-maker.md](features/chore-maker.md) | Chore Maker: room groups, create/edit form, schedules, chore details and history, deleting chores and rooms |
 | [features/chores.md](features/chores.md) | The Chores tab: filters, layout, swipe actions (backdate / push / skip / due now), next due date, history rules |
 | [features/reminders.md](features/reminders.md) | Chore reminders: notifications at chosen times about chosen people's chores, set up for yourself or your kids, scheduled on each phone |
+| [features/welcome-tour.md](features/welcome-tour.md) | The welcome tour: a guided overlay for parents and kids on first launch, replayable from Settings |
 | [features/history.md](features/history.md) | The History tab: a week dashboard of counts, done by day, who did what, and each day's activity |
 | [features/settings.md](features/settings.md) | The Settings tab: your name, household entry point, sign out, delete account |
 | [features/shopping.md](features/shopping.md) | The Shopping tab: store lists, store chips, manual ordering, duplicates, shopping trips and the one-shopper lock |

@@ -22,6 +22,7 @@ import java.time.Clock
  * can control "today", and reaches Firebase only through [auth] and [firestore], so tests can
  * point it at the emulators. [phonePreferences] starts empty in tests, so no test sees another's,
  * and [reminderScheduler] does nothing in tests, so they never set the emulator's real alarms.
+ * [showsWelcomeTour] is off in tests, so the tour doesn't cover every test's first screen.
  */
 class AppContainer(
     val clock: Clock,
@@ -32,6 +33,7 @@ class AppContainer(
     val dataErrors: DataErrors = DataErrors(),
     val phonePreferences: PhonePreferences = MemoryPhonePreferences(),
     val reminderScheduler: ReminderScheduler = ReminderScheduler.None,
+    val showsWelcomeTour: Boolean = false,
 ) {
 
     companion object {
@@ -52,6 +54,7 @@ class AppContainer(
                 connection = ConnectionMonitor(context, auth, firestore),
                 phonePreferences = SharedPhonePreferences(context),
                 reminderScheduler = WorkReminderScheduler(context),
+                showsWelcomeTour = true,
             )
         }
     }

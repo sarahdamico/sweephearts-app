@@ -55,6 +55,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import com.thelaststudioonearth.sweephearts.ui.tour.HOUSEHOLD_TARGET
+import com.thelaststudioonearth.sweephearts.ui.tour.tourTarget
 
 const val CONFIRM_SIGN_OUT_TAG = "confirmSignOut"
 const val CONFIRM_DELETE_ACCOUNT_TAG = "confirmDeleteAccount"
@@ -73,6 +75,7 @@ private val STUDIO_LOGO_FRAME_HEIGHT = 104.dp
 const val LEAVE_HOUSEHOLD_TAG = "leaveHousehold"
 const val OPEN_CHORE_MAKER_TAG = "openChoreMaker"
 const val OPEN_REMINDERS_TAG = "openReminders"
+const val SHOW_TOUR_TAG = "showTour"
 
 fun openCleanSweepTag(year: Int) = "openCleanSweep:$year"
 
@@ -129,6 +132,7 @@ fun SettingsScreen(
     accountErrorMessage: String?,
     onOpenChoreMaker: (() -> Unit)? = null,
     onOpenReminders: (() -> Unit)? = null,
+    onShowTour: (() -> Unit)? = null,
     onOpenVacations: (() -> Unit)? = null,
     cleanSweeps: List<CleanSweepLink> = emptyList(),
     onOpenCleanSweep: (year: Int) -> Unit = {},
@@ -158,11 +162,17 @@ fun SettingsScreen(
                     TextButton(onClick = onOpenReminders, modifier = Modifier.testTag(OPEN_REMINDERS_TAG)) { Text("Open") }
                 }
             }
+            if (onShowTour != null) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingRow(title = "Welcome tour", value = "A quick look around the app") {
+                    TextButton(onClick = onShowTour, modifier = Modifier.testTag(SHOW_TOUR_TAG)) { Text("Show") }
+                }
+            }
         }
 
         SectionLabel("Household")
         SweepCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-            SettingRow(title = "Current household", value = householdName) {
+            SettingRow(title = "Current household", value = householdName, modifier = Modifier.tourTarget(HOUSEHOLD_TARGET)) {
                 when {
                     onOpenHousehold != null -> TextButton(onClick = onOpenHousehold) { Text("Open household") }
                     onLeaveHousehold != null -> TextButton(onClick = { confirmingLeave = true }, enabled = canWrite, modifier = Modifier.testTag(LEAVE_HOUSEHOLD_TAG)) {
@@ -300,8 +310,8 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingRow(title: String, value: String?, action: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun SettingRow(title: String, value: String?, modifier: Modifier = Modifier, action: @Composable () -> Unit) {
+    Row(modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             if (value != null) Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

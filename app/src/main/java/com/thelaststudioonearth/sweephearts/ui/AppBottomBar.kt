@@ -20,6 +20,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import com.thelaststudioonearth.sweephearts.ui.tour.tabTarget
+import com.thelaststudioonearth.sweephearts.ui.tour.tourTarget
 
 const val CENTER_TAB_TAG = "centerTab"
 
@@ -89,7 +91,7 @@ private fun RowScope.TabItem(tab: BottomBarTab, modifier: Modifier = Modifier, a
             }
         },
         label = { Text(tab.label) },
-        modifier = modifier.semantics { if (tab.showsDot) stateDescription = SOMETHING_NEW },
+        modifier = modifier.tourTarget(tabTarget(tab.label)).semantics { if (tab.showsDot) stateDescription = SOMETHING_NEW },
     )
 }
 

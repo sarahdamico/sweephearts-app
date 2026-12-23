@@ -112,6 +112,15 @@ import com.thelaststudioonearth.sweephearts.ui.vacations.VacationSetupScreen
 import com.thelaststudioonearth.sweephearts.ui.vacations.VacationsScreen
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
+import com.thelaststudioonearth.sweephearts.ui.tour.TourTargets
+import com.thelaststudioonearth.sweephearts.ui.tour.LocalTourTargets
+import com.thelaststudioonearth.sweephearts.ui.tour.TourOverlay
+import com.thelaststudioonearth.sweephearts.ui.tour.parentTour
+import com.thelaststudioonearth.sweephearts.ui.tour.kidTour
+import com.thelaststudioonearth.sweephearts.ui.tour.PARENT_TOUR_SEEN_KEY
+import com.thelaststudioonearth.sweephearts.ui.tour.KID_TOUR_SEEN_KEY
+import com.thelaststudioonearth.sweephearts.ui.tour.KID_SETTINGS_TARGET
+import com.thelaststudioonearth.sweephearts.ui.tour.tourTarget
 
 @Serializable
 sealed interface TopLevelRoute {
@@ -361,6 +370,18 @@ private fun ParentTabs(
         return
     }
 
+    // The welcome tour shows once per person on this phone, and Settings can replay it.
+    val tourTargets = remember { TourTargets() }
+    val phonePreferences = AppGraph.container.phonePreferences
+    var touring by rememberSaveable(viewer.uid) {
+        mutableStateOf(AppGraph.container.showsWelcomeTour && phonePreferences.get(viewer.uid, PARENT_TOUR_SEEN_KEY) == null)
+    }
+    fun showTour() {
+        topLevelBackStack.addTopLevel(ChoreRoute)
+        touring = true
+    }
+    CompositionLocalProvider(LocalTourTargets provides tourTargets) {
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         bottomBar = {
@@ -433,6 +454,7 @@ private fun ParentTabs(
                         onOpenHousehold = { topLevelBackStack.add(HouseholdRoute) },
                         onOpenChoreMaker = { topLevelBackStack.add(ChoreMakerRoute) },
                         onOpenReminders = { topLevelBackStack.add(RemindersRoute) },
+                        onShowTour = ::showTour,
                         onOpenVacations = { topLevelBackStack.add(VacationsRoute) },
                         cleanSweeps = CleanSweepCalendar.openableYears(today).map { year ->
                             CleanSweepLink(year, if (CleanSweepCalendar.isSoFar(year, today)) "$year so far" else year.toString())
@@ -502,6 +524,24 @@ private fun ParentTabs(
         }
         }
     }
+    if (touring) {
+        TourOverlay(
+            steps = parentTour(
+                hasKids = hasKids,
+                showChores = { topLevelBackStack.addTopLevel(ChoreRoute) },
+                showHistory = { topLevelBackStack.addTopLevel(HistoryRoute) },
+                showShopping = { topLevelBackStack.addTopLevel(ShoppingRoute) },
+                showSettings = { topLevelBackStack.addTopLevel(SettingsRoute) },
+            ),
+            onFinish = {
+                phonePreferences.set(viewer.uid, PARENT_TOUR_SEEN_KEY, "seen")
+                touring = false
+                topLevelBackStack.addTopLevel(ChoreRoute)
+            },
+        )
+    }
+    }
+    }
 }
 
 @Composable
@@ -554,6 +594,18 @@ private fun KidTabs(
     fun tab(label: String, icon: ImageVector, route: Any, showsDot: Boolean = false) =
         BottomBarTab(label, icon, selected = backStack.topLevelKey == route, showsDot = showsDot) { backStack.addTopLevel(route) }
 
+    // The welcome tour shows once per person on this phone, and Settings can replay it.
+    val tourTargets = remember { TourTargets() }
+    val phonePreferences = AppGraph.container.phonePreferences
+    var touring by rememberSaveable(viewer.uid) {
+        mutableStateOf(AppGraph.container.showsWelcomeTour && phonePreferences.get(viewer.uid, KID_TOUR_SEEN_KEY) == null)
+    }
+    fun showTour() {
+        backStack.addTopLevel(KidToDoRoute)
+        touring = true
+    }
+    CompositionLocalProvider(LocalTourTargets provides tourTargets) {
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         bottomBar = {
@@ -571,7 +623,7 @@ private fun KidTabs(
                 Box(Modifier.weight(1f)) {
                     HouseholdSwitcherBar(households, currentHouseholdId, enabled = isOnline, onSwitch = { householdViewModel.switchTo(it, viewer) })
                 }
-                IconButton(onClick = { backStack.add(SettingsRoute) }, modifier = Modifier.testTag(KID_SETTINGS_TAG)) {
+                IconButton(onClick = { backStack.add(SettingsRoute) }, modifier = Modifier.tourTarget(KID_SETTINGS_TARGET).testTag(KID_SETTINGS_TAG)) {
                     Icon(Icons.Rounded.Settings, contentDescription = "Settings")
                 }
             }
@@ -594,6 +646,7 @@ private fun KidTabs(
                                 householdName = households.find { it.id == currentHouseholdId }?.name.orEmpty(),
                                 onOpenHousehold = null,
                                 onOpenReminders = { backStack.add(RemindersRoute) },
+                                onShowTour = ::showTour,
                                 onLeaveHousehold = { householdViewModel.leave(currentHouseholdId, viewer) {} },
                                 onSignOut = { activity?.let(sessionViewModel::signOut) },
                                 onDeleteAccount = { activity?.let(sessionViewModel::deleteAccount) },
@@ -606,6 +659,22 @@ private fun KidTabs(
                 )
             }
         }
+    }
+    if (touring) {
+        TourOverlay(
+            steps = kidTour(
+                showToDo = { backStack.addTopLevel(KidToDoRoute) },
+                showMessages = { backStack.addTopLevel(KidMessagesRoute) },
+                showWallet = { backStack.addTopLevel(KidWalletRoute) },
+            ),
+            onFinish = {
+                phonePreferences.set(viewer.uid, KID_TOUR_SEEN_KEY, "seen")
+                touring = false
+                backStack.addTopLevel(KidToDoRoute)
+            },
+        )
+    }
+    }
     }
 }
 
