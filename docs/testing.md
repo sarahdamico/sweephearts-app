@@ -42,11 +42,11 @@ it, plus end-to-end UI tests that drive the real app the way a person would.
   "can't connect" states and disabled controls.
 - **CI's emulator has a small screen** (the default device), while a local Pixel 7 emulator has a
   large one. Code that passes locally can still hide a button below the fold on CI.
-- **Tap buttons the way a person can see them.** After typing, the keyboard stays open and can cover
-  a button, so a plain `performClick()` lands on the keyboard. Use `performScrollTo().performClick()`
-  for buttons below a text field, and keep screens with text fields scrollable. Right after typing in
-  a form that makes room for the keyboard, use `press()` instead of `performClick()`: the form moves
-  while the keyboard slides in, and a touch during the move can miss.
+- **Press buttons right after typing with `press()`.** The keyboard is still sliding in then, and the
+  screen moves to make room for it, so a touch can miss or land on the keyboard; `press()` uses the
+  button's click action instead. `UiTestStyleTest` fails if a test touches a button on the line right
+  after `performTextReplacement`. Elsewhere, use `performScrollTo().performClick()` for buttons below a
+  text field, and keep screens with text fields scrollable.
 - **Scroll lists to their rows.** A lazy list only creates the rows on screen, so on CI's small
   screen a row further down doesn't exist yet. Find list rows with `waitForInList(matcher)`, and
   check their order with `assertInListOrder(...)` rather than comparing positions on screen.

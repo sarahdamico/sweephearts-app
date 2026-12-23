@@ -44,6 +44,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Duration
+import com.thelaststudioonearth.sweephearts.harness.press
 
 @RunWith(AndroidJUnit4::class)
 class HouseholdsTest {
@@ -66,7 +67,7 @@ class HouseholdsTest {
         compose.waitFor(hasText("Start a new household"))
         compose.onNodeWithText("Start a new household").performScrollTo().performClick()
         compose.onNodeWithTag(HOUSEHOLD_NAME_FIELD_TAG).performTextReplacement("  Home ")
-        compose.onNodeWithText("Start household").performScrollTo().performClick()
+        compose.onNodeWithText("Start household").performScrollTo().press()
 
         compose.waitFor(isTab("Chores"))
         val user = read(app.firestore, "users/$sarah")
@@ -123,7 +124,7 @@ class HouseholdsTest {
         compose.waitFor(hasText("Join a household"))
         compose.onNodeWithText("Join a household").performScrollTo().performClick()
         compose.onNodeWithTag(INVITE_CODE_FIELD_TAG).performTextReplacement("k7p 29x")
-        compose.onNodeWithText("Join").performScrollTo().performClick()
+        compose.onNodeWithText("Join").performScrollTo().press()
 
         compose.waitFor(isTab("Chores"))
         openHouseholdPage()
@@ -146,7 +147,7 @@ class HouseholdsTest {
         compose.waitFor(hasText("Join a household"))
         compose.onNodeWithText("Join a household").performScrollTo().performClick()
         compose.onNodeWithTag(INVITE_CODE_FIELD_TAG).performTextReplacement("K7P-29X")
-        compose.onNodeWithText("Join").performScrollTo().performClick()
+        compose.onNodeWithText("Join").performScrollTo().press()
 
         compose.waitFor(hasText(HouseholdViewModel.EXPIRED_OR_UNKNOWN))
         compose.onNodeWithTag(INVITE_CODE_FIELD_TAG).assertIsDisplayed()
@@ -162,7 +163,7 @@ class HouseholdsTest {
         compose.waitFor(hasText("Join a household"))
         compose.onNodeWithText("Join a household").performScrollTo().performClick()
         compose.onNodeWithTag(INVITE_CODE_FIELD_TAG).performTextReplacement("ZZZ-ZZZ")
-        compose.onNodeWithText("Join").performScrollTo().performClick()
+        compose.onNodeWithText("Join").performScrollTo().press()
 
         compose.waitFor(hasText(HouseholdViewModel.EXPIRED_OR_UNKNOWN))
     }
@@ -222,7 +223,7 @@ class HouseholdsTest {
 
         compose.onNodeWithText("Rename").performScrollTo().performClick()
         compose.onNodeWithTag(HOUSEHOLD_NAME_FIELD_TAG).performTextReplacement("The Smiths")
-        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("Save").press()
 
         compose.waitFor(hasText("The Smiths"))
         assertEquals("The Smiths", read(mike.firestore, "households/home").getString("name"))

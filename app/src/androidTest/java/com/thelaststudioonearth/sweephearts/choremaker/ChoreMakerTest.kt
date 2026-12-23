@@ -181,7 +181,7 @@ class ChoreMakerTest {
         createChore("Wipe counters") {
             compose.pickOption(ROOM_PICKER_TAG, "+ New room")
             compose.onNodeWithTag(ROOM_NAME_FIELD_TAG).performTextReplacement("Kitchen")
-            compose.onNodeWithText("Save room").performClick()
+            compose.onNodeWithText("Save room").press()
             compose.waitFor(hasTestTag(ROOM_PICKER_TAG) and hasText("Kitchen"))
         }
 
@@ -236,7 +236,7 @@ class ChoreMakerTest {
         compose.onNodeWithTag(roomMenuTag("Kitchen")).performClick()
         compose.onNodeWithText("Rename").performClick()
         compose.onNodeWithTag(ROOM_NAME_FIELD_TAG).performTextReplacement("Galley")
-        compose.onNodeWithText("Save room").performClick()
+        compose.onNodeWithText("Save room").press()
         compose.waitFor(hasTestTag(roomMenuTag("Galley")))
 
         compose.onNodeWithTag(roomMenuTag("Galley")).performClick()

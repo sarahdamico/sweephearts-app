@@ -33,6 +33,7 @@ import androidx.compose.ui.test.hasContentDescription
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import com.thelaststudioonearth.sweephearts.harness.press
 
 @RunWith(AndroidJUnit4::class)
 class SettingsTest {
@@ -87,7 +88,7 @@ class SettingsTest {
 
         compose.onNodeWithTag(CHANGE_NAME_TAG).performClick()
         compose.onNodeWithTag(SETTINGS_NAME_FIELD_TAG).performTextReplacement("  Sare ")
-        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("Save").press()
 
         compose.waitFor(hasText("Sare"))
         await(app.firestore.waitForPendingWrites())
@@ -107,7 +108,7 @@ class SettingsTest {
 
         compose.onNodeWithTag(CHANGE_NAME_TAG).performClick()
         compose.onNodeWithTag(SETTINGS_NAME_FIELD_TAG).performTextReplacement(" ")
-        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("Save").press()
 
         compose.onNodeWithText("Enter your name.").assertIsDisplayed()
     }

@@ -68,7 +68,7 @@ class SignInAndNameTest {
         compose.onNodeWithText("Sign in with Google").performClick()
         compose.waitFor(hasTestTag(NAME_FIELD_TAG))
         compose.onNodeWithTag(NAME_FIELD_TAG).performTextReplacement("  Sare  ")
-        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.onNodeWithText("Save").performScrollTo().press()
 
         compose.waitFor(hasText("Set up your household"))
         val profile = await(app.firestore.document("users/${currentUid()}").get(Source.SERVER))
