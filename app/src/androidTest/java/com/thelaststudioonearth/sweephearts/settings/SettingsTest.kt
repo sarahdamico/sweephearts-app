@@ -1,7 +1,7 @@
 package com.thelaststudioonearth.sweephearts.settings
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.firebase.firestore.Source
+import com.thelaststudioonearth.sweephearts.BuildConfig
 import com.thelaststudioonearth.sweephearts.harness.FailureDiagnostics
 import com.thelaststudioonearth.sweephearts.harness.SweepHeartsTestRule
 import com.thelaststudioonearth.sweephearts.harness.TestUser
@@ -60,11 +61,13 @@ class SettingsTest {
         compose.onNodeWithText("Sarah").assertIsDisplayed()
         // Once in the household switcher above the tabs, once as Settings' household.
         assertEquals(2, compose.onAllNodesWithText("Home").fetchSemanticsNodes().size)
-        // The version isn't advertised on the page; it's in About, with the studio.
+        // The version isn't advertised on the page; it's in About, with the studio's logo.
         compose.onNodeWithTag(APP_VERSION_TAG).assertDoesNotExist()
         compose.onNodeWithTag(ABOUT_TAG).performScrollTo().performClick()
-        compose.onNodeWithTag(APP_VERSION_TAG).assertTextContains("Version", substring = true)
-        compose.onNodeWithText("Made by thelaststudioonearth").assertIsDisplayed()
+        // The version name alone, without the build number.
+        compose.onNodeWithTag(APP_VERSION_TAG).assertTextEquals("Version ${BuildConfig.VERSION_NAME}")
+        // The logo carries the studio's name, so there's no separate "Made by" line.
+        compose.onNodeWithText("Made by", substring = true).assertDoesNotExist()
         compose.onNode(hasTestTag(STUDIO_LOGO_TAG) and hasContentDescription("thelaststudioonearth logo")).assertIsDisplayed()
         compose.onNodeWithText("Close").performClick()
         for (gone in listOf("Completed Chores", "Store Management", "Make Rooms", "Make Stores", "Pair Code", "Test Firebase Connection")) {

@@ -38,20 +38,28 @@ private fun SemanticsNodeInteraction.scrollIntoViewIfScrollable(): SemanticsNode
 /**
  * Types [date] into an open Material date picker in its text-entry mode, as MMDDYYYY digits, which
  * is the US format the test emulator uses. The field is found by Material's "Date" label, because
- * the picker can open over a form that is itself a dialog with text fields.
+ * the picker can open over a form that is itself a dialog with text fields. It waits for the field,
+ * because the picker can still be switching to text entry when this is called.
  */
 fun ComposeTestRule.typeIntoDatePicker(date: LocalDate) {
-    onNode(hasSetTextAction() and hasText(DATE_FIELD_LABEL) and hasAnyAncestor(isDialog())).performTextReplacement(digitsOf(date))
+    val dateField = hasSetTextAction() and hasText(DATE_FIELD_LABEL) and hasAnyAncestor(isDialog())
+    waitFor(dateField)
+    onNode(dateField).performTextReplacement(digitsOf(date))
 }
 
 /**
  * Types [start] and [end] into an open Material date range picker in its text-entry mode. The
  * fields are found by Material's "Start date" and "End date" labels. Both are cleared first,
- * because the picker refuses a start typed after the end it already has.
+ * because the picker refuses a start typed after the end it already has. Like [typeIntoDatePicker],
+ * it waits for the fields to appear.
  */
 fun ComposeTestRule.typeIntoDateRangePicker(start: LocalDate, end: LocalDate) {
-    val startField = onNode(hasSetTextAction() and hasText(START_DATE_FIELD_LABEL) and hasAnyAncestor(isDialog()))
-    val endField = onNode(hasSetTextAction() and hasText(END_DATE_FIELD_LABEL) and hasAnyAncestor(isDialog()))
+    val startMatcher = hasSetTextAction() and hasText(START_DATE_FIELD_LABEL) and hasAnyAncestor(isDialog())
+    val endMatcher = hasSetTextAction() and hasText(END_DATE_FIELD_LABEL) and hasAnyAncestor(isDialog())
+    waitFor(startMatcher)
+    waitFor(endMatcher)
+    val startField = onNode(startMatcher)
+    val endField = onNode(endMatcher)
     endField.performTextReplacement("")
     startField.performTextReplacement("")
     startField.performTextReplacement(digitsOf(start))

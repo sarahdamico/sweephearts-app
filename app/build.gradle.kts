@@ -15,8 +15,10 @@ android {
         applicationId = "com.thelaststudioonearth.sweephearts"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        // Raise both for every build that goes on phones. Stay below 1.0 until the app is ready for
+        // production.
+        versionCode = 6
+        versionName = "0.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -34,6 +36,7 @@ android {
         create("beta") {
             initWith(getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
+            versionNameSuffix = " beta"
             matchingFallbacks += listOf("release")
         }
     }

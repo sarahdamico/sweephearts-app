@@ -2,7 +2,6 @@ package com.thelaststudioonearth.sweephearts.ui.settings
 
 import com.thelaststudioonearth.sweephearts.R
 import androidx.compose.ui.res.painterResource
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.Image
@@ -11,6 +10,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.core.content.pm.PackageInfoCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -62,10 +63,13 @@ const val CHANGE_NAME_TAG = "changeName"
 const val APP_VERSION_TAG = "appVersion"
 const val ABOUT_TAG = "about"
 
-/** The studio that makes SweepHearts, as the About dialog names it. */
+/** The studio that makes SweepHearts. Its logo in the About dialog is described by this name. */
 const val STUDIO_NAME = "thelaststudioonearth"
 const val STUDIO_LOGO_TAG = "studioLogo"
-private val STUDIO_LOGO_WIDTH = 168.dp
+// The logo image is square, but the drawing fills only its middle half vertically, with transparent
+// space above and below. It's drawn at full size inside a shorter frame that clips that space.
+private val STUDIO_LOGO_SIZE = 176.dp
+private val STUDIO_LOGO_FRAME_HEIGHT = 104.dp
 const val LEAVE_HOUSEHOLD_TAG = "leaveHousehold"
 const val OPEN_CHORE_MAKER_TAG = "openChoreMaker"
 const val OPEN_REMINDERS_TAG = "openReminders"
@@ -217,13 +221,14 @@ fun SettingsScreen(
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     Text(appVersion(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag(APP_VERSION_TAG))
-                    Text("Made by $STUDIO_NAME", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(16.dp))
-                    Image(
-                        painterResource(R.drawable.studio_logo),
-                        contentDescription = "$STUDIO_NAME logo",
-                        modifier = Modifier.width(STUDIO_LOGO_WIDTH).testTag(STUDIO_LOGO_TAG),
-                    )
+                    Box(Modifier.size(STUDIO_LOGO_SIZE, STUDIO_LOGO_FRAME_HEIGHT).clipToBounds(), contentAlignment = Alignment.Center) {
+                        Image(
+                            painterResource(R.drawable.studio_logo),
+                            contentDescription = "$STUDIO_NAME logo",
+                            modifier = Modifier.requiredSize(STUDIO_LOGO_SIZE).testTag(STUDIO_LOGO_TAG),
+                        )
+                    }
                 }
             },
             confirmButton = { TextButton(onClick = { showingAbout = false }) { Text("Close") } },
@@ -310,6 +315,6 @@ private fun appVersion(): String {
     val context = LocalContext.current
     return remember(context) {
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
-        "Version ${info.versionName} (${PackageInfoCompat.getLongVersionCode(info)})"
+        "Version ${info.versionName}"
     }
 }
