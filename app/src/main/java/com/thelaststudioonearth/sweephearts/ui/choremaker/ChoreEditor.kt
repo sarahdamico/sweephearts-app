@@ -29,6 +29,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -76,6 +78,8 @@ const val DUE_DATE_TEXT_TAG = "dueDateText"
 const val CHANGE_DUE_DATE_TAG = "changeDueDate"
 const val SAVE_CHORE_TAG = "saveChore"
 const val CONFIRM_DELETE_CHORE_TAG = "confirmDeleteChore"
+const val EDITOR_DELETE_CHORE_TAG = "editorDeleteChore"
+const val ONE_TIME_NOTE_TAG = "oneTimeNote"
 
 fun vacationQuestionTag(vacationName: String) = "vacationQuestion:$vacationName"
 
@@ -85,7 +89,12 @@ private const val ANYONE_OPTION = "Anyone"
 private const val MAX_AMOUNT_LENGTH = 7
 private const val CHOOSE_OPTION = "Choose"
 
-/** The Chore Maker's create and edit form, shown full screen. */
+/**
+ * The Chore Maker's create and edit form, shown full screen. Given [onDelete], it also offers Delete,
+ * after a confirmation. [fromChoreMaker] is for the Chore Maker, which lists only chores that repeat:
+ * a new chore starts as every 7 days, and choosing One-time notes that the chore shows on the Chores
+ * tab instead.
+ */
 @Composable
 fun ChoreEditorDialog(
     existing: HouseholdChore?,
@@ -98,11 +107,13 @@ fun ChoreEditorDialog(
     onAddRoom: (String, (String) -> Unit) -> Unit,
     onSave: (form: ChoreForm, vacationAnswers: Map<String, VacationChoice>) -> Unit,
     onDismiss: () -> Unit,
+    onDelete: (() -> Unit)? = null,
+    fromChoreMaker: Boolean = false,
 ) {
     var form by remember(existing?.id) {
         mutableStateOf(
             existing?.let { chore -> ChoreForm.editing(chore, assigneeIsKid = members.any { it.uid == chore.assignedTo && it.role == MemberRole.Kid }) }
-                ?: ChoreForm.new(today),
+                ?: ChoreForm.new(today, repeatsWeekly = fromChoreMaker),
         )
     }
     val vacationAnswers = remember(existing?.id) {
@@ -112,6 +123,7 @@ fun ChoreEditorDialog(
     }
     var addingRoom by remember { mutableStateOf(false) }
     var pickingDate by remember { mutableStateOf(false) }
+    var confirmingDelete by remember { mutableStateOf(false) }
     val updateSchedule: ((ChoreForm) -> ChoreForm) -> Unit = { change -> form = form.withSchedule(today, change) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -172,6 +184,14 @@ fun ChoreEditorDialog(
                     options = RepeatKind.entries.map { it.label },
                     tag = REPEAT_PICKER_TAG,
                 ) { choice -> updateSchedule { it.copy(repeat = RepeatKind.entries.first { kind -> kind.label == choice }) } }
+                if (fromChoreMaker && form.repeat == RepeatKind.Once) {
+                    Text(
+                        "One-time chores show on the Chores tab, not in the Chore Maker.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag(ONE_TIME_NOTE_TAG),
+                    )
+                }
 
                 ScheduleSettings(form, updateSchedule)
 
@@ -209,8 +229,27 @@ fun ChoreEditorDialog(
                         Text("Save")
                     }
                 }
+                if (onDelete != null && existing != null) {
+                    TextButton(
+                        onClick = { confirmingDelete = true },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.align(Alignment.CenterHorizontally).testTag(EDITOR_DELETE_CHORE_TAG),
+                    ) { Text("Delete chore") }
+                }
             }
         }
+    }
+
+    if (confirmingDelete && onDelete != null && existing != null) {
+        AlertDialog(
+            onDismissRequest = { confirmingDelete = false },
+            title = { Text("Delete ${existing.name}?") },
+            text = { Text("It disappears from every screen. This can't be undone.") },
+            confirmButton = {
+                TextButton(onClick = { confirmingDelete = false; onDelete() }, modifier = Modifier.testTag(CONFIRM_DELETE_CHORE_TAG)) { Text("Delete chore") }
+            },
+            dismissButton = { TextButton(onClick = { confirmingDelete = false }) { Text("Cancel") } },
+        )
     }
 
     if (addingRoom) {

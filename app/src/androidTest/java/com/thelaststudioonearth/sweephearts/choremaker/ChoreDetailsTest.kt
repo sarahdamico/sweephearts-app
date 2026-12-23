@@ -108,19 +108,6 @@ class ChoreDetailsTest {
     }
 
     @Test
-    fun deletingTheLatestEntryOfARetiredOneTimeChoreReactivatesIt() {
-        start(schedule = mapOf("type" to "once"), active = false)
-        entry("e1", "completed", minutesAgo = 5, before = "2027-03-17", after = null, doneOn = "2027-03-17")
-        // A search finds a chore in the Finished group too.
-        openDetails()
-
-        deleteEntry(0)
-
-        compose.waitForGone(hasTestTag(historyEntryTag(0)))
-        assertEquals(true, chore().getBoolean("active"))
-    }
-
-    @Test
     fun editOpensTheFormForThisChore() {
         start()
         openDetails()
@@ -131,7 +118,7 @@ class ChoreDetailsTest {
         compose.onNodeWithText("Next due").performScrollTo().assertIsDisplayed()
     }
 
-    private fun start(dueDate: String = today.toString(), schedule: Map<String, Any> = mapOf("type" to "everyXDays", "intervalDays" to 3), active: Boolean = true) {
+    private fun start(dueDate: String = today.toString()) {
         val mike = app.otherMember(TestUser.MIKE)
         val sarah = app.signInAs(TestUser.SARAH)
         app.seed.household("home", "Home", mapOf(sarah to "Sarah", mike.uid to "Mike"))
@@ -143,9 +130,9 @@ class ChoreDetailsTest {
                 "name" to "Water plants",
                 "roomId" to "kitchen",
                 "assignedTo" to null,
-                "schedule" to schedule,
+                "schedule" to mapOf("type" to "everyXDays", "intervalDays" to 3),
                 "dueDate" to dueDate,
-                "active" to active,
+                "active" to true,
                 "vacationRule" to "ask",
             ),
         )

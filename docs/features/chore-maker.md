@@ -11,9 +11,11 @@ Doing chores happens on the [Chores tab](chores.md).
 ## List
 
 - Chores of the current household, grouped under collapsible room headings.
-- Rooms in alphabetical order, then **No room** for chores without one, then a **Finished** group for
-  retired one-time chores (completed or skipped). Every group starts collapsed, and stays as you left
-  it when you open a chore and come back.
+- Rooms in alphabetical order, then **No room** for chores without one. Every group starts collapsed,
+  and stays as you left it when you open a chore and come back.
+- Only chores that repeat are listed. One-time chores, done or not, aren't, and search doesn't find
+  them: they're edited by tapping them on the [Chores tab](chores.md#actions) or in
+  [History](history.md).
 - Chores alphabetical within each group. Each row shows the chore name, a short schedule summary
   (e.g. "Every 2 weeks: Mon, Thu"), the next due date, and the assignee (same rule as the Chores tab:
   **You**, the member's name, or nothing for Anyone).
@@ -30,7 +32,7 @@ Doing chores happens on the [Chores tab](chores.md).
 | **Name** | Required, 1–60 characters. |
 | **Room** | Optional. Pick an existing room, or **+ New room** to create one without leaving the form. |
 | **Assigned to** | **Anyone** (default) or one household member. Choosing a [kid](kids-mode.md) adds a required **Pays** amount, in dollars and cents. |
-| **Repeat** | One of the schedules below. |
+| **Repeat** | One of the schedules below. A new chore from the Chore Maker starts as **Every 7 days**; choosing **One-time** there notes that the chore will show on the Chores tab instead. |
 | **During vacations** | **Before**, **After**, **Before and after**, **Skip**, or **Ask** (default). See [vacations.md](vacations.md). If an upcoming vacation covers one of this chore's occurrences, the form also asks what to do for that vacation. |
 | **Due date** | Labelled "First due" when creating, "Next due" when editing. Pre-filled with the first date the schedule allows on or after today; editable. When editing, changing the schedule refreshes the suggestion, but the user can override it. |
 

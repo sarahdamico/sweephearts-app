@@ -175,6 +175,7 @@ fun ChoreDetailsScreen(
             onAddRoom = choreMaker::addRoom,
             onSave = { form, answers -> choreMaker.save(form, answers, chore.id, viewer.uid) { editing = false } },
             onDismiss = { editing = false },
+            fromChoreMaker = true,
         )
     }
     if (confirmingDelete) {

@@ -32,6 +32,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -50,6 +55,10 @@ data class RevealedButton(val label: String, val icon: ImageVector, val color: C
  * [startActions] get a close that shuts the card at once rather than sliding it back, because their
  * actions open a dialog or change the card, and a slide running alongside that stutters.
  *
+ * Given [onOpen], a tap or a press and hold on the closed card opens it, such as an editor; a tap on an
+ * open card closes it instead. It's a gesture rather than a click, so the card's text stays separate
+ * nodes for screen readers and tests, and it's offered to accessibility services as [openLabel].
+ *
  * Accessibility services get [endButton] and [otherActions] as actions on the card. Nothing opens while
  * [enabled] is false. [resetKey] identifies what the card shows, so a reused card starts closed.
  */
@@ -63,6 +72,8 @@ fun SwipeRevealCard(
     startActions: @Composable RowScope.(close: () -> Unit) -> Unit = {},
     otherActions: List<Pair<String, () -> Unit>> = emptyList(),
     contentPadding: PaddingValues = PaddingValues(16.dp),
+    onOpen: (() -> Unit)? = null,
+    openLabel: String = "Edit",
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -74,6 +85,7 @@ fun SwipeRevealCard(
     val closeAtOnce: () -> Unit = { scope.launch { offset.snapTo(0f) } }
     val pressEnd: () -> Unit = { close(); endButton.onClick() }
     val shape = MaterialTheme.shapes.medium
+    val haptics = LocalHapticFeedback.current
 
     Box(modifier.fillMaxWidth().clip(shape)) {
         // What's behind the card exists only while the card is pulled aside, so a tap on a closed
@@ -116,7 +128,23 @@ fun SwipeRevealCard(
                         scope.launch { offset.snapTo((offset.value + dragAmount).coerceIn(-endWidth, startWidth)) }
                     }
                 }
+                .pointerInput(onOpen) {
+                    val open = onOpen ?: return@pointerInput
+                    detectTapGestures(
+                        onTap = { if (offset.value != 0f) close() else open() },
+                        onLongPress = {
+                            if (offset.value == 0f) {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                open()
+                            }
+                        },
+                    )
+                }
                 .semantics {
+                    if (onOpen != null) {
+                        onClick(label = openLabel) { onOpen(); true }
+                        onLongClick(label = openLabel) { onOpen(); true }
+                    }
                     if (enabled) {
                         customActions = listOf(CustomAccessibilityAction(endButton.label) { pressEnd(); true }) +
                             otherActions.map { (label, action) -> CustomAccessibilityAction(label) { close(); action(); true } }

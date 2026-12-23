@@ -25,6 +25,15 @@ class ChoreFormTest {
     }
 
     @Test
+    fun aNewChoreFromTheChoreMakerRepeatsEverySevenDaysFromToday() {
+        val form = ChoreForm.new(today, repeatsWeekly = true)
+        assertEquals(RepeatKind.EveryXDays, form.repeat)
+        assertEquals("7", form.intervalDays)
+        assertEquals(today, form.dueDate)
+        assertEquals(Schedule.EveryXDays(7), form.copy(name = "Mop").toDraft()?.schedule)
+    }
+
+    @Test
     fun changingTheScheduleMovesTheDueDateToTheNewSuggestion() {
         val form = ChoreForm.new(today)
             .withSchedule(today) { it.copy(repeat = RepeatKind.DaysOfWeek, weekdays = setOf(DayOfWeek.FRIDAY)) }

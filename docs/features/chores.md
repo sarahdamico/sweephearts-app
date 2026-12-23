@@ -48,6 +48,10 @@ With nothing to show, the tab shows a sparkle and "All done for today. Enjoy you
 
 Any member can act on any chore, whoever it's assigned to.
 
+A round **+** button at the bottom right adds a chore: it opens the same form, starting as a one-time chore. It sits above the Undo bar while that shows, and is hidden offline.
+
+**Tapping or pressing and holding a chore card** opens the chore's edit form (the [Chore Maker's](chore-maker.md#create-and-edit-form) form, with **Delete chore** at the bottom after a confirmation). Tapping a card that's swiped open closes it instead. Offline, nothing opens.
+
 **Swiping a chore card to the left** uncovers a green **Done** button on its right edge. **Swiping it
 to the right** uncovers the other actions on its left edge, each a small colored icon with its label
 underneath:

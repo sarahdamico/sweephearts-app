@@ -165,7 +165,11 @@ class RemindersTest {
         assertEquals("2 chores due today", message?.title)
         ReminderNotifications.post(context, checkNotNull(message))
         val manager = context.getSystemService(NotificationManager::class.java)
-        val posted = manager.activeNotifications.single { it.id == ReminderNotifications.notificationId("home", "r1") }
+        // The system shows a notification a moment after it's posted, so wait for it.
+        val id = ReminderNotifications.notificationId("home", "r1")
+        val deadline = System.currentTimeMillis() + NOTIFICATION_WAIT_MS
+        while (manager.activeNotifications.none { it.id == id } && System.currentTimeMillis() < deadline) Thread.sleep(100)
+        val posted = manager.activeNotifications.single { it.id == id }
         assertEquals("2 chores due today", posted.notification.extras.getString("android.title"))
         manager.cancelAll()
     }
@@ -262,4 +266,8 @@ class RemindersTest {
     }
 
     private fun onlyReminder(): DocumentSnapshot = reminders().single()
+
+    private companion object {
+        const val NOTIFICATION_WAIT_MS = 5_000L
+    }
 }
