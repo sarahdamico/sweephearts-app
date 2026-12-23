@@ -47,6 +47,9 @@ data class RevealedButton(val label: String, val icon: ImageVector, val color: C
  * right edge; dragged right, it uncovers [startActions], [startActionsWidth] wide, on its left. While it
  * is open toward [endButton], the card's right corners are square, so card and button meet flush.
  *
+ * [startActions] get a close that shuts the card at once rather than sliding it back, because their
+ * actions open a dialog or change the card, and a slide running alongside that stutters.
+ *
  * Accessibility services get [endButton] and [otherActions] as actions on the card. Nothing opens while
  * [enabled] is false. [resetKey] identifies what the card shows, so a reused card starts closed.
  */
@@ -68,6 +71,7 @@ fun SwipeRevealCard(
     val offset = remember(resetKey) { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val close: () -> Unit = { scope.launch { offset.animateTo(0f) } }
+    val closeAtOnce: () -> Unit = { scope.launch { offset.snapTo(0f) } }
     val pressEnd: () -> Unit = { close(); endButton.onClick() }
     val shape = MaterialTheme.shapes.medium
 
@@ -75,7 +79,7 @@ fun SwipeRevealCard(
         // What's behind the card exists only while the card is pulled aside, so a tap on a closed
         // card can't reach a hidden button underneath it.
         if (offset.value > 0f) {
-            Row(Modifier.matchParentSize(), verticalAlignment = Alignment.CenterVertically) { startActions(close) }
+            Row(Modifier.matchParentSize(), verticalAlignment = Alignment.CenterVertically) { startActions(closeAtOnce) }
         }
         if (offset.value < 0f) {
             Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {

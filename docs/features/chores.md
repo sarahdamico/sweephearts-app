@@ -60,8 +60,8 @@ underneath:
 | Action | Effect |
 |---|---|
 | **Done** | Records a completion dated today. |
-| **Backdate** | Calendar limited to today or earlier; records a completion on the chosen date. |
-| **Push** | Calendar limited to today or later, with vacation days greyed out; records a push, and the due date becomes the chosen date. The schedule carries on from there. |
+| **Backdate** | A date picker (typed date, with the calendar one tap away) limited to today or earlier; records a completion on the chosen date. |
+| **Push** | A date picker limited to today or later, with vacation days greyed out on its calendar; records a push, and the due date becomes the chosen date. The schedule carries on from there. |
 | **Skip** | Records a skip; the chore moves to its next occurrence. A skipped one-time chore is retired without being done and doesn't come back. |
 | **Due now** | Makes the chore due today, so it shows under Today. Not available on a vacation day. |
 
