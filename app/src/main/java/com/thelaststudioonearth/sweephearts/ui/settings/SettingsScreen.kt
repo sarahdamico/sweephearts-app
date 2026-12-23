@@ -73,6 +73,7 @@ private val STUDIO_LOGO_FRAME_HEIGHT = 104.dp
 const val LEAVE_HOUSEHOLD_TAG = "leaveHousehold"
 const val OPEN_CHORE_MAKER_TAG = "openChoreMaker"
 const val OPEN_REMINDERS_TAG = "openReminders"
+const val SHOW_TOUR_TAG = "showTour"
 
 fun openCleanSweepTag(year: Int) = "openCleanSweep:$year"
 
@@ -129,6 +130,7 @@ fun SettingsScreen(
     accountErrorMessage: String?,
     onOpenChoreMaker: (() -> Unit)? = null,
     onOpenReminders: (() -> Unit)? = null,
+    onShowTour: (() -> Unit)? = null,
     onOpenVacations: (() -> Unit)? = null,
     cleanSweeps: List<CleanSweepLink> = emptyList(),
     onOpenCleanSweep: (year: Int) -> Unit = {},
@@ -156,6 +158,12 @@ fun SettingsScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SettingRow(title = "Reminders", value = "Chore notifications") {
                     TextButton(onClick = onOpenReminders, modifier = Modifier.testTag(OPEN_REMINDERS_TAG)) { Text("Open") }
+                }
+            }
+            if (onShowTour != null) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingRow(title = "Welcome tour", value = "A quick look around the app") {
+                    TextButton(onClick = onShowTour, modifier = Modifier.testTag(SHOW_TOUR_TAG)) { Text("Show") }
                 }
             }
         }

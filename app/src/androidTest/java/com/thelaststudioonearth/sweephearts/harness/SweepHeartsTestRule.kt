@@ -23,7 +23,8 @@ import org.junit.rules.ExternalResource
  * app.launch()
  * ```
  */
-class SweepHeartsTestRule : ExternalResource() {
+/** [showsWelcomeTour] turns on the welcome tour, which is off so it doesn't cover other tests' screens. */
+class SweepHeartsTestRule(private val showsWelcomeTour: Boolean = false) : ExternalResource() {
 
     val clock: MutableClock = MutableClock.startingNow()
     val seed = Seeder(clock)
@@ -53,6 +54,7 @@ class SweepHeartsTestRule : ExternalResource() {
                 firestore = firestore,
                 signInProvider = signInProvider,
                 connection = ConnectionMonitor(InstrumentationRegistry.getInstrumentation().targetContext, auth, firestore),
+                showsWelcomeTour = showsWelcomeTour,
             ),
         )
     }

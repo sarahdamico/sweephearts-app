@@ -81,6 +81,10 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.mutableIntStateOf
 import com.thelaststudioonearth.sweephearts.ui.choremaker.NewChoreDialog
+import com.thelaststudioonearth.sweephearts.ui.tour.ADD_CHORE_TARGET
+import com.thelaststudioonearth.sweephearts.ui.tour.CHORE_FILTERS_TARGET
+import com.thelaststudioonearth.sweephearts.ui.tour.FIRST_CHORE_TARGET
+import com.thelaststudioonearth.sweephearts.ui.tour.tourTarget
 
 const val ADD_CHORE_TAG = "addChore"
 const val UNDO_BAR_TAG = "undoBar"
@@ -133,7 +137,7 @@ fun ChoresScreen(
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).tourTarget(CHORE_FILTERS_TARGET), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterDropdown(
                     selected = range,
                     options = DateRange.entries,
@@ -176,6 +180,7 @@ fun ChoresScreen(
                 val sections = remember(loaded, today, range, whose, viewer.uid) { sectionChores(loaded, today, range, whose, viewer.uid) }
                 val roomNames = remember(rooms) { rooms.associate { it.id to it.name } }
                 val memberNames = remember(members) { members.associate { it.uid to it.name } }
+                val firstChoreId = sections.firstOrNull()?.chores?.firstOrNull()?.id
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp),
@@ -196,6 +201,7 @@ fun ChoresScreen(
                                 canWrite = canWrite,
                                 onDone = { viewModel.complete(chore, actor) },
                                 onEdit = if (canWrite) { { editingChoreId = chore.id } } else null,
+                                isFirst = chore.id == firstChoreId,
                                 onAction = { action ->
                                     when (action) {
                                         ChoreSwipeAction.Skip -> viewModel.skip(chore, actor)
@@ -230,7 +236,7 @@ fun ChoresScreen(
             val raisedBy by animateDpAsState(if (lastAction != null) with(LocalDensity.current) { undoBarHeight.toDp() } + 16.dp else 0.dp)
             FloatingActionButton(
                 onClick = { creating = true },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).padding(bottom = raisedBy).testTag(ADD_CHORE_TAG),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).padding(bottom = raisedBy).tourTarget(ADD_CHORE_TARGET).testTag(ADD_CHORE_TAG),
             ) { Icon(Icons.Rounded.Add, contentDescription = "Add chore") }
         }
         if (creating) NewChoreDialog(viewer, householdId, onClose = { creating = false })
@@ -289,12 +295,13 @@ private fun ChoreCard(
     onDone: () -> Unit,
     onEdit: (() -> Unit)?,
     onAction: (ChoreSwipeAction) -> Unit,
+    isFirst: Boolean = false,
 ) {
     val actions = swipeActionsFor(chore, today)
     SwipeRevealCard(
         endButton = RevealedButton(DONE_LABEL, Icons.Rounded.Check, Tone.Green, choreDoneTag(chore.name), onDone),
         enabled = canWrite,
-        modifier = Modifier.testTag(choreCardTag(chore.name)),
+        modifier = (if (isFirst) Modifier.tourTarget(FIRST_CHORE_TARGET) else Modifier).testTag(choreCardTag(chore.name)),
         resetKey = chore.id,
         startActionsWidth = SWIPE_ACTION_WIDTH * actions.size,
         startActions = { close ->
