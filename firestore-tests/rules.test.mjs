@@ -15,9 +15,11 @@ import {
   doc,
   getDoc,
   getDocs,
+  query,
   setDoc,
   setLogLevel,
   updateDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 
@@ -616,5 +618,66 @@ describe('kids mode: sends and wallets', () => {
 
   it('lets a parent change a wallet', async () => {
     await assertSucceeds(updateDoc(doc(dbAs(SARAH), `${householdPath}/wallets/${KID}`), { balanceCents: 700 }));
+  });
+});
+
+describe('reminders', () => {
+  const KID = 'kid';
+  const SIBLING = 'sibling';
+  const householdPath = `households/${HOUSEHOLD_ID}`;
+  const remindersPath = `${householdPath}/reminders`;
+
+  function reminder(forUid, extra = {}) {
+    return {
+      forUid, minuteOfDay: 420, daysOfWeek: [1, 2, 3, 4, 5], people: [forUid], includesAnyone: false, enabled: true,
+      updatedAt: Timestamp.now(), ...extra,
+    };
+  }
+
+  beforeEach(async () => {
+    await seed({
+      [householdPath]: householdData({ [SARAH]: 'Sarah', [MIKE]: 'Mike', [KID]: 'Kid', [SIBLING]: 'Sibling' }, { kids: [KID, SIBLING] }),
+      [`${remindersPath}/sarahs`]: reminder(SARAH, { people: [SARAH, MIKE], includesAnyone: true }),
+      [`${remindersPath}/kids`]: reminder(KID),
+      [`${remindersPath}/siblings`]: reminder(SIBLING),
+    });
+  });
+
+  it("lets a parent add, change, and remove their own reminders and a kid's", async () => {
+    await assertSucceeds(setDoc(doc(dbAs(MIKE), `${remindersPath}/mikes`), reminder(MIKE, { people: [MIKE, KID] })));
+    await assertSucceeds(setDoc(doc(dbAs(SARAH), `${remindersPath}/forKid`), reminder(KID)));
+    await assertSucceeds(updateDoc(doc(dbAs(SARAH), `${remindersPath}/kids`), { minuteOfDay: 450 }));
+    await assertSucceeds(deleteDoc(doc(dbAs(SARAH), `${remindersPath}/siblings`)));
+    await assertSucceeds(getDocs(collection(dbAs(SARAH), remindersPath)));
+  });
+
+  it('lets a kid add, read, change, and remove their own reminders about their own chores', async () => {
+    await assertSucceeds(setDoc(doc(dbAs(KID), `${remindersPath}/mine`), reminder(KID)));
+    await assertSucceeds(getDoc(doc(dbAs(KID), `${remindersPath}/kids`)));
+    await assertSucceeds(getDocs(query(collection(dbAs(KID), remindersPath), where('forUid', '==', KID))));
+    await assertSucceeds(updateDoc(doc(dbAs(KID), `${remindersPath}/kids`), { enabled: false }));
+    await assertSucceeds(deleteDoc(doc(dbAs(KID), `${remindersPath}/kids`)));
+  });
+
+  it("denies a kid reminders for someone else, or covering anyone else's chores", async () => {
+    await assertFails(setDoc(doc(dbAs(KID), `${remindersPath}/a`), reminder(SARAH)));
+    await assertFails(setDoc(doc(dbAs(KID), `${remindersPath}/b`), reminder(KID, { people: [KID, SIBLING] })));
+    await assertFails(setDoc(doc(dbAs(KID), `${remindersPath}/c`), reminder(KID, { includesAnyone: true })));
+    await assertFails(updateDoc(doc(dbAs(KID), `${remindersPath}/kids`), { people: [KID, SARAH] }));
+  });
+
+  it("denies a kid reading or changing anyone else's reminders", async () => {
+    await assertFails(getDoc(doc(dbAs(KID), `${remindersPath}/sarahs`)));
+    await assertFails(getDoc(doc(dbAs(KID), `${remindersPath}/siblings`)));
+    await assertFails(getDocs(collection(dbAs(KID), remindersPath)));
+    await assertFails(updateDoc(doc(dbAs(KID), `${remindersPath}/siblings`), { enabled: false }));
+    await assertFails(deleteDoc(doc(dbAs(KID), `${remindersPath}/sarahs`)));
+    // Taking over someone else's reminder by rewriting it as their own is refused too.
+    await assertFails(setDoc(doc(dbAs(KID), `${remindersPath}/siblings`), reminder(KID)));
+  });
+
+  it('denies anyone outside the household', async () => {
+    await assertFails(getDoc(doc(dbAs(STRANGER), `${remindersPath}/sarahs`)));
+    await assertFails(setDoc(doc(dbAs(STRANGER), `${remindersPath}/x`), reminder(STRANGER)));
   });
 });

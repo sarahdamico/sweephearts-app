@@ -15,6 +15,7 @@ three headings: You, Household, and Account.
 | Item | Behavior |
 |---|---|
 | **Your name** | Shows your name; tap to change it. Same rules as first launch. Updates your name in every household ([households-and-pairing.md](households-and-pairing.md)). |
+| **Reminders** | Opens the [Reminders page](reminders.md) for chore notifications. Parents and kids both have it. |
 | **Current household** | Shows the current household's name; opens the household page (switch, start, join, add someone, members, rename, leave, test connection). |
 | **Chore Maker** | Opens the [Chore Maker](chore-maker.md). Parents only. |
 | **Vacations** | Opens the [vacations page](vacations.md#vacations-page) for the current household. |

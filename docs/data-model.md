@@ -144,6 +144,23 @@ Behavior: [vacations.md](features/vacations.md).
 | `createdAt` | timestamp | |
 | `createdBy` | string | uid |
 
+### `households/{householdId}/reminders/{reminderId}`
+
+A [chore reminder](features/reminders.md). It rings on the phone of the person it's for.
+
+| Field | Type | Notes |
+|---|---|---|
+| `forUid` | string | The member whose phone it rings on. |
+| `minuteOfDay` | number | When it rings, in minutes after midnight on the phone's clock (0–1439). |
+| `daysOfWeek` | array of number | ISO weekdays it rings on, 1 = Monday … 7 = Sunday. |
+| `people` | array of string | uids whose chores it covers. A kid's reminder covers just the kid. |
+| `includesAnyone` | boolean | Whether it covers unassigned chores too. Always false for a kid's. |
+| `enabled` | boolean | Off reminders stay listed but don't ring. |
+| `updatedAt` | timestamp | Server timestamp. |
+
+Security rules: parents manage every reminder in the household. A kid may read, add, change, and
+remove only their own, and only covering their own chores (`people` is just them, `includesAnyone`
+is false), since a kid's phone may read only the kid's chores.
 ### `households/{householdId}/cleanSweeps/{year}`
 
 Per-year state for [The Clean Sweep](features/clean-sweep.md). The report itself is computed from

@@ -68,6 +68,7 @@ const val STUDIO_LOGO_TAG = "studioLogo"
 private val STUDIO_LOGO_WIDTH = 168.dp
 const val LEAVE_HOUSEHOLD_TAG = "leaveHousehold"
 const val OPEN_CHORE_MAKER_TAG = "openChoreMaker"
+const val OPEN_REMINDERS_TAG = "openReminders"
 
 fun openCleanSweepTag(year: Int) = "openCleanSweep:$year"
 
@@ -123,6 +124,7 @@ fun SettingsScreen(
     isDeletingAccount: Boolean,
     accountErrorMessage: String?,
     onOpenChoreMaker: (() -> Unit)? = null,
+    onOpenReminders: (() -> Unit)? = null,
     onOpenVacations: (() -> Unit)? = null,
     cleanSweeps: List<CleanSweepLink> = emptyList(),
     onOpenCleanSweep: (year: Int) -> Unit = {},
@@ -144,6 +146,12 @@ fun SettingsScreen(
             SettingRow(title = "Your name", value = viewer.name) {
                 TextButton(onClick = { viewModel.clearRenameError(); editingName = true }, enabled = canWrite, modifier = Modifier.testTag(CHANGE_NAME_TAG)) {
                     Text("Change")
+                }
+            }
+            if (onOpenReminders != null) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingRow(title = "Reminders", value = "Chore notifications") {
+                    TextButton(onClick = onOpenReminders, modifier = Modifier.testTag(OPEN_REMINDERS_TAG)) { Text("Open") }
                 }
             }
         }

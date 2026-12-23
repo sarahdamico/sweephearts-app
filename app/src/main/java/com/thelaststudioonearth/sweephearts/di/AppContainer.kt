@@ -13,12 +13,15 @@ import com.thelaststudioonearth.sweephearts.data.MemoryPhonePreferences
 import com.thelaststudioonearth.sweephearts.data.PhonePreferences
 import com.thelaststudioonearth.sweephearts.data.SharedPhonePreferences
 import com.thelaststudioonearth.sweephearts.data.connection.ConnectionMonitor
+import com.thelaststudioonearth.sweephearts.reminders.ReminderScheduler
+import com.thelaststudioonearth.sweephearts.reminders.WorkReminderScheduler
 import java.time.Clock
 
 /**
  * The dependencies shared across the app. Code reads dates and times only from [clock], so tests
  * can control "today", and reaches Firebase only through [auth] and [firestore], so tests can
- * point it at the emulators. [phonePreferences] starts empty in tests, so no test sees another's.
+ * point it at the emulators. [phonePreferences] starts empty in tests, so no test sees another's,
+ * and [reminderScheduler] does nothing in tests, so they never set the emulator's real alarms.
  */
 class AppContainer(
     val clock: Clock,
@@ -28,6 +31,7 @@ class AppContainer(
     val connection: ConnectionMonitor,
     val dataErrors: DataErrors = DataErrors(),
     val phonePreferences: PhonePreferences = MemoryPhonePreferences(),
+    val reminderScheduler: ReminderScheduler = ReminderScheduler.None,
 ) {
 
     companion object {
@@ -47,6 +51,7 @@ class AppContainer(
                 signInProvider = GoogleCredentialSignInProvider(auth, context.getString(R.string.default_web_client_id)),
                 connection = ConnectionMonitor(context, auth, firestore),
                 phonePreferences = SharedPhonePreferences(context),
+                reminderScheduler = WorkReminderScheduler(context),
             )
         }
     }
