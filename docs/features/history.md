@@ -36,6 +36,9 @@ Swiping an activity card left uncovers a red **Delete**, the way a chore card un
 to the due date it had before; deleting an older one only removes the record. Offline, cards don't
 swipe open.
 
+Tapping or pressing and holding an activity card opens its chore's edit form, the same as on the
+[Chores tab](chores.md#actions). Nothing opens for a chore that's been deleted, or offline.
+
 ## Loading
 
 The week is read once from the server when the tab opens, and again on each change of week. Pulling

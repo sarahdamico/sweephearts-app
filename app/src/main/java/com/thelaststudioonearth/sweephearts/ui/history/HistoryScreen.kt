@@ -66,6 +66,9 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
+import com.thelaststudioonearth.sweephearts.ui.choremaker.EditChoreDialog
+import com.thelaststudioonearth.sweephearts.ui.household.HouseholdViewer
+import androidx.compose.runtime.saveable.rememberSaveable
 
 const val PREVIOUS_WEEK_TAG = "previousWeek"
 const val NEXT_WEEK_TAG = "nextWeek"
@@ -94,12 +97,14 @@ const val CONFIRM_DELETE_HISTORY_TAG = "confirmDeleteHistory"
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HistoryScreen(householdId: String, viewModel: HistoryViewModel = viewModel()) {
+fun HistoryScreen(viewer: HouseholdViewer, householdId: String, viewModel: HistoryViewModel = viewModel()) {
     LaunchedEffect(householdId) { viewModel.show(householdId) }
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val today = viewModel.today()
     val isThisWeek = ui.weekStart == weekStartOf(today)
     var deleting by remember { mutableStateOf<ChoreActivity?>(null) }
+    var editingChoreId by rememberSaveable { mutableStateOf<String?>(null) }
+    val canWrite = LocalCanWrite.current
 
     Column(Modifier.fillMaxSize()) {
         WeekNavigator(
@@ -121,9 +126,11 @@ fun HistoryScreen(householdId: String, viewModel: HistoryViewModel = viewModel()
                 isRefreshing = ui.isRefreshing,
                 onRefresh = viewModel::refresh,
                 modifier = Modifier.fillMaxSize().testTag(HISTORY_LIST_TAG),
-            ) { WeekDashboard(summary, today, onDelete = { deleting = it }) }
+            ) { WeekDashboard(summary, today, onEdit = if (canWrite) { activity -> editingChoreId = activity.choreId } else null, onDelete = { deleting = it }) }
         }
     }
+
+    editingChoreId?.let { choreId -> EditChoreDialog(viewer, householdId, choreId, onClose = { editingChoreId = null }) }
 
     deleting?.let { activity ->
         AlertDialog(
@@ -162,7 +169,7 @@ private fun WeekNavigator(title: String, dates: String, canGoNext: Boolean, onPr
 }
 
 @Composable
-private fun WeekDashboard(summary: WeekSummary, today: LocalDate, onDelete: (ChoreActivity) -> Unit) {
+private fun WeekDashboard(summary: WeekSummary, today: LocalDate, onEdit: ((ChoreActivity) -> Unit)?, onDelete: (ChoreActivity) -> Unit) {
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
@@ -202,7 +209,9 @@ private fun WeekDashboard(summary: WeekSummary, today: LocalDate, onDelete: (Cho
             item(key = "day:${day.date}") {
                 SectionLabel(dayHeading(day.date, today), Modifier.padding(top = 8.dp).testTag(historyDayTag(day.date)))
             }
-            items(day.items, key = { "${it.choreId}:${it.entry.id}" }) { activity -> ActivityCard(activity, today) { onDelete(activity) } }
+            items(day.items, key = { "${it.choreId}:${it.entry.id}" }) { activity ->
+                ActivityCard(activity, today, onEdit = onEdit?.let { edit -> { edit(activity) } }) { onDelete(activity) }
+            }
         }
     }
 }
@@ -275,14 +284,16 @@ private fun QuietWeek() {
 }
 
 @Composable
-/** One history entry. Swiping it left uncovers Delete, the way a chore card uncovers Done. */
-private fun ActivityCard(activity: ChoreActivity, today: LocalDate, onDelete: () -> Unit) {
+/** One history entry. Swiping it left uncovers Delete, the way a chore card uncovers Done; [onEdit] opens its chore. */
+private fun ActivityCard(activity: ChoreActivity, today: LocalDate, onEdit: (() -> Unit)?, onDelete: () -> Unit) {
     SwipeRevealCard(
         endButton = RevealedButton("Delete", Icons.Rounded.Delete, Tone.Red, historyDeleteTag(activity.choreName), onDelete),
         enabled = LocalCanWrite.current,
         modifier = Modifier.semantics(mergeDescendants = true) {}.testTag(historyItemTag(activity.choreName)),
         resetKey = "${activity.choreId}:${activity.entry.id}",
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        onOpen = onEdit,
+        openLabel = "Edit chore",
     ) {
         Text(activity.choreName, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(6.dp))

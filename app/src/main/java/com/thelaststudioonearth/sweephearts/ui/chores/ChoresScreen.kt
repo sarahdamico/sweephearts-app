@@ -74,6 +74,7 @@ import com.thelaststudioonearth.sweephearts.ui.design.SweepCard
 import com.thelaststudioonearth.sweephearts.ui.household.HouseholdViewer
 import com.thelaststudioonearth.sweephearts.ui.theme.Tone
 import java.time.LocalDate
+import com.thelaststudioonearth.sweephearts.ui.choremaker.EditChoreDialog
 
 const val UNDO_BAR_TAG = "undoBar"
 const val VACATION_BANNER_TAG = "vacationBanner"
@@ -119,6 +120,7 @@ fun ChoresScreen(
     val canWrite = LocalCanWrite.current
     val actor = HouseholdMember(viewer.uid, viewer.name)
     var picking by remember { mutableStateOf<Pair<HouseholdChore, ChoreSwipeAction>?>(null) }
+    var editingChoreId by rememberSaveable { mutableStateOf<String?>(null) }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -184,6 +186,7 @@ fun ChoresScreen(
                                 today = today,
                                 canWrite = canWrite,
                                 onDone = { viewModel.complete(chore, actor) },
+                                onEdit = if (canWrite) { { editingChoreId = chore.id } } else null,
                                 onAction = { action ->
                                     when (action) {
                                         ChoreSwipeAction.Skip -> viewModel.skip(chore, actor)
@@ -197,6 +200,7 @@ fun ChoresScreen(
                 }
             }
         }
+        editingChoreId?.let { choreId -> EditChoreDialog(viewer, householdId, choreId, onClose = { editingChoreId = null }) }
         picking?.let { (chore, action) ->
             val today = viewModel.today()
             DatePickerDialogFor(
@@ -264,6 +268,7 @@ private fun ChoreCard(
     today: LocalDate,
     canWrite: Boolean,
     onDone: () -> Unit,
+    onEdit: (() -> Unit)?,
     onAction: (ChoreSwipeAction) -> Unit,
 ) {
     val actions = swipeActionsFor(chore, today)
@@ -278,6 +283,7 @@ private fun ChoreCard(
         },
         otherActions = actions.map { action -> action.label to { onAction(action) } },
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = CARD_VERTICAL_PADDING),
+        onOpen = onEdit,
     ) {
             // The actions behind the card are as tall as their icon and label, so a card with only a
             // name stays at least that tall, with the name centered, rather than cutting them off.

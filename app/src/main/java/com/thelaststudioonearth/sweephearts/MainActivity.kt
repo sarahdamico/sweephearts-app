@@ -414,7 +414,7 @@ private fun ParentTabs(
                     ChoreMakerScreen(viewer, currentHouseholdId, onOpenChore = { topLevelBackStack.add(ChoreDetailsRoute(it)) })
                 }
                 entry<HistoryRoute> {
-                    HistoryScreen(currentHouseholdId)
+                    HistoryScreen(viewer, currentHouseholdId)
                 }
                 entry<ShoppingRoute> {
                     val refreshing by shopping.isRefreshing.collectAsStateWithLifecycle()
