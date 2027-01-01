@@ -21,6 +21,9 @@ read the relevant feature page before changing behavior.
   [ADR 0003](docs/adr/0003-stay-on-the-free-spark-plan.md).
 - **Never commit `app/google-services.json`** (gitignored). Each developer downloads their own; see
   [README.md](README.md).
+- **Never publish a build in this repo.** APKs are linked to the live Firebase project. Releases go
+  only to the private `sarahdamico/sweephearts-builds` repo, after the change is merged to `main`.
+  Follow [Releasing a build](README.md#releasing-a-build).
 
 ## Testing
 

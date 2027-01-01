@@ -88,6 +88,26 @@ on an Android emulator (API 35) against the Firebase emulators. It builds with
 When a job fails, its test reports and emulator logs are attached to the run as artifacts (the
 run's **Summary** page in the Actions tab).
 
+## Releasing a build
+
+Builds are published only as releases in the private
+[sweephearts-builds](https://github.com/sarahdamico/sweephearts-builds) repo, never in this one: an
+APK is linked to the live Firebase project.
+
+1. Raise `versionCode` and `versionName` in `app/build.gradle.kts` in the pull request being released.
+2. Merge to `main`, and wait for CI to pass.
+3. On an up-to-date `main`, run `./gradlew assembleBeta`. Build on a computer whose debug key is
+   registered in Firebase; another key breaks Google sign-in and won't install over the last build.
+4. Check that the builds repo is still private:
+   `gh repo view sarahdamico/sweephearts-builds --json visibility`.
+5. Create the release there with `gh release create --repo sarahdamico/sweephearts-builds`, matching
+   the latest one:
+   - Tag: `build-YYYY-MM-DD-beta-N`, where N goes up by one each time.
+   - File: `app/build/outputs/apk/beta/app-beta.apk`, renamed to `SweepHearts.apk`.
+   - Notes: the version and `main` commit, what's new, and whether the Firestore rules or
+     `google-services.json` changed since the last build. If the rules changed,
+     [deploy them](#deploying-firestore-rules) before anyone installs it.
+
 ## Deploying Firestore rules
 
 With the Firebase CLI logged in (`npx firebase login`):
