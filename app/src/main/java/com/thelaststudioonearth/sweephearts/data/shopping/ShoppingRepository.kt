@@ -108,8 +108,8 @@ class ShoppingRepository(
     }
 
     /**
-     * Deletes the checked items, ends [shopper]'s trip, and keeps a record of it if there's anything
-     * to record, together. Fails if the trip has already ended or someone else has taken it over, so
+     * Deletes the checked items, ends [shopper]'s trip, and records it, together. A trip with nothing
+     * [bought] leaves no record. Fails if the trip has already ended or someone else has taken it over, so
      * one trip can't be recorded twice.
      */
     suspend fun finishTrip(householdId: String, shopper: HouseholdMember, checkedItemIds: List<String>, bought: List<BoughtItem>, totalCents: Long?) {
@@ -121,7 +121,7 @@ class ShoppingRepository(
             check(trip?.get("byUid") == shopper.uid) { "The trip is no longer ${shopper.name}'s to finish" }
             checkedItemIds.forEach { transaction.delete(itemsCollection(householdId).document(it)) }
             transaction.update(household, "shoppingTrip", null)
-            if (isWorthRecording(bought, totalCents)) {
+            if (bought.isNotEmpty()) {
                 transaction.set(
                     record,
                     mapOf(

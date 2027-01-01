@@ -188,18 +188,68 @@ class ShoppingTripsTest {
     }
 
     @Test
-    fun aTripWithNothingCheckedAndNoCostIsNotRecorded() {
+    fun finishingWithNothingCheckedCancelsTheTripWithoutAsking() {
         start()
         startShoppingAndCheck()
 
         compose.onNodeWithTag(FINISH_TRIP_TAG).performClick()
-        compose.onNodeWithText("Nothing is checked, so everything stays on the list.").assertIsDisplayed()
-        compose.onNodeWithTag(CONFIRM_FINISH_TRIP_TAG).performClick()
 
-        compose.waitFor(hasTestTag(START_SHOPPING_TAG))
+        assertTripWasCancelled()
+    }
+
+    @Test
+    fun backWithNothingCheckedCancelsTheTripWithoutAsking() {
+        start()
+        startShoppingAndCheck()
+
+        Espresso.pressBack()
+
+        assertTripWasCancelled()
+    }
+
+    @Test
+    fun uncheckingEverythingCountsAsNothingChecked() {
+        start()
+        startShoppingAndCheck("Milk")
+        compose.onNodeWithTag(itemCheckboxTag("Milk")).performClick()
+        compose.waitFor(hasTestTag(TRIP_PROGRESS_TAG) and hasText("0 of 3 in the cart"))
+
+        compose.onNodeWithTag(FINISH_TRIP_TAG).performClick()
+
+        assertTripWasCancelled()
+    }
+
+    @Test
+    fun offlineBackWithNothingCheckedDoesntEndTheTrip() {
+        start()
+        startShoppingAndCheck()
+
+        app.goOffline()
+        compose.waitFor(hasTestTag(FINISH_TRIP_TAG) and isNotEnabled())
+        Espresso.pressBack()
+        compose.waitForIdle()
+        app.goOnline()
+        compose.waitFor(hasTestTag(FINISH_TRIP_TAG) and isEnabled(), timeoutMillis = 30_000)
+
+        assertEquals(sarah, (household().get("shoppingTrip") as Map<*, *>)["byUid"])
+    }
+
+    @Test
+    fun aTripWithNothingBoughtIsNeverRecorded() {
+        start()
+        val repository = ShoppingRepository(app.firestore, app.clock)
+        val shopper = HouseholdMember(sarah, "Sarah")
+
+        // The screen never asks for a cost with nothing checked, so this checks the rule underneath it.
+        listOf(null, 0L, 500L).forEach { cents ->
+            runBlocking {
+                repository.startTrip("home", shopper)
+                repository.finishTrip("home", shopper, emptyList(), emptyList(), cents)
+            }
+        }
+
         assertNull(household().get("shoppingTrip"))
         assertTrue(finishedTrips().isEmpty())
-        compose.onNodeWithTag(shoppingItemTag("Milk")).assertIsDisplayed()
     }
 
     @Test
@@ -364,6 +414,14 @@ class ShoppingTripsTest {
         compose.waitFor(hasTestTag(itemCheckboxTag("Milk")))
         names.forEach { compose.onNodeWithTag(itemCheckboxTag(it)).performClick() }
         compose.waitFor(hasTestTag(TRIP_PROGRESS_TAG) and hasText("${names.size} of", substring = true))
+    }
+
+    private fun assertTripWasCancelled() {
+        compose.waitFor(hasTestTag(START_SHOPPING_TAG))
+        compose.onNodeWithTag(TRIP_COST_FIELD_TAG).assertDoesNotExist()
+        assertNull(household().get("shoppingTrip"))
+        assertTrue(finishedTrips().isEmpty())
+        listOf("Milk", "Eggs", "Bread").forEach { compose.onNodeWithTag(shoppingItemTag(it)).assertExists() }
     }
 
     private fun finishedTrips(): List<DocumentSnapshot> =

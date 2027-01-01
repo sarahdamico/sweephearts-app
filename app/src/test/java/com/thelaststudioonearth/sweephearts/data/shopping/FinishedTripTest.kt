@@ -1,9 +1,7 @@
 package com.thelaststudioonearth.sweephearts.data.shopping
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
@@ -75,15 +73,6 @@ class FinishedTripTest {
         assertEquals(TripCost.Invalid, TripCost.parse("10000.01"))
         assertEquals(TripCost.Invalid, TripCost.parse("1.2.3"))
         assertEquals(TripCost.Invalid, TripCost.parse("."))
-    }
-
-    @Test
-    fun onlyATripWithNothingBoughtAndNoCostIsNotKept() {
-        val milk = listOf(BoughtItem("Milk", null))
-        assertTrue(isWorthRecording(milk, 500))
-        assertTrue(isWorthRecording(milk, null))
-        assertTrue(isWorthRecording(emptyList(), 500))
-        assertFalse(isWorthRecording(emptyList(), null))
     }
 
     private fun item(name: String, storeId: String?, checked: Boolean, position: Double = 1.0) = ShoppingListItem(name, name, storeId, position, checked)

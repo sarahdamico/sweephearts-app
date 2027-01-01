@@ -177,7 +177,17 @@ fun ShoppingScreen(viewer: HouseholdViewer, householdId: String, viewModel: Shop
             canWrite = canWrite,
             onToggle = viewModel::toggleChecked,
             onAddItem = openAddItem,
-            onFinish = { viewModel.clearError(); confirmingFinish = true },
+            errorMessage = ui.errorMessage.takeUnless { addingItem || confirmingFinish },
+            onFinish = {
+                viewModel.clearError()
+                when {
+                    // Until the list loads, nobody can tell whether anything is checked.
+                    items == null -> Unit
+                    items.orEmpty().any { it.checked } -> confirmingFinish = true
+                    // With nothing in the cart there's nothing to confirm or record: the trip is just cancelled.
+                    canWrite -> viewModel.finishTrip(me, costText = "", onFinished = {})
+                }
+            },
         )
     } else {
         ShoppingList(
@@ -459,13 +469,14 @@ private fun ItemCard(
 
 /**
  * The full screen for whoever is shopping: progress at the top, every item by store as a big card to
- * tap into the cart, and the button that ends the trip. Back asks before ending it.
+ * tap into the cart, and the button that ends the trip. Back does the same as the button.
  */
 @Composable
 private fun ShoppingMode(
     items: List<ShoppingListItem>?,
     stores: List<ShoppingStore>,
     canWrite: Boolean,
+    errorMessage: String?,
     onToggle: (ShoppingListItem) -> Unit,
     onAddItem: () -> Unit,
     onFinish: () -> Unit,
@@ -509,9 +520,10 @@ private fun ShoppingMode(
                 }
             }
         }
+        errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp)) }
         Button(
             onClick = onFinish,
-            enabled = canWrite,
+            enabled = canWrite && items != null,
             modifier = Modifier.fillMaxWidth().padding(16.dp).height(56.dp).testTag(FINISH_TRIP_TAG),
         ) { Text("Finish shopping trip", style = MaterialTheme.typography.titleMedium) }
     }
@@ -573,11 +585,7 @@ private fun FinishTripDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    when (checkedCount) {
-                        0 -> "Nothing is checked, so everything stays on the list."
-                        1 -> "1 checked item comes off the list."
-                        else -> "$checkedCount checked items come off the list."
-                    },
+                    if (checkedCount == 1) "1 checked item comes off the list." else "$checkedCount checked items come off the list.",
                 )
                 OutlinedTextField(
                     value = cost,

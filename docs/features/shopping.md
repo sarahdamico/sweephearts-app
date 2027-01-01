@@ -63,6 +63,8 @@ confirmation.
   deletes every checked item, ends the trip, records it (see [Finished trips](#finished-trips)), and
   returns to the tabs as they were; **Keep shopping** stays in shopping mode. The dialog stays open,
   with the amount kept, until the trip is saved.
+- With nothing checked, **Finish shopping trip** and Back cancel the trip instead: it ends right away,
+  without asking anything, and isn't recorded.
 - **Take over** is for a trip someone forgot to finish, or one whose phone died. After a confirmation
   ("Sarah is shopping. Take over Sarah's trip?"), you become the shopper and the checked items stay
   checked.
@@ -75,7 +77,7 @@ Each finished trip is kept for 18 months: what was bought and for which store, t
 day, who shopped, and when the trip started and finished. They feed the **Groceries** section of
 [The Clean Sweep](clean-sweep.md#groceries), and aren't listed or editable anywhere in the app.
 
-- A trip finished with nothing checked and no cost was started by accident and isn't kept.
+- A trip with nothing checked isn't a shopping trip, so nothing is kept.
 - After a **Take over**, the trip is recorded as the new shopper's and timed from the take-over.
 
 ## Online-only behavior

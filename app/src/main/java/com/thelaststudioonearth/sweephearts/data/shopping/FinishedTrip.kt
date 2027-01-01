@@ -60,6 +60,3 @@ sealed interface TripCost {
         }
     }
 }
-
-/** Whether a finished trip is worth keeping. One with nothing bought and no cost was started by accident. */
-fun isWorthRecording(items: List<BoughtItem>, totalCents: Long?): Boolean = items.isNotEmpty() || totalCents != null
