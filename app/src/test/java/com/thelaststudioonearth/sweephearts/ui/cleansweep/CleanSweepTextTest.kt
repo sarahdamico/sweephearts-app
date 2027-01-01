@@ -7,11 +7,32 @@ import com.thelaststudioonearth.sweephearts.data.cleansweep.SuggestedChange
 import com.thelaststudioonearth.sweephearts.data.cleansweep.Suggestion
 import com.thelaststudioonearth.sweephearts.data.cleansweep.SuggestionKind
 import com.thelaststudioonearth.sweephearts.schedule.Schedule
+import com.thelaststudioonearth.sweephearts.data.shopping.FinishedTrip
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.DayOfWeek
+import java.time.Duration
+import java.time.LocalDate
 
 class CleanSweepTextTest {
+
+    @Test
+    fun timeShoppingReadsInHoursAndMinutes() {
+        assertEquals("12 hr 5 min", CleanSweepText.duration(Duration.ofMinutes(725)))
+        assertEquals("2 hr", CleanSweepText.duration(Duration.ofHours(2)))
+        assertEquals("45 min", CleanSweepText.duration(Duration.ofMinutes(45)))
+        assertEquals("Under 1 min", CleanSweepText.duration(Duration.ofSeconds(59)))
+    }
+
+    @Test
+    fun groceryNumbersReadInPlainWords() {
+        val trip = FinishedTrip("t", LocalDate.of(2027, 3, 6), emptyList(), 118_240, null, null)
+        assertEquals("$1,182.40 on Mar 6", CleanSweepText.biggestTrip(trip))
+        assertEquals("1 trip", CleanSweepText.timesBought(1))
+        assertEquals("12 trips", CleanSweepText.timesBought(12))
+        assertEquals("1 trip has no cost, so it isn't in the amounts above.", CleanSweepText.tripsWithoutCost(1))
+        assertEquals("3 trips have no cost, so they aren't in the amounts above.", CleanSweepText.tripsWithoutCost(3))
+    }
 
     @Test
     fun theSpecsExampleReadsAsWritten() {

@@ -67,6 +67,19 @@ class DailyCleanupTest {
     }
 
     @Test
+    fun onlyExpiredShoppingTripsAreDeleted() {
+        start {
+            trip("old", expiresAt = now().minus(Duration.ofDays(1)))
+            trip("recent", expiresAt = now().plus(Duration.ofDays(30)))
+        }
+
+        launchAndWaitForCleanup()
+
+        assertFalse(app.seed.documentExists("households/home/shoppingTrips/old"))
+        assertTrue(app.seed.documentExists("households/home/shoppingTrips/recent"))
+    }
+
+    @Test
     fun aSecondLaunchOnTheSameDayDoesntRunAgainButTheNextDayDoes() {
         start { chore("dishes") }
         val firstLaunch = launchAndWaitForCleanup()
@@ -110,7 +123,9 @@ class DailyCleanupTest {
 
     private fun noExpiredLeft(): Boolean {
         val chores = await(app.firestore.collection("households/home/chores").get(Source.SERVER)).documents
-        return chores.none { chore ->
+        val tripExpired = await(app.firestore.collection("households/home/shoppingTrips").get(Source.SERVER)).documents
+            .any { it.getTimestamp("expiresAt")?.toDate()?.toInstant()?.isBefore(now()) == true }
+        return !tripExpired && chores.none { chore ->
             val choreExpired = chore.get("deletedAt") != null && (chore.getTimestamp("expiresAt")?.toDate()?.toInstant()?.isBefore(now()) == true)
             val historyExpired = await(chore.reference.collection("history").get(Source.SERVER)).documents
                 .any { it.getTimestamp("expiresAt")?.toDate()?.toInstant()?.isBefore(now()) == true }
@@ -145,6 +160,13 @@ class DailyCleanupTest {
                 "dueDateAfter" to today.plusDays(1).toString(),
                 "expiresAt" to expiresAt,
             ),
+        )
+    }
+
+    private fun trip(id: String, expiresAt: Instant) {
+        app.seed.document(
+            "households/home/shoppingTrips/$id",
+            mapOf("boughtOn" to today.toString(), "items" to emptyList<Any>(), "totalCents" to 1_000, "expiresAt" to expiresAt),
         )
     }
 

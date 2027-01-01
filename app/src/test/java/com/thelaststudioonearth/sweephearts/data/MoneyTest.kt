@@ -27,6 +27,13 @@ class MoneyTest {
     }
 
     @Test
+    fun aHigherLimitAllowsLargerAmountsUpToIt() {
+        assertEquals(125_050L, Money.parseCents("1250.50", maxCents = 1_000_000))
+        assertEquals(1_000_000L, Money.parseCents("10000", maxCents = 1_000_000))
+        assertNull(Money.parseCents("10000.01", maxCents = 1_000_000))
+    }
+
+    @Test
     fun centsReadAsDollars() {
         assertEquals("$1.50", Money.format(150))
         assertEquals("$0.05", Money.format(5))

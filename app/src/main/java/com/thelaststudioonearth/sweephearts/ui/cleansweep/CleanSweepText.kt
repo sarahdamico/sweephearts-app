@@ -4,9 +4,12 @@ import com.thelaststudioonearth.sweephearts.data.cleansweep.ChoreStats
 import com.thelaststudioonearth.sweephearts.data.cleansweep.Evidence
 import com.thelaststudioonearth.sweephearts.data.cleansweep.SuggestedChange
 import com.thelaststudioonearth.sweephearts.data.cleansweep.Suggestion
+import com.thelaststudioonearth.sweephearts.data.Money
+import com.thelaststudioonearth.sweephearts.data.shopping.FinishedTrip
 import com.thelaststudioonearth.sweephearts.schedule.Schedule
 import com.thelaststudioonearth.sweephearts.ui.choremaker.ChoreMakerText
 import java.time.DayOfWeek
+import java.time.Duration
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -84,9 +87,26 @@ object CleanSweepText {
         else -> ChoreMakerText.scheduleSummary(schedule).replaceFirstChar { it.lowercase(locale) }
     }
 
-    private fun weekday(day: DayOfWeek): String = day.getDisplayName(TextStyle.FULL, locale)
+    /** "12 hr 5 min", "2 hr", "45 min", or "Under 1 min". */
+    fun duration(duration: Duration): String {
+        val hours = duration.toHours()
+        val minutes = duration.toMinutes() % MINUTES_PER_HOUR
+        return listOfNotNull("$hours hr".takeIf { hours > 0 }, "$minutes min".takeIf { minutes > 0 }).joinToString(" ").ifEmpty { "Under 1 min" }
+    }
+
+    /** "$182.40 on Mar 6". */
+    fun biggestTrip(trip: FinishedTrip): String = "${Money.format(trip.totalCents ?: 0L)} on ${ChoreMakerText.shortDate(trip.boughtOn)}"
+
+    /** "3 trips have no cost, so they aren't in the amounts above." */
+    fun tripsWithoutCost(count: Int): String =
+        if (count == 1) "1 trip has no cost, so it isn't in the amounts above." else "$count trips have no cost, so they aren't in the amounts above."
+
+    fun timesBought(trips: Int): String = times(trips, "trip")
+
+    fun weekday(day: DayOfWeek): String = day.getDisplayName(TextStyle.FULL, locale)
 
     private fun times(count: Int, unit: String) = if (count == 1) "1 $unit" else "$count ${unit}s"
 
     private const val DAYS_PER_WEEK = 7
+    private const val MINUTES_PER_HOUR = 60
 }

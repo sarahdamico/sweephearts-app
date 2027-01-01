@@ -7,7 +7,8 @@
 A year-end review of the household's chores, built to help reorganize the schedule for the coming
 year: which chores keep getting skipped or pushed, which should happen more or less often, and which
 are really done on a different day than scheduled. It opens with "When the dust settles…" and ends
-with concrete suggestions that can be applied in one tap.
+with concrete suggestions that can be applied in one tap. It also sums up the year's grocery
+spending.
 
 ## Availability
 
@@ -37,8 +38,23 @@ One scrolling page, in this order.
    before the due date), skips, pushes, backdates, and days on vacation.
 2. **Suggestions.** The reorganizing advice, most impactful first (see below). Each card explains
    why, in plain numbers, and has **Apply** and **Dismiss**.
-3. **Chore by chore.** Every chore with any history this year, alphabetical: times done, skipped,
+3. **Groceries.** The year's shopping trips in numbers (see [Groceries](#groceries)).
+4. **Chore by chore.** Every chore with any history this year, alphabetical: times done, skipped,
    pushed, backdated, and average days late. Deleted chores are marked "(deleted)".
+
+## Groceries
+
+Computed from the year's [finished shopping trips](shopping.md#finished-trips). With none, it says so.
+A number that can't be known, such as a tied top store, is left out.
+
+| Number | How it's worked out |
+|---|---|
+| Total spent, average per trip, biggest trip | Only trips with a cost. A note says how many have none. |
+| Average per week | Total spent, over the weeks from January 1, or from the first trip ever recorded if that's later, through today or December 31. At least one week. |
+| Shopping trips | Every finished trip, with or without a cost. |
+| Time shopping, average time per trip | From starting a trip to finishing it. A trip over 4 hours was left open by mistake and isn't counted. |
+| Usual shopping day, top store | The weekday with the most trips, and the store bought from on the most trips. |
+| Most bought | The 5 items bought on the most trips, ignoring case; ties are alphabetical. |
 
 ## Suggestions
 

@@ -6,7 +6,7 @@
 
 The household's shopping lists, one per store. People add items whenever they think of them. When
 someone goes shopping, they start a shopping trip, check items off as they go, and finish the trip,
-which clears what they bought. Only one person can be on a trip at a time.
+which clears what they bought and records what it cost. Only one person can be on a trip at a time.
 
 ## Stores
 
@@ -58,13 +58,27 @@ confirmation.
   item by store as a big card to tap into the cart, and **Finish shopping trip** at the bottom.
   When everything is in, it says "Everything's in the cart!"
 - Checked items stay in place, crossed out, so the order doesn't jump around. Tapping again unchecks.
-- **Finish shopping trip**, or Back, asks "Remove N checked items?". **Remove** deletes every checked
-  item, ends the trip, and returns to the tabs as they were; **Keep shopping** stays in shopping mode.
+- **Finish shopping trip**, or Back, says how many checked items come off the list and asks for the
+  trip's **Total cost**, up to $10,000.00. It can be left blank when nobody knows it. **Finish**
+  deletes every checked item, ends the trip, records it (see [Finished trips](#finished-trips)), and
+  returns to the tabs as they were; **Keep shopping** stays in shopping mode. The dialog stays open,
+  with the amount kept, until the trip is saved.
+- With nothing checked, **Finish shopping trip** and Back cancel the trip instead: it ends right away,
+  without asking anything, and isn't recorded.
 - **Take over** is for a trip someone forgot to finish, or one whose phone died. After a confirmation
   ("Sarah is shopping. Take over Sarah's trip?"), you become the shopper and the checked items stay
   checked.
 - The trip is stored in Firestore, so closing or restarting the app mid-trip opens straight into
   shopping mode with the same checks.
+
+## Finished trips
+
+Each finished trip is kept for 18 months: what was bought and for which store, the total cost, the
+day, who shopped, and when the trip started and finished. They feed the **Groceries** section of
+[The Clean Sweep](clean-sweep.md#groceries), and aren't listed or editable anywhere in the app.
+
+- A trip with nothing checked isn't a shopping trip, so nothing is kept.
+- After a **Take over**, the trip is recorded as the new shopper's and timed from the take-over.
 
 ## Online-only behavior
 
@@ -73,4 +87,4 @@ Offline, every control on this tab is disabled, including checking off in shoppi
 
 ## Data
 
-Stores, items, and the active trip are defined in [data-model.md](../data-model.md).
+Stores, items, the active trip, and finished trips are defined in [data-model.md](../data-model.md).

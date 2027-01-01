@@ -1,21 +1,29 @@
 package com.thelaststudioonearth.sweephearts.data.shopping
 
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Source
+import com.thelaststudioonearth.sweephearts.data.chores.ChoresRepository
 import com.thelaststudioonearth.sweephearts.data.household.HouseholdMember
 import com.thelaststudioonearth.sweephearts.di.AppGraph
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import java.time.Clock
+import java.time.ZonedDateTime
+import java.util.Date
 
 /** Thrown when starting a trip that another member started first. */
 class TripInProgress(val shopperName: String) : IllegalStateException("$shopperName is already shopping")
 
 /** A household's stores and shopping items, as docs/data-model.md stores them. */
-class ShoppingRepository(private val firestore: FirebaseFirestore = AppGraph.container.firestore) {
+class ShoppingRepository(
+    private val firestore: FirebaseFirestore = AppGraph.container.firestore,
+    private val clock: Clock = AppGraph.container.clock,
+) {
 
     private fun household(householdId: String) = firestore.collection("households").document(householdId)
     private fun storesCollection(householdId: String) = household(householdId).collection("stores")
@@ -99,13 +107,48 @@ class ShoppingRepository(private val firestore: FirebaseFirestore = AppGraph.con
         itemsCollection(householdId).document(itemId).update("checked", checked).await()
     }
 
-    /** Deletes every checked item and ends the trip, together. */
-    suspend fun finishTrip(householdId: String, checkedItemIds: List<String>) {
-        firestore.batch().apply {
-            checkedItemIds.forEach { delete(itemsCollection(householdId).document(it)) }
-            update(household(householdId), "shoppingTrip", null)
-        }.commit().await()
+    /**
+     * Deletes the checked items, ends [shopper]'s trip, and records it, together. A trip with nothing
+     * [bought] leaves no record. Fails if the trip has already ended or someone else has taken it over, so
+     * one trip can't be recorded twice.
+     */
+    suspend fun finishTrip(householdId: String, shopper: HouseholdMember, checkedItemIds: List<String>, bought: List<BoughtItem>, totalCents: Long?) {
+        val household = household(householdId)
+        val record = household.collection("shoppingTrips").document()
+        val now = ZonedDateTime.now(clock)
+        firestore.runTransaction { transaction ->
+            val trip = transaction.get(household).get("shoppingTrip") as? Map<*, *>
+            check(trip?.get("byUid") == shopper.uid) { "The trip is no longer ${shopper.name}'s to finish" }
+            checkedItemIds.forEach { transaction.delete(itemsCollection(householdId).document(it)) }
+            transaction.update(household, "shoppingTrip", null)
+            if (bought.isNotEmpty()) {
+                transaction.set(
+                    record,
+                    mapOf(
+                        "boughtOn" to now.toLocalDate().toString(),
+                        "items" to bought.map { mapOf("name" to it.name, "storeName" to it.storeName) },
+                        "totalCents" to totalCents,
+                        "byUid" to shopper.uid,
+                        "byName" to shopper.name,
+                        "startedAt" to trip?.get("startedAt"),
+                        "finishedAt" to FieldValue.serverTimestamp(),
+                        "expiresAt" to Timestamp(Date.from(now.plusMonths(ChoresRepository.RETENTION_MONTHS).toInstant())),
+                    ),
+                )
+            }
+        }.await()
     }
+
+    /** Every finished trip still kept, read once from the server. */
+    suspend fun finishedTrips(householdId: String): List<FinishedTrip> =
+        household(householdId).collection("shoppingTrips").get(Source.SERVER).await().documents.mapNotNull { trip ->
+            FinishedTrip.decode(
+                trip.id,
+                trip.data.orEmpty(),
+                startedAt = trip.getTimestamp("startedAt")?.toDate()?.toInstant(),
+                finishedAt = trip.getTimestamp("finishedAt")?.toDate()?.toInstant(),
+            )
+        }
 
     private fun tripFields(shopper: HouseholdMember) =
         mapOf("byUid" to shopper.uid, "byName" to shopper.name, "startedAt" to FieldValue.serverTimestamp())

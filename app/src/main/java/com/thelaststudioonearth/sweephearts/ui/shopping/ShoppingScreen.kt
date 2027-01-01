@@ -71,6 +71,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -108,10 +109,14 @@ const val SHOPPING_MODE_TAG = "shoppingMode"
 const val TRIP_PROGRESS_TAG = "tripProgress"
 const val FINISH_TRIP_TAG = "finishTrip"
 const val CONFIRM_FINISH_TRIP_TAG = "confirmFinishTrip"
+const val TRIP_COST_FIELD_TAG = "tripCostField"
 const val TAKE_OVER_TAG = "takeOverTrip"
 const val CONFIRM_TAKE_OVER_TAG = "confirmTakeOver"
 const val SHOPPER_BANNER_TAG = "shopperBanner"
 const val ALL_IN_CART_TAG = "allInCart"
+
+// Room for the largest amount allowed, "10000.00".
+private const val MAX_COST_LENGTH = 8
 
 fun shoppingItemTag(name: String) = "shoppingItem:$name"
 
@@ -146,7 +151,7 @@ fun ShoppingScreen(viewer: HouseholdViewer, householdId: String, viewModel: Shop
     val someoneElseIsShopping = trip != null && !iAmShopping
     // While someone else shops, others can still add items, but nothing that would rearrange their list.
     val canManage = canWrite && !someoneElseIsShopping
-    var confirmingFinish by remember { mutableStateOf(false) }
+    var confirmingFinish by rememberSaveable { mutableStateOf(false) }
     var confirmingTakeOver by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf<StoreFilter>(StoreFilter.All) }
     var addingItem by remember { mutableStateOf(false) }
@@ -161,6 +166,8 @@ fun ShoppingScreen(viewer: HouseholdViewer, householdId: String, viewModel: Shop
         val selected = filter
         if (selected is StoreFilter.Store && stores.none { it.id == selected.storeId }) filter = StoreFilter.All
     }
+    // Someone taking the trip over, or finishing it, leaves nothing here to confirm.
+    LaunchedEffect(iAmShopping) { if (!iAmShopping) confirmingFinish = false }
     val openAddItem = { viewModel.clearError(); addingItem = true }
 
     if (iAmShopping) {
@@ -170,7 +177,17 @@ fun ShoppingScreen(viewer: HouseholdViewer, householdId: String, viewModel: Shop
             canWrite = canWrite,
             onToggle = viewModel::toggleChecked,
             onAddItem = openAddItem,
-            onFinish = { confirmingFinish = true },
+            errorMessage = ui.errorMessage.takeUnless { addingItem || confirmingFinish },
+            onFinish = {
+                viewModel.clearError()
+                when {
+                    // Until the list loads, nobody can tell whether anything is checked.
+                    items == null -> Unit
+                    items.orEmpty().any { it.checked } -> confirmingFinish = true
+                    // With nothing in the cart there's nothing to confirm or record: the trip is just cancelled.
+                    canWrite -> viewModel.finishTrip(me, costText = "", onFinished = {})
+                }
+            },
         )
     } else {
         ShoppingList(
@@ -204,18 +221,13 @@ fun ShoppingScreen(viewer: HouseholdViewer, householdId: String, viewModel: Shop
             onDismiss = { addingItem = false },
         )
     }
-    if (confirmingFinish) {
-        val count = items.orEmpty().count { it.checked }
-        AlertDialog(
-            onDismissRequest = { confirmingFinish = false },
-            title = { Text("Remove $count checked ${if (count == 1) "item" else "items"}?") },
-            text = { Text("Checked items come off the list and the trip ends.") },
-            confirmButton = {
-                TextButton(onClick = { confirmingFinish = false; viewModel.finishTrip() }, modifier = Modifier.testTag(CONFIRM_FINISH_TRIP_TAG)) {
-                    Text("Remove")
-                }
-            },
-            dismissButton = { TextButton(onClick = { confirmingFinish = false }) { Text("Keep shopping") } },
+    if (confirmingFinish && iAmShopping) {
+        FinishTripDialog(
+            checkedCount = items.orEmpty().count { it.checked },
+            errorMessage = ui.errorMessage,
+            canFinish = canWrite && !ui.isFinishingTrip,
+            onFinish = { cost -> viewModel.finishTrip(me, cost) { confirmingFinish = false } },
+            onDismiss = { confirmingFinish = false },
         )
     }
     if (confirmingTakeOver) {
@@ -457,13 +469,14 @@ private fun ItemCard(
 
 /**
  * The full screen for whoever is shopping: progress at the top, every item by store as a big card to
- * tap into the cart, and the button that ends the trip. Back asks before ending it.
+ * tap into the cart, and the button that ends the trip. Back does the same as the button.
  */
 @Composable
 private fun ShoppingMode(
     items: List<ShoppingListItem>?,
     stores: List<ShoppingStore>,
     canWrite: Boolean,
+    errorMessage: String?,
     onToggle: (ShoppingListItem) -> Unit,
     onAddItem: () -> Unit,
     onFinish: () -> Unit,
@@ -507,9 +520,10 @@ private fun ShoppingMode(
                 }
             }
         }
+        errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp)) }
         Button(
             onClick = onFinish,
-            enabled = canWrite,
+            enabled = canWrite && items != null,
             modifier = Modifier.fillMaxWidth().padding(16.dp).height(56.dp).testTag(FINISH_TRIP_TAG),
         ) { Text("Finish shopping trip", style = MaterialTheme.typography.titleMedium) }
     }
@@ -553,6 +567,45 @@ private fun AllInCart() {
         Spacer(Modifier.height(8.dp))
         Text("Everything's in the cart!", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
     }
+}
+
+/** Ending a trip: what it cost, which can be left blank. Stays open until the trip is saved. */
+@Composable
+private fun FinishTripDialog(
+    checkedCount: Int,
+    errorMessage: String?,
+    canFinish: Boolean,
+    onFinish: (cost: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var cost by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Finish shopping?") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    if (checkedCount == 1) "1 checked item comes off the list." else "$checkedCount checked items come off the list.",
+                )
+                OutlinedTextField(
+                    value = cost,
+                    onValueChange = { cost = it.filter { char -> char.isDigit() || char == '.' }.take(MAX_COST_LENGTH) },
+                    label = { Text("Total cost") },
+                    prefix = { Text("$") },
+                    singleLine = true,
+                    isError = errorMessage != null,
+                    supportingText = { Text(errorMessage ?: "Leave it blank if you don't know.") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (canFinish) onFinish(cost) }),
+                    modifier = Modifier.fillMaxWidth().testTag(TRIP_COST_FIELD_TAG),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onFinish(cost) }, enabled = canFinish, modifier = Modifier.testTag(CONFIRM_FINISH_TRIP_TAG)) { Text("Finish") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Keep shopping") } },
+    )
 }
 
 /** Adding an item: its name and the store it's for, which starts as the store the list is filtered to. */

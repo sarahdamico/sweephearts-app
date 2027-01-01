@@ -275,6 +275,7 @@ class HouseholdsTest {
         app.seed.chore("home", "dishes", "Dishes")
         app.seed.document("households/home/chores/dishes/history/entry1", mapOf("type" to "completed"))
         app.seed.document("households/home/rooms/kitchen", mapOf("name" to "Kitchen"))
+        app.seed.document("households/home/shoppingTrips/trip1", mapOf("boughtOn" to "2027-03-06", "totalCents" to 1_000))
         app.launch()
         openHouseholdPage()
 
@@ -283,7 +284,7 @@ class HouseholdsTest {
         compose.onNodeWithText("Leave and delete").performClick()
 
         compose.waitFor(hasText("Set up your household"))
-        for (path in listOf("households/home", "households/home/chores/dishes", "households/home/chores/dishes/history/entry1", "households/home/rooms/kitchen")) {
+        for (path in listOf("households/home", "households/home/chores/dishes", "households/home/chores/dishes/history/entry1", "households/home/rooms/kitchen", "households/home/shoppingTrips/trip1")) {
             assertFalse("$path should be deleted", app.seed.documentExists(path))
         }
         assertEquals(emptyList<String>(), read(app.firestore, "users/$sarah").get("householdIds"))

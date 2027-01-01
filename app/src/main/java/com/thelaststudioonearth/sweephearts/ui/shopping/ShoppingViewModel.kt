@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.thelaststudioonearth.sweephearts.data.DataErrors
+import com.thelaststudioonearth.sweephearts.data.Money
 import com.thelaststudioonearth.sweephearts.data.household.HouseholdMember
 import com.thelaststudioonearth.sweephearts.data.household.HouseholdRepository
 import com.thelaststudioonearth.sweephearts.data.household.ShoppingTrip
@@ -12,7 +13,9 @@ import com.thelaststudioonearth.sweephearts.data.reportFailures
 import com.thelaststudioonearth.sweephearts.data.shopping.ShoppingListItem
 import com.thelaststudioonearth.sweephearts.data.shopping.ShoppingRepository
 import com.thelaststudioonearth.sweephearts.data.shopping.ShoppingStore
+import com.thelaststudioonearth.sweephearts.data.shopping.TripCost
 import com.thelaststudioonearth.sweephearts.data.shopping.TripInProgress
+import com.thelaststudioonearth.sweephearts.data.shopping.boughtItems
 import com.thelaststudioonearth.sweephearts.data.shopping.findDuplicate
 import com.thelaststudioonearth.sweephearts.data.shopping.positionAfterMove
 import com.thelaststudioonearth.sweephearts.data.shopping.positionAtEnd
@@ -33,7 +36,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class ShoppingUiState(val errorMessage: String? = null, val highlightedItemId: String? = null)
+data class ShoppingUiState(val errorMessage: String? = null, val highlightedItemId: String? = null, val isFinishingTrip: Boolean = false)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ShoppingViewModel(
@@ -167,9 +170,31 @@ class ShoppingViewModel(
 
     fun toggleChecked(item: ShoppingListItem) = run("update ${item.name}") { id -> shopping.setChecked(id, item.id, !item.checked) }
 
-    fun finishTrip() {
-        val checked = items.value.orEmpty().filter { it.checked }.map { it.id }
-        run("finish the trip") { id -> shopping.finishTrip(id, checked) }
+    /**
+     * Ends [shopper]'s trip, recording what's checked and [costText], which is what they typed as the
+     * total. [onFinished] runs only once it's saved, so the dialog keeps the amount if it fails.
+     */
+    fun finishTrip(shopper: HouseholdMember, costText: String, onFinished: () -> Unit) {
+        if (progress.value.isFinishingTrip) return
+        val totalCents = when (val cost = TripCost.parse(costText)) {
+            is TripCost.Known -> cost.cents
+            TripCost.Unknown -> null
+            TripCost.Invalid -> {
+                progress.update { it.copy(errorMessage = "Enter an amount up to ${Money.format(TripCost.MAX_CENTS)}, or leave it blank.") }
+                return
+            }
+        }
+        val checked = items.value.orEmpty().filter { it.checked }
+        val bought = boughtItems(checked, stores.value)
+        progress.update { it.copy(isFinishingTrip = true) }
+        run("finish the trip") { id ->
+            try {
+                shopping.finishTrip(id, shopper, checked.map { it.id }, bought, totalCents)
+                onFinished()
+            } finally {
+                progress.update { it.copy(isFinishingTrip = false) }
+            }
+        }
     }
 
     private fun highlight(itemId: String) {

@@ -8,6 +8,8 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -18,6 +20,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.Source
 import com.thelaststudioonearth.sweephearts.data.household.HouseholdMember
+import com.thelaststudioonearth.sweephearts.data.shopping.BoughtItem
 import com.thelaststudioonearth.sweephearts.data.shopping.ShoppingRepository
 import com.thelaststudioonearth.sweephearts.data.shopping.TripInProgress
 import com.thelaststudioonearth.sweephearts.harness.FailureDiagnostics
@@ -28,6 +31,7 @@ import com.thelaststudioonearth.sweephearts.harness.await
 import com.thelaststudioonearth.sweephearts.harness.isTab
 import com.thelaststudioonearth.sweephearts.harness.onTab
 import com.thelaststudioonearth.sweephearts.harness.waitFor
+import com.thelaststudioonearth.sweephearts.harness.waitForGone
 import com.thelaststudioonearth.sweephearts.ui.shopping.ADD_ITEM_BUTTON_TAG
 import com.thelaststudioonearth.sweephearts.ui.shopping.ADD_ITEM_FIELD_TAG
 import com.thelaststudioonearth.sweephearts.ui.shopping.CONFIRM_FINISH_TRIP_TAG
@@ -42,12 +46,14 @@ import com.thelaststudioonearth.sweephearts.ui.shopping.itemCheckboxTag
 import com.thelaststudioonearth.sweephearts.ui.shopping.shoppingItemTag
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import androidx.test.espresso.Espresso
 import androidx.compose.ui.test.assertIsSelected
 import com.thelaststudioonearth.sweephearts.ui.shopping.SHOPPING_MODE_TAG
+import com.thelaststudioonearth.sweephearts.ui.shopping.TRIP_COST_FIELD_TAG
 import com.thelaststudioonearth.sweephearts.ui.shopping.TRIP_PROGRESS_TAG
 import com.thelaststudioonearth.sweephearts.ui.shopping.STORE_FILTER_TAG
 import com.thelaststudioonearth.sweephearts.ui.shopping.ADD_STORE_TAG
@@ -102,7 +108,7 @@ class ShoppingTripsTest {
         compose.waitFor(hasTestTag(TRIP_PROGRESS_TAG) and hasText("2 of 3 in the cart"))
 
         compose.onNodeWithTag(FINISH_TRIP_TAG).performClick()
-        compose.onNodeWithText("Remove 2 checked items?").assertIsDisplayed()
+        compose.onNodeWithText("2 checked items come off the list.").assertIsDisplayed()
         compose.onNodeWithTag(CONFIRM_FINISH_TRIP_TAG).performClick()
 
         // Back to the list, with the tabs where they were.
@@ -113,6 +119,193 @@ class ShoppingTripsTest {
         compose.onNodeWithTag(shoppingItemTag("Bread")).assertIsDisplayed()
         compose.onNodeWithTag(itemCheckboxTag("Bread")).assertDoesNotExist()
         assertNull(household().get("shoppingTrip"))
+    }
+
+    @Test
+    fun finishingWithACostRecordsWhatWasBoughtWhenAndForHowMuch() {
+        start { app.seed.document("households/home/stores/aldi", mapOf("name" to "Aldi")) }
+        app.seed.document(
+            "households/home/shoppingItems/soap",
+            mapOf("name" to "Soap", "storeId" to "aldi", "position" to 1024.0, "checked" to false),
+        )
+        compose.waitFor(hasTestTag(shoppingItemTag("Soap")))
+        startShoppingAndCheck("Milk", "Soap")
+
+        compose.onNodeWithTag(FINISH_TRIP_TAG).performClick()
+        compose.onNodeWithTag(TRIP_COST_FIELD_TAG).performTextReplacement("1082.13")
+        compose.onNodeWithTag(CONFIRM_FINISH_TRIP_TAG).press()
+
+        compose.waitFor(hasTestTag(START_SHOPPING_TAG))
+        compose.onNodeWithTag(TRIP_COST_FIELD_TAG).assertDoesNotExist()
+        val trip = finishedTrips().single()
+        assertEquals(108_213L, trip.get("totalCents"))
+        assertEquals(app.clock.today().toString(), trip.get("boughtOn"))
+        assertEquals(listOf(mapOf("name" to "Soap", "storeName" to "Aldi"), mapOf("name" to "Milk", "storeName" to null)), trip.get("items"))
+        assertEquals(sarah, trip.get("byUid"))
+        assertEquals("Sarah", trip.get("byName"))
+        val started = checkNotNull(trip.getTimestamp("startedAt"))
+        assertTrue(started <= checkNotNull(trip.getTimestamp("finishedAt")))
+        val expires = checkNotNull(trip.getTimestamp("expiresAt")).toDate().toInstant().atZone(app.clock.zone).toLocalDate()
+        assertEquals(app.clock.today().plusMonths(18), expires)
+        assertNull(household().get("shoppingTrip"))
+        assertFalse(app.seed.documentExists("households/home/shoppingItems/milk"))
+        assertTrue(app.seed.documentExists("households/home/shoppingItems/eggs"))
+    }
+
+    @Test
+    fun aBlankCostRecordsTheTripWithoutOne() {
+        start()
+        startShoppingAndCheck("Milk")
+
+        compose.onNodeWithTag(FINISH_TRIP_TAG).performClick()
+        compose.onNodeWithText("1 checked item comes off the list.").assertIsDisplayed()
+        compose.onNodeWithTag(CONFIRM_FINISH_TRIP_TAG).performClick()
+
+        compose.waitFor(hasTestTag(START_SHOPPING_TAG))
+        val trip = finishedTrips().single()
+        assertTrue(trip.contains("totalCents"))
+        assertNull(trip.get("totalCents"))
+    }
+
+    @Test
+    fun anInvalidCostIsRefusedAndCanBeCorrected() {
+        start()
+        startShoppingAndCheck("Milk")
+
+        compose.onNodeWithTag(FINISH_TRIP_TAG).performClick()
+        compose.onNodeWithTag(TRIP_COST_FIELD_TAG).performTextReplacement("12.345")
+        compose.onNodeWithTag(CONFIRM_FINISH_TRIP_TAG).press()
+
+        compose.waitFor(hasText("Enter an amount up to $10,000.00, or leave it blank."))
+        compose.onNode(hasTestTag(TRIP_COST_FIELD_TAG) and hasText("12.345")).assertExists()
+        assertEquals(sarah, (household().get("shoppingTrip") as Map<*, *>)["byUid"])
+        assertTrue(finishedTrips().isEmpty())
+
+        compose.onNodeWithTag(TRIP_COST_FIELD_TAG).performTextReplacement("12.34")
+        compose.onNodeWithTag(CONFIRM_FINISH_TRIP_TAG).press()
+        compose.waitFor(hasTestTag(START_SHOPPING_TAG))
+        assertEquals(1_234L, finishedTrips().single().get("totalCents"))
+    }
+
+    @Test
+    fun finishingWithNothingCheckedCancelsTheTripWithoutAsking() {
+        start()
+        startShoppingAndCheck()
+
+        compose.onNodeWithTag(FINISH_TRIP_TAG).performClick()
+
+        assertTripWasCancelled()
+    }
+
+    @Test
+    fun backWithNothingCheckedCancelsTheTripWithoutAsking() {
+        start()
+        startShoppingAndCheck()
+
+        Espresso.pressBack()
+
+        assertTripWasCancelled()
+    }
+
+    @Test
+    fun uncheckingEverythingCountsAsNothingChecked() {
+        start()
+        startShoppingAndCheck("Milk")
+        compose.onNodeWithTag(itemCheckboxTag("Milk")).performClick()
+        compose.waitFor(hasTestTag(TRIP_PROGRESS_TAG) and hasText("0 of 3 in the cart"))
+
+        compose.onNodeWithTag(FINISH_TRIP_TAG).performClick()
+
+        assertTripWasCancelled()
+    }
+
+    @Test
+    fun offlineBackWithNothingCheckedDoesntEndTheTrip() {
+        start()
+        startShoppingAndCheck()
+
+        app.goOffline()
+        compose.waitFor(hasTestTag(FINISH_TRIP_TAG) and isNotEnabled())
+        Espresso.pressBack()
+        compose.waitForIdle()
+        app.goOnline()
+        compose.waitFor(hasTestTag(FINISH_TRIP_TAG) and isEnabled(), timeoutMillis = 30_000)
+
+        assertEquals(sarah, (household().get("shoppingTrip") as Map<*, *>)["byUid"])
+    }
+
+    @Test
+    fun aTripWithNothingBoughtIsNeverRecorded() {
+        start()
+        val repository = ShoppingRepository(app.firestore, app.clock)
+        val shopper = HouseholdMember(sarah, "Sarah")
+
+        // The screen never asks for a cost with nothing checked, so this checks the rule underneath it.
+        listOf(null, 0L, 500L).forEach { cents ->
+            runBlocking {
+                repository.startTrip("home", shopper)
+                repository.finishTrip("home", shopper, emptyList(), emptyList(), cents)
+            }
+        }
+
+        assertNull(household().get("shoppingTrip"))
+        assertTrue(finishedTrips().isEmpty())
+    }
+
+    @Test
+    fun backAsksForTheCostTooAndKeepShoppingChangesNothing() {
+        start()
+        startShoppingAndCheck("Milk")
+
+        Espresso.pressBack()
+        compose.waitFor(hasTestTag(TRIP_COST_FIELD_TAG))
+        compose.onNodeWithText("Keep shopping").performClick()
+
+        compose.waitForGone(hasTestTag(TRIP_COST_FIELD_TAG))
+        compose.onNodeWithTag(itemCheckboxTag("Milk")).assertIsOn()
+        assertEquals(sarah, (household().get("shoppingTrip") as Map<*, *>)["byUid"])
+        assertTrue(finishedTrips().isEmpty())
+    }
+
+    @Test
+    fun goingOfflineWhileEnteringTheCostBlocksFinishingButKeepsTheAmount() {
+        start()
+        startShoppingAndCheck("Milk")
+        compose.onNodeWithTag(FINISH_TRIP_TAG).performClick()
+        compose.onNodeWithTag(TRIP_COST_FIELD_TAG).performTextReplacement("20")
+
+        app.goOffline()
+        compose.waitFor(hasTestTag(CONFIRM_FINISH_TRIP_TAG) and isNotEnabled())
+        app.goOnline()
+        compose.waitFor(hasTestTag(CONFIRM_FINISH_TRIP_TAG) and isEnabled(), timeoutMillis = 30_000)
+
+        compose.onNodeWithTag(CONFIRM_FINISH_TRIP_TAG).press()
+        compose.waitFor(hasTestTag(START_SHOPPING_TAG))
+        assertEquals(2_000L, finishedTrips().single().get("totalCents"))
+    }
+
+    @Test
+    fun someoneTakingOverClosesTheCostDialogAndTheTripCantBeFinishedByTheFirstShopper() {
+        val mike = start()
+        startShoppingAndCheck("Milk")
+        compose.onNodeWithTag(FINISH_TRIP_TAG).performClick()
+        compose.waitFor(hasTestTag(TRIP_COST_FIELD_TAG))
+
+        await(mike.firestore.document("households/home").update("shoppingTrip", mapOf("byUid" to mike.uid, "byName" to "Mike")))
+
+        compose.waitFor(hasTestTag(SHOPPER_BANNER_TAG))
+        compose.onNodeWithTag(TRIP_COST_FIELD_TAG).assertDoesNotExist()
+        // A tap that raced Mike's take-over is refused underneath, and nothing is half-saved.
+        val refused = runCatching {
+            runBlocking {
+                ShoppingRepository(app.firestore, app.clock)
+                    .finishTrip("home", HouseholdMember(sarah, "Sarah"), listOf("milk"), listOf(BoughtItem("Milk", null)), 500)
+            }
+        }
+        assertTrue(refused.isFailure)
+        assertEquals(mike.uid, (household().get("shoppingTrip") as Map<*, *>)["byUid"])
+        assertTrue(app.seed.documentExists("households/home/shoppingItems/milk"))
+        assertTrue(finishedTrips().isEmpty())
     }
 
     @Test
@@ -191,7 +384,7 @@ class ShoppingTripsTest {
         assertEquals(mike.uid, (household().get("shoppingTrip") as Map<*, *>)["byUid"])
     }
 
-    private fun start(othersTrip: Boolean = false): MemberSession {
+    private fun start(othersTrip: Boolean = false, seed: () -> Unit = {}): MemberSession {
         val mike = app.otherMember(TestUser.MIKE)
         sarah = app.signInAs(TestUser.SARAH)
         app.seed.household("home", "Home", mapOf(sarah to "Sarah", mike.uid to "Mike"))
@@ -201,6 +394,7 @@ class ShoppingTripsTest {
                 mapOf("name" to name, "storeId" to null, "position" to position, "checked" to false),
             )
         }
+        seed()
         if (othersTrip) {
             await(mike.firestore.document("households/home").update("shoppingTrip", mapOf("byUid" to mike.uid, "byName" to "Mike")))
         }
@@ -214,6 +408,24 @@ class ShoppingTripsTest {
         compose.onTab("Shopping").performClick()
         compose.waitFor(hasTestTag(shoppingItemTag("Milk")))
     }
+
+    private fun startShoppingAndCheck(vararg names: String) {
+        compose.onNodeWithTag(START_SHOPPING_TAG).performClick()
+        compose.waitFor(hasTestTag(itemCheckboxTag("Milk")))
+        names.forEach { compose.onNodeWithTag(itemCheckboxTag(it)).performClick() }
+        compose.waitFor(hasTestTag(TRIP_PROGRESS_TAG) and hasText("${names.size} of", substring = true))
+    }
+
+    private fun assertTripWasCancelled() {
+        compose.waitFor(hasTestTag(START_SHOPPING_TAG))
+        compose.onNodeWithTag(TRIP_COST_FIELD_TAG).assertDoesNotExist()
+        assertNull(household().get("shoppingTrip"))
+        assertTrue(finishedTrips().isEmpty())
+        listOf("Milk", "Eggs", "Bread").forEach { compose.onNodeWithTag(shoppingItemTag(it)).assertExists() }
+    }
+
+    private fun finishedTrips(): List<DocumentSnapshot> =
+        await(app.firestore.collection("households/home/shoppingTrips").get(Source.SERVER)).documents
 
     private fun topOf(name: String) = compose.onNodeWithTag(itemCheckboxTag(name)).fetchSemanticsNode().boundsInRoot.top
 
