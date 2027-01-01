@@ -21,6 +21,8 @@ read the relevant feature page before changing behavior.
   [ADR 0003](docs/adr/0003-stay-on-the-free-spark-plan.md).
 - **Never commit `app/google-services.json`** (gitignored). Each developer downloads their own; see
   [README.md](README.md).
+- **Treat this repo as public.** Code, commits, issues, and PRs hold no secrets and no personal or work
+  email addresses. Commit with your GitHub no-reply address.
 - **Never publish a build in this repo.** APKs are linked to the live Firebase project. Releases go
   only to the private `sarahdamico/sweephearts-builds` repo, after the change is merged to `main`.
   Follow [Releasing a build](README.md#releasing-a-build).
@@ -57,8 +59,9 @@ Run from the repo root (`gradlew.bat` on Windows):
 
 ## Workflow
 
-- Work is tracked as GitHub issues in `thelastmikeonearth/SweetHeartz` (to be renamed SweepHearts).
-  The pinned issue #20 is the build order.
+- The code and its GitHub issues live in `sarahdamico/sweephearts-app`. It was moved from
+  `thelastmikeonearth/SweepHearts`, now a private archive: never push there, and never push a branch
+  from before the move here. Issue and PR numbers in commits from before the move refer to the archive.
   One issue per branch, named `issue-<number>-<short-slug>`; the PR body says `Closes #<number>`.
 - A feature's behavior is written into `docs/features/<feature>.md` before its tickets are cut. A PR
   that changes behavior updates that page in the same PR.
