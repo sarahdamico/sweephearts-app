@@ -22,7 +22,8 @@ fun hasExpired(expiresAt: Instant?, now: Instant): Boolean = expiresAt != null &
 
 /**
  * The app's stand-in for TTL policies, which the free plan doesn't offer (docs/adr/0003): once a day
- * per household it deletes chore history past its `expiresAt`, and deleted chores past theirs.
+ * per household it deletes whatever is past its `expiresAt`: chore history, deleted chores, kids' sent
+ * chores and wallet entries, and finished shopping trips.
  */
 class DailyCleanup(
     private val firestore: FirebaseFirestore = AppGraph.container.firestore,
@@ -87,6 +88,8 @@ class DailyCleanup(
         // Kids' sent chores and wallet entries are kept for 18 months too. Wallet balances stay.
         val expiredSubmissions = household(householdId).collection("submissions").whereLessThan("expiresAt", nowTimestamp).get(Source.SERVER).await()
         deleteAll(expiredSubmissions.documents.map { it.reference })
+        val expiredTrips = household(householdId).collection("shoppingTrips").whereLessThan("expiresAt", nowTimestamp).get(Source.SERVER).await()
+        deleteAll(expiredTrips.documents.map { it.reference })
         val wallets = household(householdId).collection("wallets").get(Source.SERVER).await().documents
         for (wallet in wallets) {
             val expiredEntries = wallet.reference.collection("entries").whereLessThan("expiresAt", nowTimestamp).get(Source.SERVER).await()

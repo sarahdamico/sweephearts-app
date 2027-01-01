@@ -48,7 +48,7 @@ Subcollections are listed in the feature that owns them:
 - `connectionTests/{uid}`: scratch document for the **Test connection** button
   ([households-and-pairing.md](features/households-and-pairing.md)).
 - `rooms/{roomId}`, `chores/{choreId}`, `chores/{choreId}/history/{entryId}`, `stores/{storeId}`,
-  `shoppingItems/{itemId}`, `vacations/{vacationId}`, and `cleanSweeps/{year}`: below.
+  `shoppingItems/{itemId}`, `shoppingTrips/{tripId}`, `vacations/{vacationId}`, and `cleanSweeps/{year}`: below.
 - `maintenance/cleanup`: when the [daily cleanup](#daily-cleanup) last ran.
 
 ### `households/{householdId}/rooms/{roomId}`
@@ -127,6 +127,21 @@ Managed on the [Shopping tab](features/shopping.md).
 | `checked` | boolean | Only true during a shopping trip. |
 | `createdAt` | timestamp | |
 | `createdBy` | string | uid |
+
+### `households/{householdId}/shoppingTrips/{tripId}`
+
+A [finished shopping trip](features/shopping.md#finished-trips). Never edited. The trip in progress is
+the household's `shoppingTrip` instead.
+
+| Field | Type | Notes |
+|---|---|---|
+| `boughtOn` | string | `YYYY-MM-DD`, the day the trip was finished. |
+| `items` | array of map | What was checked: `name`, and `storeName` (string, or null for Any store). Copies, so they still read correctly after the item or store is gone. |
+| `totalCents` | number or null | What the trip cost, in whole cents ($0.00 to $10,000.00); null when it wasn't entered. |
+| `byUid`, `byName` | string | The shopper, and their name at the time. |
+| `startedAt` | timestamp | Copied from `shoppingTrip.startedAt`. |
+| `finishedAt` | timestamp | Server timestamp. |
+| `expiresAt` | timestamp | When it was finished + 18 months. The [daily cleanup](#daily-cleanup) deletes it after this. |
 
 ### `households/{householdId}/vacations/{vacationId}`
 
@@ -262,6 +277,7 @@ The project has no billing, so there are no TTL policies or Cloud Functions
 - Deletes every chore `history` entry whose `expiresAt` has passed.
 - Deletes every deleted chore whose `expiresAt` has passed, after first deleting any history it
   still has.
+- Deletes every finished `shoppingTrips` document whose `expiresAt` has passed.
 - Deletes every kid `submissions` document and wallet entry whose `expiresAt` has passed. Wallet
   balances stay.
 - A failed run is retried the next time a member opens the app; nothing is shown to the user.
@@ -288,7 +304,8 @@ Changes that touch more than one document go in one batch or transaction so they
 - Delete a room: setting `roomId` to null on its chores + deleting the room.
 - Delete a store: moving its items to Any store (`storeId` null, `position` after the last Any store
   item) + deleting the store.
-- Finish a shopping trip: deleting every checked item + setting `shoppingTrip` to null.
+- Finish a shopping trip (a transaction, which checks the caller is still the shopper): deleting every
+  checked item + setting `shoppingTrip` to null + the `shoppingTrips` document.
 
 The exception is deleting a whole household: subcollections first (in batches of up to 500), then
 the household document. Firestore doesn't delete subcollections with their parent, and the

@@ -344,9 +344,14 @@ describe('households: delete', () => {
   });
 });
 
+function finishedTrip() {
+  return { boughtOn: '2027-03-06', items: [{ name: 'Milk', storeName: null }], totalCents: 1000, byUid: SARAH, byName: 'Sarah' };
+}
+
 describe('household subcollections', () => {
   const chorePath = `households/${HOUSEHOLD_ID}/chores/dishes`;
   const historyPath = `${chorePath}/history/entry1`;
+  const tripPath = `households/${HOUSEHOLD_ID}/shoppingTrips/trip1`;
 
   beforeEach(async () => {
     await seed({ [`households/${HOUSEHOLD_ID}`]: householdData({ [SARAH]: 'Sarah' }) });
@@ -359,6 +364,31 @@ describe('household subcollections', () => {
     await assertSucceeds(getDoc(doc(db, historyPath)));
     await assertSucceeds(getDocs(collection(db, `households/${HOUSEHOLD_ID}/chores`)));
     await assertSucceeds(deleteDoc(doc(db, historyPath)));
+  });
+
+  it('lets a member finish a shopping trip, recording it in the same write', async () => {
+    const db = dbAs(SARAH);
+    await seed({
+      [`households/${HOUSEHOLD_ID}`]: householdData({ [SARAH]: 'Sarah' }, { shoppingTrip: { byUid: SARAH, byName: 'Sarah', startedAt: Timestamp.now() } }),
+      [`households/${HOUSEHOLD_ID}/shoppingItems/milk`]: { name: 'Milk', checked: true },
+    });
+    const batch = writeBatch(db);
+    batch.delete(doc(db, `households/${HOUSEHOLD_ID}/shoppingItems/milk`));
+    batch.update(doc(db, `households/${HOUSEHOLD_ID}`), { shoppingTrip: null });
+    batch.set(doc(db, tripPath), finishedTrip());
+    await assertSucceeds(batch.commit());
+    await assertSucceeds(getDocs(collection(db, `households/${HOUSEHOLD_ID}/shoppingTrips`)));
+    await assertSucceeds(deleteDoc(doc(db, tripPath)));
+  });
+
+  it('denies a non-member reading or writing finished shopping trips', async () => {
+    await seed({ [tripPath]: finishedTrip() });
+    for (const db of [dbAs(STRANGER), unauthenticatedDb()]) {
+      await assertFails(getDoc(doc(db, tripPath)));
+      await assertFails(getDocs(collection(db, `households/${HOUSEHOLD_ID}/shoppingTrips`)));
+      await assertFails(setDoc(doc(db, `${tripPath}2`), finishedTrip()));
+      await assertFails(deleteDoc(doc(db, tripPath)));
+    }
   });
 
   it('denies a non-member at every depth', async () => {
@@ -478,6 +508,15 @@ describe('kids mode', () => {
     await assertSucceeds(getDoc(doc(dbAs(KID), `${householdPath}/vacations/beach`)));
     await assertFails(getDoc(doc(dbAs(KID), `${householdPath}/stores/costco`)));
     await assertFails(setDoc(doc(dbAs(KID), `${householdPath}/vacations/ski`), { name: 'Ski' }));
+  });
+
+  it('denies a kid the finished shopping trips', async () => {
+    const tripPath = `${householdPath}/shoppingTrips/trip1`;
+    await seed({ [tripPath]: finishedTrip() });
+    await assertFails(getDoc(doc(dbAs(KID), tripPath)));
+    await assertFails(getDocs(collection(dbAs(KID), `${householdPath}/shoppingTrips`)));
+    await assertFails(setDoc(doc(dbAs(KID), `${tripPath}2`), finishedTrip()));
+    await assertFails(deleteDoc(doc(dbAs(KID), tripPath)));
   });
 
   it('denies a kid editing even their own chore while they stay', async () => {

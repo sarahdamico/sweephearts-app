@@ -8,6 +8,8 @@ import com.google.firebase.firestore.Source
 import com.thelaststudioonearth.sweephearts.data.chores.ChoreDocument
 import com.thelaststudioonearth.sweephearts.data.chores.ChoresRepository
 import com.thelaststudioonearth.sweephearts.data.chores.HistoryEntry
+import com.thelaststudioonearth.sweephearts.data.shopping.FinishedTrip
+import com.thelaststudioonearth.sweephearts.data.shopping.ShoppingRepository
 import com.thelaststudioonearth.sweephearts.di.AppGraph
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -26,22 +28,29 @@ data class CleanSweepState(val dismissedSuggestions: Set<String>, val cardDismis
 }
 
 /** Everything the review is computed from. */
-data class CleanSweepInput(val chores: List<ChoreHistory>, val vacations: List<VacationDays>, val members: Map<String, String>)
+data class CleanSweepInput(
+    val chores: List<ChoreHistory>,
+    val vacations: List<VacationDays>,
+    val members: Map<String, String>,
+    val shoppingTrips: List<FinishedTrip>,
+)
 
 /** Reads what The Clean Sweep needs and records what people do with it. */
 class CleanSweepRepository(
     private val firestore: FirebaseFirestore = AppGraph.container.firestore,
     private val chores: ChoresRepository = ChoresRepository(),
+    private val shopping: ShoppingRepository = ShoppingRepository(),
 ) {
     private fun household(householdId: String) = firestore.collection("households").document(householdId)
     private fun stateDocument(householdId: String, year: Int) = household(householdId).collection("cleanSweeps").document(year.toString())
 
     /**
-     * Every chore, deleted ones included, with its whole history, which the daily cleanup keeps to
-     * the last 18 months. It's read once when the review opens, from the server.
+     * Every chore, deleted ones included, with its whole history, and every finished shopping trip.
+     * The daily cleanup keeps both to the last 18 months. It's read once when the review opens, from the server.
      */
     suspend fun load(householdId: String): CleanSweepInput = coroutineScope {
         val household = household(householdId)
+        val shoppingTrips = async { shopping.finishedTrips(householdId) }
         val choreDocuments = household.collection("chores").get(Source.SERVER).await().documents
         val histories = choreDocuments.mapNotNull { document ->
             val chore = reviewedChore(document.id, document.data.orEmpty()) ?: return@mapNotNull null
@@ -60,7 +69,7 @@ class CleanSweepRepository(
         val members = (household.get(Source.SERVER).await().get("members") as? Map<*, *>).orEmpty()
             .mapNotNull { (uid, entry) -> ((entry as? Map<*, *>)?.get("name") as? String)?.let { uid as String to it } }
             .toMap()
-        CleanSweepInput(histories.awaitAll(), vacations, members)
+        CleanSweepInput(histories.awaitAll(), vacations, members, shoppingTrips.await())
     }
 
     fun state(householdId: String, year: Int): Flow<CleanSweepState> = callbackFlow {

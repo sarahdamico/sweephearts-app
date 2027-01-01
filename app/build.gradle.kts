@@ -17,8 +17,8 @@ android {
         targetSdk = 37
         // Raise both for every build that goes on phones. Stay below 1.0 until the app is ready for
         // production.
-        versionCode = 6
-        versionName = "0.6"
+        versionCode = 7
+        versionName = "0.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

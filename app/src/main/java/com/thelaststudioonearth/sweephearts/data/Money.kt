@@ -11,15 +11,15 @@ object Money {
 
     /**
      * Cents for an amount typed as dollars, such as "1.50", "$2", or "0.5", or null when it isn't
-     * one. Commas and spaces are ignored.
+     * one or is over [maxCents]. Commas and spaces are ignored.
      */
-    fun parseCents(input: String): Long? {
+    fun parseCents(input: String, maxCents: Long = MAX_CENTS): Long? {
         val cleaned = input.trim().removePrefix("$").replace(",", "").replace(" ", "")
         val match = amountPattern.matchEntire(cleaned) ?: return null
         val dollars = match.groupValues[1].toLongOrNull() ?: return null
         val fraction = match.groupValues[2].padEnd(2, '0').toLong()
-        if (dollars > MAX_CENTS / 100) return null
-        return (dollars * 100 + fraction).takeIf { it <= MAX_CENTS }
+        if (dollars > maxCents / 100) return null
+        return (dollars * 100 + fraction).takeIf { it <= maxCents }
     }
 
     /** "$1.50", "$0.05", "$1,250.00". */

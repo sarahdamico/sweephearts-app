@@ -8,8 +8,10 @@ import com.thelaststudioonearth.sweephearts.data.cleansweep.CleanSweepInput
 import com.thelaststudioonearth.sweephearts.data.cleansweep.CleanSweepReport
 import com.thelaststudioonearth.sweephearts.data.cleansweep.CleanSweepRepository
 import com.thelaststudioonearth.sweephearts.data.cleansweep.CleanSweepState
+import com.thelaststudioonearth.sweephearts.data.cleansweep.GroceryReview
 import com.thelaststudioonearth.sweephearts.data.cleansweep.Suggestion
 import com.thelaststudioonearth.sweephearts.data.cleansweep.buildCleanSweep
+import com.thelaststudioonearth.sweephearts.data.cleansweep.buildGroceryReview
 import com.thelaststudioonearth.sweephearts.data.reportFailures
 import com.thelaststudioonearth.sweephearts.di.AppGraph
 import kotlinx.coroutines.CancellationException
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Clock
+import java.time.LocalDate
 
 data class CleanSweepUiState(val isSaving: Boolean = false, val errorMessage: String? = null)
 
@@ -51,6 +54,11 @@ class CleanSweepViewModel(
         } else {
             buildCleanSweep(target.year, input.chores, input.vacations, input.members, state.dismissedSuggestions, clock.zone)
         }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The year's grocery numbers, or null until they have loaded or when no trips were recorded. */
+    val groceries: StateFlow<GroceryReview?> = combine(target, input) { target, input ->
+        if (target == null || input == null) null else buildGroceryReview(target.year, input.shoppingTrips, LocalDate.now(clock))
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val progress = MutableStateFlow(CleanSweepUiState())

@@ -27,7 +27,10 @@ import com.thelaststudioonearth.sweephearts.ui.chores.OPEN_CLEAN_SWEEP_TAG
 import com.thelaststudioonearth.sweephearts.ui.cleansweep.CONFIRM_APPLY_SUGGESTION_TAG
 import com.thelaststudioonearth.sweephearts.ui.cleansweep.applySuggestionTag
 import com.thelaststudioonearth.sweephearts.ui.cleansweep.dismissSuggestionTag
+import com.thelaststudioonearth.sweephearts.ui.cleansweep.NO_GROCERIES_TAG
+import com.thelaststudioonearth.sweephearts.ui.cleansweep.groceryStatTag
 import com.thelaststudioonearth.sweephearts.ui.cleansweep.headlineTag
+import com.thelaststudioonearth.sweephearts.ui.cleansweep.popularItemTag
 import com.thelaststudioonearth.sweephearts.ui.cleansweep.suggestionCardTag
 import org.junit.Assert.assertEquals
 import com.thelaststudioonearth.sweephearts.ui.settings.openCleanSweepTag
@@ -146,6 +149,55 @@ class CleanSweepTest {
         compose.onNodeWithText("Preview this year").assertDoesNotExist()
         compose.onNode(hasTestTag(openCleanSweepTag(2027)) and hasText("2027")).performScrollTo().performClick()
         compose.waitFor(hasText("The Clean Sweep 2027"))
+    }
+
+    @Test
+    fun theGroceriesSectionShowsExactNumbersFromTheYearsTrips() {
+        launchOn(christmasEve) { seedGroceryYear() }
+        openFromCard()
+        compose.waitFor(hasTestTag(groceryStatTag("total")))
+
+        // Dec 11 through Dec 24 is exactly 2 weeks.
+        mapOf(
+            "total" to "$300.00", "perWeek" to "$150.00", "perTrip" to "$150.00", "biggest" to "$182.40 on Dec 18", "trips" to "3",
+            "time" to "1 hr 30 min", "timePerTrip" to "45 min", "usualDay" to "Saturday", "topStore" to "Aldi",
+        ).forEach { (stat, value) -> compose.onNodeWithTag(groceryStatTag(stat)).performScrollTo().assertTextContains(value) }
+        compose.onNodeWithText("1 trip has no cost, so it isn't in the amounts above.").assertExists()
+        compose.onNodeWithTag(popularItemTag("Milk")).performScrollTo().assertTextContains("3 trips")
+        compose.onNodeWithTag(popularItemTag("Eggs")).performScrollTo().assertTextContains("1 trip")
+    }
+
+    @Test
+    fun aYearWithoutTripsSaysSo() {
+        launchOn(christmasEve) { seedTrip("lastYear", LocalDate.of(2026, 12, 20), 5_000, minutes = 30, items = listOf("Milk" to "Aldi")) }
+        openFromCard()
+
+        compose.waitFor(hasTestTag(NO_GROCERIES_TAG))
+        compose.onNodeWithTag(groceryStatTag("total")).assertDoesNotExist()
+    }
+
+    // Two 45-minute Saturday trips with a cost, and a Monday one left open overnight without one.
+    private fun seedGroceryYear() {
+        seedTrip("first", LocalDate.of(2027, 12, 11), 11_760, minutes = 45, items = listOf("Milk" to "Aldi", "Eggs" to "Aldi"))
+        seedTrip("second", LocalDate.of(2027, 12, 18), 18_240, minutes = 45, items = listOf("milk" to "Aldi"))
+        seedTrip("third", LocalDate.of(2027, 12, 20), null, minutes = 900, items = listOf("Milk" to "Target"))
+    }
+
+    private fun seedTrip(id: String, boughtOn: LocalDate, totalCents: Int?, minutes: Long, items: List<Pair<String, String?>>) {
+        val started = boughtOn.atTime(10, 0).atZone(app.clock.zone).toInstant()
+        app.seed.document(
+            "households/home/shoppingTrips/$id",
+            mapOf(
+                "boughtOn" to boughtOn.toString(),
+                "items" to items.map { (name, store) -> mapOf("name" to name, "storeName" to store) },
+                "totalCents" to totalCents,
+                "byUid" to "seed",
+                "byName" to "Sarah",
+                "startedAt" to started,
+                "finishedAt" to started.plusSeconds(minutes * 60),
+                "expiresAt" to boughtOn.plusMonths(18).atTime(10, 0).atZone(app.clock.zone).toInstant(),
+            ),
+        )
     }
 
     private fun launchOn(

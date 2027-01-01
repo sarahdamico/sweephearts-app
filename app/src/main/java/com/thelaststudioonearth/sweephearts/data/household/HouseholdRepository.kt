@@ -250,7 +250,7 @@ class HouseholdRepository(
         // are nested one level deeper and are deleted per chore and per wallet first.
         val HOUSEHOLD_SUBCOLLECTIONS = listOf(
             "chores", "rooms", "stores", "shoppingItems", "vacations", "cleanSweeps", "maintenance", "connectionTests",
-            "submissions", "wallets",
+            "submissions", "wallets", "shoppingTrips",
         )
     }
 }
